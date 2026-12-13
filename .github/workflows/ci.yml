@@ -1,0 +1,46 @@
+name: ci
+
+# Checks every pull request and push to main. The end-to-end tests are in e2e.yml. No container image is built: the
+# site is static files.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: checks (Node)
+    runs-on: ubuntu-latest
+    env:
+      # Production builds fail without a commit SHA.
+      APP_COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      # postinstall downloads the pinned OpenAPI file and generates the API client.
+      - run: npm ci
+      # Later steps use !cancelled() so one failing check does not hide the others.
+      - name: typecheck
+        if: ${{ !cancelled() }}
+        run: npm run typecheck
+      - name: lint
+        if: ${{ !cancelled() }}
+        run: npm run lint
+      - name: test
+        if: ${{ !cancelled() }}
+        run: npm test -- --run
+      - name: build
+        if: ${{ !cancelled() }}
+        run: npm run build

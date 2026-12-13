@@ -1,0 +1,45 @@
+{
+  "generic": "發生錯誤，請再試一次。",
+  "conflict": "這筆資料已被其他人修改。",
+  "codes": {
+    "invalid_request": "請求內容無效，請檢查標示的欄位後再試一次。",
+    "unauthenticated": "登入已逾時，請重新登入。",
+    "forbidden": "你沒有權限執行這個操作。",
+    "missing_role": "你沒有這個服務的存取權，請聯絡管理員。",
+    "not_found": "這筆資料不存在，或你沒有權限查看。",
+    "method_not_allowed": "不支援這個操作。",
+    "version_conflict": "這筆資料已被其他人修改。",
+    "invalid_transition": "目前的狀態不允許這個操作。請重新載入並確認狀態。",
+    "payload_too_large": "資料太大。",
+    "rate_limited": "請求太頻繁，請稍候再試。",
+    "internal_error": "伺服器發生錯誤，請稍後再試。",
+    "upstream_unavailable": "服務暫時無法使用，請稍後再試。",
+    "upstream_timeout": "服務回應逾時，請稍後再試。",
+    "unknown_unit": "不認得這個單位。",
+    "incompatible_unit": "這個單位不適用（它量測的是別的東西）。",
+    "invalid_value": "這個值不符合參數的要求。",
+    "invalid_parent": "分類不能移到自己或自己的子分類之下。",
+    "invalid_variant": "範本零件與變體不允許這樣設定：變體沿用範本零件的分類、零件不能同時是範本與變體、已有變體的範本零件不能取消範本或更換分類。",
+    "duplicate": "這個值已被使用。",
+    "duplicate_value": "「{{value}}」已被使用。",
+    "in_use": "仍有其他資料依賴這筆資料，因此無法變更。"
+  },
+  "inUse": {
+    "supplierParts": "有 {{count}} 個供應商零件依賴它。",
+    "manufacturerParts": "有 {{count}} 個製造商零件依賴它。"
+  },
+  "duplicateField": {
+    "name": "已有名稱或別名為「{{value}}」的公司。",
+    "aliases": "「{{value}}」已被其他公司用作名稱或別名。",
+    "sku": "這間公司已有 SKU 為「{{value}}」的使用中供應商零件。",
+    "mpn": "這間公司已有 MPN 為「{{value}}」的使用中製造商零件。"
+  },
+  "fieldCodes": {
+    "required": "此欄位為必填。",
+    "invalid": "這個值無效。",
+    "too_long": "內容過長。",
+    "surrounding_whitespace": "請移除開頭與結尾的空白。",
+    "not_found": "這筆資料不存在。",
+    "duplicate": "這個值已被使用。"
+  }
+}

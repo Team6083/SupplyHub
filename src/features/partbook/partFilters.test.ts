@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import { activeFilterCount, emptyFilters, parseFilters, toListParams, toSearchParams, withCategory, type PartFilters } from './partFilters';
+
+const T1 = '0123456789abcdef01234567';
+const T2 = 'abcdefabcdefabcdefabcdef';
+const parse = (qs: string) => parseFilters(new URLSearchParams(qs));
+
+describe('parseFilters', () => {
+  it('gives the defaults for an empty query string', () => {
+    expect(parse('')).toEqual(emptyFilters);
+  });
+  it('reads every filter by the API name', () => {
+    const f = parse(
+      `q=screw&categoryId=${T1}&includeSubcategories=false&status=all&isTemplate=true&isVirtual=false&isPurchaseable=true` +
+        `&trackingMode=packaged&missingParameters=true&sort=param.${T2}&param.${T1}=1/2 in&param.${T2}.min=2 mm&param.${T2}.max=5 mm`,
+    );
+    expect(f).toEqual<PartFilters>({
+      q: 'screw',
+      categoryId: T1,
+      includeSubcategories: false,
+      status: 'all',
+      isTemplate: 'true',
+      isVirtual: 'false',
+      isPurchaseable: 'true',
+      trackingMode: 'packaged',
+      missingParameters: 'true',
+      sort: `param.${T2}`,
+      params: { [T1]: { eq: '1/2 in' }, [T2]: { min: '2 mm', max: '5 mm' } },
+    });
+  });
+  it('ignores values that are not valid for their filter', () => {
+    const f = parse(`categoryId=nope&status=weird&isTemplate=maybe&trackingMode=x&sort=-name&param.zz=1&param.${T1}=%20`);
+    expect(f).toEqual(emptyFilters);
+  });
+  it('accepts the other sort orders', () => {
+    expect(parse('sort=-updatedAt').sort).toBe('-updatedAt');
+    expect(parse('sort=name').sort).toBe('name');
+  });
+});
+
+describe('toSearchParams', () => {
+  it('leaves filters at their defaults out of the URL', () => {
+    expect(toSearchParams(emptyFilters).toString()).toBe('');
+    expect(toSearchParams({ ...emptyFilters, includeSubcategories: false }).toString()).toBe('');
+  });
+  it('writes the set filters in a fixed order and trims the text', () => {
+    const f: PartFilters = { ...emptyFilters, q: ' m3 ', categoryId: T1, status: 'inactive', params: { [T1]: { eq: '1/2 in' } } };
+    expect(toSearchParams(f).toString()).toBe(`q=m3&categoryId=${T1}&status=inactive&param.${T1}=1%2F2+in`);
+  });
+  it('round-trips through parseFilters', () => {
+    const f: PartFilters = {
+      q: 'bolt',
+      categoryId: T1,
+      includeSubcategories: false,
+      status: 'all',
+      isTemplate: 'false',
+      isVirtual: 'true',
+      isPurchaseable: 'false',
+      trackingMode: 'serialized',
+      missingParameters: 'false',
+      sort: '-updatedAt',
+      params: { [T1]: { min: '1 1/4 in', max: '2 in' }, [T2]: { eq: 'Zinc' } },
+    };
+    expect(parseFilters(toSearchParams(f))).toEqual(f);
+  });
+});
+
+describe('toListParams', () => {
+  it('sends only what is set, with the API names', () => {
+    expect(toListParams(emptyFilters)).toEqual({});
+    const f: PartFilters = {
+      ...emptyFilters,
+      q: 'x',
+      categoryId: T1,
+      includeSubcategories: false,
+      status: 'all',
+      isTemplate: 'true',
+      isPurchaseable: 'false',
+      sort: `param.${T1}`,
+      params: { [T1]: { eq: '1/2 in' }, [T2]: { min: '1', max: '3' } },
+    };
+    const params = Object.fromEntries(Object.entries(toListParams(f)).filter(([, v]) => v !== undefined));
+    expect(params).toEqual({
+      q: 'x',
+      categoryId: T1,
+      includeSubcategories: false,
+      status: 'all',
+      isTemplate: true,
+      isPurchaseable: false,
+      sort: `param.${T1}`,
+      [`param.${T1}`]: '1/2 in',
+      [`param.${T2}.min`]: '1',
+      [`param.${T2}.max`]: '3',
+    });
+  });
+  it('does not send includeSubcategories without a category', () => {
+    expect(toListParams({ ...emptyFilters, includeSubcategories: false }).includeSubcategories).toBeUndefined();
+  });
+});
+
+describe('withCategory and activeFilterCount', () => {
+  it('drops parameter filters and a parameter sort when the category changes', () => {
+    const f: PartFilters = { ...emptyFilters, categoryId: T1, sort: `param.${T1}`, params: { [T1]: { eq: '1' } } };
+    expect(withCategory(f, T2)).toMatchObject({ categoryId: T2, sort: 'name', params: {} });
+    expect(withCategory({ ...f, sort: '-updatedAt' }, T2).sort).toBe('-updatedAt');
+  });
+  it('counts the filters, not the text or the sort', () => {
+    expect(activeFilterCount({ ...emptyFilters, q: 'x', sort: '-updatedAt' })).toBe(0);
+    expect(activeFilterCount({ ...emptyFilters, categoryId: T1, status: 'all', params: { [T1]: { min: '1', max: '2' } } })).toBe(4);
+  });
+});

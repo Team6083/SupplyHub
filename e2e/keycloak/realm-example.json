@@ -1,0 +1,150 @@
+{
+  "realm": "example",
+  "displayName": "supplyhub e2e",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "accessTokenLifespan": 300,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "roles": {
+    "client": {
+      "partbook-api": [
+        {
+          "name": "user",
+          "description": "May use partbook (ALLOWED_ROLES=partbook-api:user)"
+        },
+        {
+          "name": "maintainer",
+          "description": "partbook maintainer (MAINTAINER_ROLES=partbook-api:maintainer)"
+        },
+        {
+          "name": "admin",
+          "description": "partbook admin (ADMIN_ROLES=partbook-api:admin)"
+        }
+      ]
+    }
+  },
+  "clients": [
+    {
+      "clientId": "partbook-api",
+      "name": "partbook API (audience and client roles only)",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [],
+      "webOrigins": []
+    },
+    {
+      "clientId": "supplyhub-web",
+      "name": "SupplyHub SPA",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false,
+      "redirectUris": [
+        "http://localhost:18173/auth/callback"
+      ],
+      "webOrigins": [
+        "http://localhost:18173"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:18173/",
+        "use.refresh.tokens": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "partbook-api audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "partbook-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "clientScopeMappings": {
+    "partbook-api": [
+      {
+        "client": "supplyhub-web",
+        "roles": [
+          "user",
+          "maintainer",
+          "admin"
+        ]
+      }
+    ]
+  },
+  "users": [
+    {
+      "username": "maya",
+      "email": "maya@example.org",
+      "emailVerified": true,
+      "firstName": "Maya",
+      "lastName": "Maintainer",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "e2e-password",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "partbook-api": [
+          "maintainer"
+        ]
+      }
+    },
+    {
+      "username": "peter",
+      "email": "peter@example.org",
+      "emailVerified": true,
+      "firstName": "Peter",
+      "lastName": "Plain",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "e2e-password",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "partbook-api": [
+          "user"
+        ]
+      }
+    },
+    {
+      "username": "nora",
+      "email": "nora@example.org",
+      "emailVerified": true,
+      "firstName": "Nora",
+      "lastName": "Norole",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "e2e-password",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

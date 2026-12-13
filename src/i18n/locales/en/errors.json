@@ -1,0 +1,47 @@
+{
+  "generic": "Something went wrong. Try again.",
+  "conflict": "This was changed by someone else.",
+  "codes": {
+    "invalid_request": "The request is invalid. Check the highlighted fields and try again.",
+    "unauthenticated": "Your session has expired. Sign in again.",
+    "forbidden": "You do not have permission to do this.",
+    "missing_role": "You do not have access to this service. Contact an admin.",
+    "not_found": "This does not exist, or you do not have access to it.",
+    "method_not_allowed": "This action is not supported.",
+    "version_conflict": "This was changed by someone else.",
+    "invalid_transition": "This action is not allowed in the current state. Reload and check the status.",
+    "payload_too_large": "The data is too large.",
+    "rate_limited": "Too many requests. Wait a moment and try again.",
+    "internal_error": "Something went wrong on the server. Try again later.",
+    "upstream_unavailable": "The service is unavailable. Try again later.",
+    "upstream_timeout": "The service took too long to answer. Try again later.",
+    "unknown_unit": "This unit is not known.",
+    "incompatible_unit": "This unit does not fit here (it measures something else).",
+    "invalid_value": "This value is not valid for the parameter.",
+    "invalid_parent": "A category cannot be moved under itself or one of its subcategories.",
+    "invalid_variant": "This is not allowed for template parts and variants: a variant keeps its template part's category, a part cannot be both a template and a variant, and a template part with variants cannot stop being a template or change category.",
+    "duplicate": "This value is already in use.",
+    "duplicate_value": "“{{value}}” is already in use.",
+    "in_use": "This change is refused because other records still depend on it."
+  },
+  "inUse": {
+    "supplierParts_one": "{{count}} supplier part depends on it.",
+    "supplierParts_other": "{{count}} supplier parts depend on it.",
+    "manufacturerParts_one": "{{count}} manufacturer part depends on it.",
+    "manufacturerParts_other": "{{count}} manufacturer parts depend on it."
+  },
+  "duplicateField": {
+    "name": "A company or alias named “{{value}}” already exists.",
+    "aliases": "“{{value}}” is already used as a name or alias by another company.",
+    "sku": "This company already has an active supplier part with the SKU “{{value}}”.",
+    "mpn": "This company already has an active manufacturer part with the MPN “{{value}}”."
+  },
+  "fieldCodes": {
+    "required": "This field is required.",
+    "invalid": "This value is not valid.",
+    "too_long": "This value is too long.",
+    "surrounding_whitespace": "Remove the spaces at the start and end.",
+    "not_found": "This does not exist.",
+    "duplicate": "This value is already in use."
+  }
+}

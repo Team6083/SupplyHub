@@ -1,0 +1,37 @@
+import { QueryClientProvider } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { RouterProvider } from 'react-router';
+import { ApiContext, type ApiClients } from './api/context';
+import { createPartbookClient } from './api/partbook/client';
+import { createQueryClient } from './api/queryClient';
+import { AppAuthProvider } from './auth/AuthGate';
+import { createUserManager } from './auth/oidc';
+import { createSession } from './auth/session';
+import { useRuntimeConfig } from './config';
+import { createAppRouter } from './router';
+
+function AuthedApp() {
+  const router = useMemo(() => createAppRouter(), []); // created after the callback restored the route
+  return <RouterProvider router={router} />;
+}
+
+/** The OIDC session, one API client per backend over the shared token, and the query cache. */
+export function App() {
+  const config = useRuntimeConfig();
+  const manager = useMemo(() => createUserManager(config), [config]);
+  const session = useMemo(() => createSession(manager), [manager]);
+  const queryClient = useMemo(() => createQueryClient(), []);
+  const apis = useMemo<ApiClients>(() => {
+    const auth = { getToken: session.getToken, renew: session.renew, onAuthFailure: session.onAuthFailure };
+    return { partbook: createPartbookClient(config.apis.partbook.baseUrl, auth) };
+  }, [config, session]);
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ApiContext.Provider value={apis}>
+        <AppAuthProvider manager={manager} session={session}>
+          <AuthedApp />
+        </AppAuthProvider>
+      </ApiContext.Provider>
+    </QueryClientProvider>
+  );
+}

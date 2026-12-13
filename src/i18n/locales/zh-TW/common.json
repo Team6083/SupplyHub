@@ -1,0 +1,60 @@
+{
+  "app": {
+    "name": "SupplyHub"
+  },
+  "nav": {
+    "parts": "零件",
+    "companies": "公司",
+    "groups": {
+      "parts": "零件"
+    }
+  },
+  "language": {
+    "en": "English",
+    "zh-TW": "繁體中文"
+  },
+  "user": {
+    "unknown": "已登入"
+  },
+  "loading": "載入中…",
+  "pages": {
+    "notFound": "找不到頁面"
+  },
+  "actions": {
+    "save": "儲存",
+    "cancel": "取消",
+    "edit": "編輯",
+    "close": "關閉",
+    "add": "新增",
+    "retry": "重試",
+    "loadMore": "載入更多",
+    "loadLatest": "載入最新內容",
+    "clear": "清除",
+    "confirm": "確認",
+    "deactivate": "停用",
+    "activate": "啟用"
+  },
+  "validation": {
+    "required": "此欄位為必填。",
+    "tooLong": "內容過長。",
+    "invalid": "這個值無效。",
+    "url": "請輸入 http(s) 網址。"
+  },
+  "notFound": {
+    "body": "這個頁面不存在，或已經移走。",
+    "home": "回首頁"
+  },
+  "aliasesMore": "另 {{count}} 個",
+  "status": {
+    "active": "使用中",
+    "inactive": "已停用"
+  },
+  "update": {
+    "title": "{{app}} 已更新",
+    "body": "請重新載入頁面以使用新版本。",
+    "reload": "重新載入"
+  },
+  "build": {
+    "name": "App"
+  }
+}

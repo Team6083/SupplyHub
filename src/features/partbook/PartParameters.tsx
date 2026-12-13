@@ -1,0 +1,136 @@
+import { Badge, Button, Card, HStack, Stack, Text } from '@chakra-ui/react';
+import { DataTable, TitleBar, toaster, type DataColumn } from '@team6083/ui';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { LuEraser, LuPencil } from 'react-icons/lu';
+import { fieldIssues, fieldIssueText } from '../../api/errors';
+import type { ParameterTemplate, Part } from '../../api/partbook/generated/model';
+import { useClearPartParameter, useSetPartParameter } from '../../api/partbook/mutations';
+import { ErrorAlert } from '../../components/ErrorAlert';
+import { ParameterInput } from './ParameterInput';
+import type { ParamInput } from './partForm';
+import { templateName, useCategoryTemplates, useTemplates, useUnits } from './reference';
+
+interface Row {
+  templateId: string;
+  template: ParameterTemplate | undefined;
+  value: string | null;
+  unit: string | null;
+  source: 'own' | 'template' | null;
+  required: boolean;
+}
+
+/** One row per template the part shows: the category's templates (also those without a value) and any other value. */
+function rowsOf(part: Part, categoryRows: ReturnType<typeof useCategoryTemplates>['rows'], byId: Map<string, ParameterTemplate>): Row[] {
+  const eff = new Map(part.effectiveParameters.map((e) => [e.templateId, e]));
+  const rows: Row[] = categoryRows.map(({ template, required }) => {
+    const e = eff.get(template.id);
+    return { templateId: template.id, template, value: e?.value ?? null, unit: e?.unit ?? null, source: e?.source ?? null, required };
+  });
+  const listed = new Set(rows.map((r) => r.templateId));
+  for (const e of part.effectiveParameters) {
+    if (!listed.has(e.templateId)) rows.push({ templateId: e.templateId, template: byId.get(e.templateId), value: e.value, unit: e.unit, source: e.source, required: false });
+  }
+  return rows;
+}
+
+/** The part's parameters: effective values (own or inherited from the template part); maintainers set and clear own values. */
+export function PartParameters({ part, canWrite, reload }: { part: Part; canWrite: boolean; reload: () => Promise<Part | undefined> }) {
+  const { t } = useTranslation('parts');
+  const { rows: categoryRows } = useCategoryTemplates(part.categoryId);
+  const { byId } = useTemplates();
+  const rows = rowsOf(part, categoryRows, byId);
+  const [editing, setEditing] = useState<string | null>(null);
+  const clear = useClearPartParameter(part.id);
+
+  const columns: DataColumn<Row>[] = [
+    {
+      key: 'name', header: t('parameter'), priority: 'primary',
+      cell: (r) => (
+        <HStack gap="2" wrap="wrap">
+          <span>{r.template?.name ?? templateName(byId, r.templateId)}</span>
+          {r.required && r.value === null && <Badge colorPalette="orange" variant="subtle">{t('missing')}</Badge>}
+        </HStack>
+      ),
+    },
+    { key: 'value', header: t('value'), cell: (r) => (r.value === null ? '—' : `${r.value}${r.unit ? ` ${r.unit}` : ''}`) },
+    { key: 'source', header: t('source'), priority: 'secondary', cell: (r) => (r.source === 'template' ? <Badge>{t('inherited')}</Badge> : r.source === 'own' ? t('own') : null) },
+  ];
+
+  return (
+    <Card.Root size="sm">
+      <Card.Header><TitleBar level={2} title={t('parameters')} /></Card.Header>
+      <Card.Body>
+        <Stack gap="3">
+          <DataTable
+            aria-label={t('parameters')} rows={rows} columns={columns} getRowId={(r) => r.templateId}
+            empty={<Text color="fg.muted">{t('noParameters')}</Text>}
+            rowActions={canWrite ? (r) => [
+              { value: 'set', icon: <LuPencil />, label: r.source === 'own' ? t('common:actions.edit') : t('setValue'), onSelect: () => { clear.reset(); setEditing(r.templateId); } },
+              ...(r.source === 'own' ? [{
+                value: 'clear', icon: <LuEraser />, danger: true, label: t('clearValue'),
+                onSelect: () => clear.mutate({ templateId: r.templateId }, { onSuccess: () => toaster.success({ title: t('clearedToast') }) }),
+              }] : []),
+            ] : undefined}
+          />
+          {clear.error && <ErrorAlert error={clear.error} onLoadLatest={() => void reload().then(() => clear.reset())} />}
+          {editing && (
+            <ParameterEditor
+              key={editing} part={part} template={rows.find((r) => r.templateId === editing)?.template} templateId={editing}
+              current={part.parameters.find((p) => p.templateId === editing)}
+              inherited={part.effectiveParameters.find((p) => p.templateId === editing && p.source === 'template')}
+              onDone={() => setEditing(null)} reload={reload}
+            />
+          )}
+        </Stack>
+      </Card.Body>
+    </Card.Root>
+  );
+}
+
+function ParameterEditor({ part, template, templateId, current, inherited, onDone, reload }: {
+  part: Part; template: ParameterTemplate | undefined; templateId: string;
+  current: { value: string; unit: string | null } | undefined; inherited: { value: string; unit: string | null } | undefined;
+  onDone: () => void; reload: () => Promise<Part | undefined>;
+}) {
+  const { t } = useTranslation('parts');
+  const { units } = useUnits();
+  const set = useSetPartParameter(part.id);
+  const [input, setInput] = useState<ParamInput>({ value: current?.value ?? '', unit: current?.unit ?? '' });
+  const [loadingLatest, setLoadingLatest] = useState(false);
+  if (!template) return null;
+  const issue = fieldIssues(set.error)[0];
+
+  const save = () => {
+    const value = input.value.trim();
+    if (!value) return;
+    set.mutate(
+      { templateId, value, ...(template.type === 'number' && template.unit ? { unit: input.unit || template.unit } : {}) },
+      { onSuccess: () => { toaster.success({ title: t('savedToast') }); onDone(); } },
+    );
+  };
+  const loadLatest = async () => {
+    setLoadingLatest(true);
+    try {
+      const latest = await reload();
+      const own = latest?.parameters.find((p) => p.templateId === templateId);
+      if (latest) setInput({ value: own?.value ?? '', unit: own?.unit ?? '' });
+      set.reset();
+    } finally { setLoadingLatest(false); }
+  };
+
+  return (
+    <Stack gap="2" borderWidth="1px" rounded="l2" p="3" role="group" aria-label={t('editParameter', { name: template.name })}>
+      <ParameterInput
+        template={template} units={units} value={input} onChange={setInput}
+        placeholder={inherited ? `${inherited.value}${inherited.unit ? ` ${inherited.unit}` : ''}` : undefined}
+        errorText={issue ? fieldIssueText(t, issue) : undefined}
+      />
+      <ErrorAlert error={set.error} issues={[]} onLoadLatest={() => void loadLatest()} loadingLatest={loadingLatest} />
+      <HStack gap="2">
+        <Button size="sm" loading={set.isPending} onClick={save} disabled={!input.value.trim()}>{t('common:actions.save')}</Button>
+        <Button size="sm" variant="outline" onClick={onDone}>{t('common:actions.cancel')}</Button>
+      </HStack>
+    </Stack>
+  );
+}
