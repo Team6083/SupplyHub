@@ -1,0 +1,73 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { ApiError } from '@team6083/ui';
+import { ifMatch, isVersionConflict, resetWrittenVersions, serial, writeVersioned } from './versioned';
+
+beforeEach(resetWrittenVersions);
+
+describe('ifMatch', () => {
+  it('quotes the version into a strong ETag', () => expect(ifMatch(4)).toEqual({ 'If-Match': '"4"' }));
+  it('is never weak and never a wildcard', () => {
+    const v = ifMatch(12)['If-Match'];
+    expect(v).toMatch(/^"\d+"$/);
+    expect(v.startsWith('W/')).toBe(false);
+    expect(v).not.toBe('*');
+  });
+});
+
+describe('isVersionConflict', () => {
+  it('is true for any 412', () => {
+    expect(isVersionConflict(new ApiError(412, 'version_conflict', 'x'))).toBe(true);
+    expect(isVersionConflict(new ApiError(412, 'precondition_failed', 'x'))).toBe(true);
+  });
+  it('is true for a 409 with code version_conflict (an older spelling of the same answer)', () => {
+    expect(isVersionConflict(new ApiError(409, 'version_conflict', 'x'))).toBe(true);
+  });
+  it('is false for every other error', () => {
+    expect(isVersionConflict(new ApiError(409, 'invalid_transition', 'x'))).toBe(false);
+    expect(isVersionConflict(new ApiError(409, 'duplicate', 'x'))).toBe(false);
+    expect(isVersionConflict(new ApiError(428, 'if_match_required', 'x'))).toBe(false);
+    expect(isVersionConflict(new ApiError(400, 'invalid_request', 'x'))).toBe(false);
+    expect(isVersionConflict(new Error('x'))).toBe(false);
+  });
+});
+
+describe('serial', () => {
+  it('runs writes with the same key one after another, even after a failure', async () => {
+    const order: string[] = [];
+    const slow = serial('k', async () => {
+      await new Promise((r) => setTimeout(r, 20));
+      order.push('first');
+      throw new Error('boom');
+    });
+    const next = serial('k', async () => {
+      order.push('second');
+      return 2;
+    });
+    await expect(slow).rejects.toThrow('boom');
+    await expect(next).resolves.toBe(2);
+    expect(order).toEqual(['first', 'second']);
+  });
+});
+
+describe('writeVersioned', () => {
+  it('sends the version of the last write on the record to a write queued behind it', async () => {
+    const sent: string[] = [];
+    // Both writes are started with the row's old version 3; the second must use what the first produced.
+    const a = writeVersioned('r', () => 3, async (h) => (sent.push(h['If-Match']), { version: 4 }));
+    const b = writeVersioned('r', () => 3, async (h) => (sent.push(h['If-Match']), { version: 5 }));
+    await Promise.all([a, b]);
+    expect(sent).toEqual(['"3"', '"4"']);
+  });
+  it('prefers a newer version the UI has learned in the meantime', async () => {
+    await writeVersioned('r', () => 3, async () => ({ version: 4 }));
+    const sent: string[] = [];
+    await writeVersioned('r', () => 9, async (h) => (sent.push(h['If-Match']), { version: 10 }));
+    expect(sent).toEqual(['"9"']);
+  });
+  it('does not remember a failed write', async () => {
+    await expect(writeVersioned('r', () => 3, async () => Promise.reject(new ApiError(412, 'version_conflict', 'x')))).rejects.toBeInstanceOf(ApiError);
+    const sent: string[] = [];
+    await writeVersioned('r', () => 3, async (h) => (sent.push(h['If-Match']), { version: 4 }));
+    expect(sent).toEqual(['"3"']);
+  });
+});

@@ -1,0 +1,84 @@
+import { readApiError } from '@team6083/ui';
+
+/** What every backend client shares: the token and its 401 renewal (one sign-in session, one access token). */
+export interface SharedAuth {
+  /** Returns the current access token, or undefined when unauthenticated. */
+  getToken: () => Promise<string | undefined> | string | undefined;
+  /** Attempts one token renewal; returns the new access token or undefined on failure. */
+  renew: () => Promise<string | undefined>;
+  /** Called when authentication cannot be recovered (starts signinRedirect). */
+  onAuthFailure: () => void | Promise<void>;
+}
+
+export interface ApiClientOptions extends SharedAuth {
+  /** Origin of the backend, e.g. https://partbook.example.org (no /api/v1 suffix). */
+  baseUrl: string;
+  /** The fetch to use; defaults to the global one. */
+  fetchImpl?: typeof fetch;
+}
+
+export type ApiClient = ReturnType<typeof createApiClient>;
+
+/** A request as plain values, so it can be sent again after a token renewal. */
+interface Outgoing {
+  url: string;
+  method: string;
+  headers: Record<string, string>;
+  body: string | undefined;
+  signal: AbortSignal | undefined;
+}
+
+function flatten(url: string, init: RequestInit = {}): Outgoing {
+  return {
+    url,
+    method: init.method ?? 'GET',
+    headers: { ...(init.headers as Record<string, string> | undefined) },
+    body: init.body == null ? undefined : String(init.body),
+    signal: init.signal ?? undefined,
+  };
+}
+
+/** A client for one backend. Every backend gets its own (its own base URL) over the same token and renewal. */
+export function createApiClient(opts: ApiClientOptions) {
+  const doFetch = opts.fetchImpl ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
+
+  function send(o: Outgoing, token: string | undefined) {
+    const headers = { ...o.headers };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    return doFetch(o.url, { method: o.method, headers, body: o.body, signal: o.signal });
+  }
+
+  /**
+   * The app's fetch: adds the bearer token, renews once on 401 (then starts a new sign-in) and throws ApiError for
+   * every non-2xx answer, so callers only ever see successful responses.
+   */
+  async function authedFetch(url: string, init?: RequestInit): Promise<Response> {
+    const o = flatten(url, init);
+    let res = await send(o, await opts.getToken());
+    if (res.status === 401) {
+      const renewed = await opts.renew().catch(() => undefined);
+      if (renewed) res = await send(o, renewed);
+      if (!renewed || res.status === 401) {
+        await opts.onAuthFailure();
+        throw await readApiError(res);
+      }
+    }
+    if (!res.ok) throw await readApiError(res);
+    return res;
+  }
+
+  return {
+    /** Sends `path` (after /api/v1, query string included) through the auth path; used by the generated clients. */
+    raw: (path: string, init: RequestInit) => authedFetch(new URL(`/api/v1${path}`, opts.baseUrl).toString(), init),
+  };
+}
+
+/** JSON in and out through `client`; the one place that decides how a generated request is sent. */
+export async function sendJson<T>(client: ApiClient, path: string, init: RequestInit): Promise<T> {
+  // Generated code passes headers as a plain object, which is what the client's auth path expects.
+  const headers = { ...(init.headers as Record<string, string> | undefined) };
+  if (!Object.keys(headers).some((k) => k.toLowerCase() === 'accept')) headers.Accept = 'application/json';
+  const res = await client.raw(path, { ...init, headers });
+  if (res.status === 204 || res.status === 202) return undefined as T;
+  return (await res.json()) as T;
+}

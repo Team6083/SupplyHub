@@ -1,0 +1,10 @@
+{
+  "apis": {
+    "partbook": { "baseUrl": "http://localhost:18090" }
+  },
+  "oidc": {
+    "authority": "http://keycloak:18180/realms/example",
+    "clientId": "supplyhub-web",
+    "scope": "openid profile email"
+  }
+}

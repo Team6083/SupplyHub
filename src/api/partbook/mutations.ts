@@ -1,0 +1,213 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useGuardedMutation } from '../useGuardedMutation';
+import { writeVersioned } from '../versioned';
+import { ALL_STATUSES, invalidateLists } from './cache';
+import {
+  activateManufacturerPart,
+  activatePart,
+  activateSupplierPart,
+  createCompany,
+  createManufacturerPart,
+  createPart,
+  createSupplierPart,
+  deactivateManufacturerPart,
+  deactivatePart,
+  deactivateSupplierPart,
+  deletePartParameter,
+  getGetCompanyQueryKey,
+  getGetManufacturerPartQueryKey,
+  getGetPartQueryKey,
+  getGetSupplierPartQueryKey,
+  getListPartManufacturerPartsQueryKey,
+  getListPartSupplierPartsQueryKey,
+  setPartParameter,
+  updateCompany,
+  updateManufacturerPart,
+  updatePart,
+  updateSupplierPart,
+} from './generated/endpoints';
+import type {
+  Company,
+  CompanyCreate,
+  CompanyPatch,
+  ManufacturerPart,
+  ManufacturerPartCreate,
+  ManufacturerPartPatch,
+  ParameterPut,
+  Part,
+  PartCreate,
+  PartPatch,
+  SupplierPart,
+  SupplierPartCreate,
+  SupplierPartPatch,
+} from './generated/model';
+
+/*
+ * Every write of partbook data. After a successful write the response (partbook returns the whole resource) is put
+ * into the cache under the resource's own key, then the lists that show it are invalidated. A write on an existing
+ * record sends `If-Match` with its version: the cached record's for a part or company (read when the write runs,
+ * behind earlier writes on the same record), the row's for a manufacturer or supplier part.
+ */
+
+const PARTS = '/partbook/parts';
+const COMPANIES = '/partbook/companies';
+const MPARTS = '/partbook/manufacturer-parts';
+const SPARTS = '/partbook/supplier-parts';
+
+export type PartAction = 'deactivate' | 'activate';
+
+/** Creates a part (maintainers). A variant also changes its template part's variant list. */
+export function useCreatePart() {
+  const qc = useQueryClient();
+  return useGuardedMutation<PartCreate, Part>({
+    mutationFn: (body) => createPart(body),
+    onSuccess: async (part) => {
+      qc.setQueryData(getGetPartQueryKey(part.id), part);
+      await invalidateLists(qc, PARTS, ...(part.variantOfId ? [`${PARTS}/${part.variantOfId}/variants`] : []));
+    },
+  });
+}
+
+/** Where a changed part shows: the search, and its template part's variants. */
+function afterPartWrite(qc: ReturnType<typeof useQueryClient>, part: Part) {
+  qc.setQueryData(getGetPartQueryKey(part.id), part);
+  return invalidateLists(qc, PARTS, ...(part.variantOfId ? [`${PARTS}/${part.variantOfId}/variants`] : []));
+}
+
+/** The cached part's version when the write runs. */
+const partVersion = (qc: ReturnType<typeof useQueryClient>, id: string) => () => qc.getQueryData<Part>(getGetPartQueryKey(id))?.version;
+
+/** PATCH /parts/{id}: only the changed fields (`status` and `parameters` never go in a patch). */
+export function useUpdatePart(partId: string) {
+  const qc = useQueryClient();
+  return useGuardedMutation<PartPatch, Part>({
+    mutationFn: (patch) => writeVersioned(`part:${partId}`, partVersion(qc, partId), (h) => updatePart(partId, patch, h)),
+    onSuccess: (part) => afterPartWrite(qc, part),
+    conflictKeys: () => [getGetPartQueryKey(partId)],
+  });
+}
+
+/** PUT /parts/{id}/parameters/{templateId}: sets the part's own value (it carries the part's version). */
+export function useSetPartParameter(partId: string) {
+  const qc = useQueryClient();
+  return useGuardedMutation<{ templateId: string } & ParameterPut, Part>({
+    mutationFn: ({ templateId, ...body }) =>
+      writeVersioned(`part:${partId}`, partVersion(qc, partId), (h) => setPartParameter(partId, templateId, body, h)),
+    onSuccess: (part) => afterPartWrite(qc, part),
+    conflictKeys: () => [getGetPartQueryKey(partId)],
+  });
+}
+
+/** DELETE /parts/{id}/parameters/{templateId}: clears the part's own value (an inherited one shows again). */
+export function useClearPartParameter(partId: string) {
+  const qc = useQueryClient();
+  return useGuardedMutation<{ templateId: string }, Part>({
+    mutationFn: ({ templateId }) =>
+      writeVersioned(`part:${partId}`, partVersion(qc, partId), (h) => deletePartParameter(partId, templateId, h)),
+    onSuccess: (part) => afterPartWrite(qc, part),
+    conflictKeys: () => [getGetPartQueryKey(partId)],
+  });
+}
+
+/** POST /parts/{id}/deactivate and /activate. */
+export function usePartStatus(partId: string) {
+  const qc = useQueryClient();
+  return useGuardedMutation<PartAction, Part>({
+    mutationFn: (action) =>
+      writeVersioned(`part:${partId}`, partVersion(qc, partId), (h) => (action === 'deactivate' ? deactivatePart(partId, h) : activatePart(partId, h))),
+    onSuccess: (part) => afterPartWrite(qc, part),
+    conflictKeys: () => [getGetPartQueryKey(partId)],
+  });
+}
+
+/** Creates a company (maintainers). */
+export function useCreateCompany() {
+  const qc = useQueryClient();
+  return useGuardedMutation<CompanyCreate, Company>({
+    mutationFn: (body) => createCompany(body),
+    onSuccess: async (company) => {
+      qc.setQueryData(getGetCompanyQueryKey(company.id), company);
+      await invalidateLists(qc, COMPANIES);
+    },
+  });
+}
+
+/** PATCH /companies/{id} with the cached company's version; a stale one is a version conflict. */
+export function useUpdateCompany(companyId: string) {
+  const qc = useQueryClient();
+  return useGuardedMutation<CompanyPatch, Company>({
+    mutationFn: (patch) =>
+      writeVersioned(`company:${companyId}`, () => qc.getQueryData<Company>(getGetCompanyQueryKey(companyId))?.version, (h) =>
+        updateCompany(companyId, patch, h),
+      ),
+    onSuccess: async (company) => {
+      qc.setQueryData(getGetCompanyQueryKey(company.id), company);
+      await invalidateLists(qc, COMPANIES);
+    },
+    conflictKeys: () => [getGetCompanyQueryKey(companyId)],
+  });
+}
+
+/** Where a manufacturer part shows: its part's list and the lists by company. */
+function afterManufacturerPartWrite(qc: ReturnType<typeof useQueryClient>, m: ManufacturerPart) {
+  qc.setQueryData(getGetManufacturerPartQueryKey(m.id), m);
+  return Promise.all([
+    qc.invalidateQueries({ queryKey: getListPartManufacturerPartsQueryKey(m.partId, ALL_STATUSES) }),
+    invalidateLists(qc, MPARTS),
+  ]);
+}
+
+/** POST /parts/{id}/manufacturer-parts. */
+export function useCreateManufacturerPart(partId: string) {
+  const qc = useQueryClient();
+  return useGuardedMutation<ManufacturerPartCreate, ManufacturerPart>({
+    mutationFn: (body) => createManufacturerPart(partId, body),
+    onSuccess: (m) => afterManufacturerPartWrite(qc, m),
+  });
+}
+
+/** PATCH, deactivate or activate of one manufacturer part; `row` is the part as listed (its version is sent). */
+export function useManufacturerPartWrite() {
+  const qc = useQueryClient();
+  type Vars = { row: ManufacturerPart; patch?: ManufacturerPartPatch; action?: PartAction };
+  return useGuardedMutation<Vars, ManufacturerPart>({
+    mutationFn: ({ row, patch, action }) =>
+      writeVersioned(`mpart:${row.id}`, () => row.version, (h) =>
+        action === 'deactivate' ? deactivateManufacturerPart(row.id, h) : action === 'activate' ? activateManufacturerPart(row.id, h) : updateManufacturerPart(row.id, patch ?? {}, h),
+      ),
+    onSuccess: (m) => afterManufacturerPartWrite(qc, m),
+    conflictKeys: ({ row }) => [getListPartManufacturerPartsQueryKey(row.partId, ALL_STATUSES)],
+  });
+}
+
+/** Where a supplier part shows: its part's list and the lists by company. */
+function afterSupplierPartWrite(qc: ReturnType<typeof useQueryClient>, s: SupplierPart) {
+  qc.setQueryData(getGetSupplierPartQueryKey(s.id), s);
+  return Promise.all([
+    qc.invalidateQueries({ queryKey: getListPartSupplierPartsQueryKey(s.partId, ALL_STATUSES) }),
+    invalidateLists(qc, SPARTS),
+  ]);
+}
+
+/** POST /parts/{id}/supplier-parts. */
+export function useCreateSupplierPart(partId: string) {
+  const qc = useQueryClient();
+  return useGuardedMutation<SupplierPartCreate, SupplierPart>({
+    mutationFn: (body) => createSupplierPart(partId, body),
+    onSuccess: (s) => afterSupplierPartWrite(qc, s),
+  });
+}
+
+/** PATCH, deactivate or activate of one supplier part; `row` is the part as listed (its version is sent). */
+export function useSupplierPartWrite() {
+  const qc = useQueryClient();
+  type Vars = { row: SupplierPart; patch?: SupplierPartPatch; action?: PartAction };
+  return useGuardedMutation<Vars, SupplierPart>({
+    mutationFn: ({ row, patch, action }) =>
+      writeVersioned(`spart:${row.id}`, () => row.version, (h) =>
+        action === 'deactivate' ? deactivateSupplierPart(row.id, h) : action === 'activate' ? activateSupplierPart(row.id, h) : updateSupplierPart(row.id, patch ?? {}, h),
+      ),
+    onSuccess: (s) => afterSupplierPartWrite(qc, s),
+    conflictKeys: ({ row }) => [getListPartSupplierPartsQueryKey(row.partId, ALL_STATUSES)],
+  });
+}

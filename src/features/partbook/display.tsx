@@ -1,0 +1,65 @@
+import { Badge, HStack, IconButton } from '@chakra-ui/react';
+import { Fragment, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { LuExternalLink } from 'react-icons/lu';
+import type { Part, PartStatus } from '../../api/partbook/generated/model';
+import { RouteAnchor } from '../../components/RouteLinks';
+import { safeHttpUrl } from '../../lib/safeHttpUrl';
+import { paths } from '../../paths';
+import { useCompanyLookup, usePartLookup } from './reference';
+
+/** Active is plain, inactive is told apart: status colours mean status only. */
+export function StatusBadge({ status }: { status: PartStatus }) {
+  const { t } = useTranslation();
+  return status === 'active' ? <Badge colorPalette="green" variant="subtle">{t('status.active')}</Badge> : <Badge variant="outline">{t('status.inactive')}</Badge>;
+}
+
+/** The flags of a part as grey badges: roles of the part, not statuses. */
+export function PartFlags({ part }: { part: Pick<Part, 'isTemplate' | 'variantOfId' | 'isVirtual' | 'isPurchaseable' | 'isAssembly'> }) {
+  const { t } = useTranslation('parts');
+  const flags: [boolean, string][] = [
+    [part.isTemplate, 'template'],
+    [part.variantOfId !== null, 'variant'],
+    [part.isVirtual, 'virtual'],
+    [part.isPurchaseable, 'purchaseable'],
+    [part.isAssembly, 'assembly'],
+  ];
+  return (
+    <HStack gap="1" wrap="wrap">
+      {flags.filter(([on]) => on).map(([, key]) => <Badge key={key}>{t(`flags.${key}`)}</Badge>)}
+    </HStack>
+  );
+}
+
+/** The name of a part as a link to its page (the part is looked up by id, once for every row that names it). */
+export function PartLink({ id }: { id: string }) {
+  const q = usePartLookup(id);
+  return <RouteAnchor to={paths.part(id)}>{q.data?.name ?? id}</RouteAnchor>;
+}
+
+/** The name of a company as a link to its page (looked up by id, shared). */
+export function CompanyLink({ id }: { id: string }) {
+  const q = useCompanyLookup(id);
+  return <RouteAnchor to={paths.company(id)}>{q.data?.name ?? id}</RouteAnchor>;
+}
+
+/** A link to an outside page for a URL someone typed in: only http(s) is linked; anything else is shown as text. */
+export function ExternalUrl({ url, label }: { url: string | null; label: string }) {
+  const href = safeHttpUrl(url);
+  if (!url) return <>—</>;
+  if (!href) return <>{url}</>;
+  return (
+    <HStack as="span" gap="1" minW="0">
+      <span style={{ overflowWrap: 'anywhere' }}>{url}</span>
+      <IconButton asChild variant="ghost" size="2xs" aria-label={label}>
+        <a href={href} target="_blank" rel="noopener noreferrer"><LuExternalLink /></a>
+      </IconButton>
+    </HStack>
+  );
+}
+
+/** Values joined with a separator, skipping empty ones. */
+export function joined(parts: (ReactNode | null | undefined | false)[], sep = ' · '): ReactNode {
+  const present = parts.filter((p): p is ReactNode => p !== null && p !== undefined && p !== false && p !== '');
+  return present.map((p, i) => <Fragment key={i}>{i > 0 && sep}{p}</Fragment>);
+}

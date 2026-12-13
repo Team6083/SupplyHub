@@ -1,0 +1,55 @@
+name: e2e
+
+# The Playwright end-to-end tests are slow: they run on main, and on a pull request only when it has the `e2e` label
+# (adding the label starts them).
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: end-to-end (Playwright)
+    if: github.ref == 'refs/heads/main' || contains(github.event.pull_request.labels.*.name, 'e2e')
+    # On the job, not the workflow: a run that skips the job (another label added) must not cancel one that is testing.
+    concurrency:
+      group: e2e-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    env:
+      # Embedded in the SPA.
+      E2E_COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Start the environment
+        # Builds the SPA, then starts Keycloak, MongoDB, partbook (the image of the pinned commit) and nginx.
+        run: npm run e2e:up
+      - run: npm run e2e
+      - name: Collect service logs
+        if: failure()
+        run: docker compose -f e2e/docker-compose.yml logs --no-color --timestamps > e2e-services.log 2>&1
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+            e2e-services.log
