@@ -12,12 +12,13 @@ function duplicateField(details: Record<string, unknown>): string | undefined {
 }
 
 /**
- * Localized text for an error. Every code the backend can answer has a text in errors.json; an unknown code (and
- * 428 if_match_required, which is a bug of this app) gets the generic message, never the server's English one.
- * Failures that never got an answer (network) use the UI package's texts.
+ * Localized text for an error. Domain codes the UI package does not know (invalid_variant, in_use with its counts,
+ * duplicate with its field, unit and value codes) have texts in errors.json; the standard codes, network failures and
+ * unknown codes use the package's texts (`standard` is `useApiErrorMessage()`). 428 if_match_required is a bug of
+ * this app and gets the generic message.
  */
-export function errorMessage(t: TFunction, err: unknown): string {
-  if (!(err instanceof ApiError)) return apiErrorMessage(err, resolveUiLocale(i18next.language));
+export function errorMessage(t: TFunction, err: unknown, standard: (e: unknown) => string = (e) => apiErrorMessage(e, resolveUiLocale(i18next.language))): string {
+  if (!(err instanceof ApiError)) return standard(err);
   // 412 is a stale If-Match whatever the body says; 409 version_conflict is the older spelling of the same thing.
   if (isVersionConflict(err)) return t('errors:conflict');
   const d = err.details;
@@ -41,7 +42,9 @@ export function errorMessage(t: TFunction, err: unknown): string {
       return t('errors:generic');
   }
   const key = `errors:codes.${err.code}`;
-  return i18next.exists(key) ? t(key) : t('errors:generic');
+  if (i18next.exists(key)) return t(key);
+  // The standard codes (and the generic text for an unknown one) come from the UI package; the server's English message is never shown.
+  return standard(new ApiError(err.status, err.code, '', {}));
 }
 
 /** One entry of `details.fields` of a 400 invalid_request: `field` is a JSON path such as `aliases[1]`. */

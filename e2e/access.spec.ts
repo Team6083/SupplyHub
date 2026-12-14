@@ -19,7 +19,7 @@ test('a plain user sees no write actions', async ({ browser, playwright }) => {
 
   await page.goto(`/parts/${part.id}`);
   await expect(page.getByRole('heading', { name: `Nut ${id}`, level: 1 })).toBeVisible();
-  for (const name of ['Edit', 'Deactivate', 'Add manufacturer part', 'Add supplier part']) {
+  for (const name of ['Edit', 'Deactivate', 'More actions', 'Add manufacturer part', 'Add supplier part']) {
     await expect(page.getByRole('button', { name })).toHaveCount(0);
   }
 

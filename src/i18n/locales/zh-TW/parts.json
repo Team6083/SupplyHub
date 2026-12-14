@@ -4,7 +4,6 @@
   "category": "分類",
   "unit": "單位",
   "pieces": "個",
-  "flagsHeader": "標記",
   "statusLabel": "狀態",
   "statusOptions": {
     "active": "使用中",
@@ -52,12 +51,6 @@
     "numberExample": "例如 12 mm",
     "min": "{{name}} 至少",
     "max": "{{name}} 至多"
-  },
-  "sort": {
-    "label": "排序",
-    "name": "名稱",
-    "updated": "最近更新",
-    "parameter": "{{name}}"
   },
   "variantOf": "變體來源",
   "variants": "變體",
@@ -120,5 +113,13 @@
     "title": "僅限維護者",
     "body": "你可以檢視零件目錄，但只有維護者能建立資料。",
     "back": "回到列表"
+  },
+  "updated": "更新時間",
+  "flagsLegend": "屬性",
+  "flagDescriptions": {
+    "isTemplate": "其他零件可以是它的變體。",
+    "isVirtual": "不是實體物品，用來歸類或描述其他零件。",
+    "isPurchaseable": "可以向供應商採購。",
+    "isAssembly": "由其他零件組成。"
   }
 }

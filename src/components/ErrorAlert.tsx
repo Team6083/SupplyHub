@@ -1,6 +1,6 @@
 import { Alert, Button, List } from '@chakra-ui/react';
 import { useTranslation } from 'react-i18next';
-import { ApiError } from '@team6083/ui';
+import { ApiError, useApiErrorMessage } from '@team6083/ui';
 import { errorMessage, fieldIssues, fieldIssueText, type FieldIssue } from '../api/errors';
 import { ConflictLockedError, isVersionConflict } from '../api/versioned';
 
@@ -28,6 +28,7 @@ interface Props {
 /** Localized error box. For invalid_request the field errors that have no form field are listed too. */
 export function ErrorAlert({ error: own, onLoadLatest, loadingLatest, issues, locked }: Props) {
   const { t } = useTranslation();
+  const standard = useApiErrorMessage();
   const error = locked && !isVersionConflict(own) ? new ConflictLockedError() : own;
   if (!error) return null;
   const invalid = error instanceof ApiError && error.code === 'invalid_request';
@@ -37,7 +38,7 @@ export function ErrorAlert({ error: own, onLoadLatest, loadingLatest, issues, lo
     <Alert.Root status="error" role="alert">
       <Alert.Indicator />
       <Alert.Content>
-        <Alert.Description>{errorMessage(t, error)}</Alert.Description>
+        <Alert.Description>{errorMessage(t, error, standard)}</Alert.Description>
         {listed.length > 0 && (
           <List.Root textStyle="sm" mt="1" ps="4">
             {listed.map((issue, i) => (

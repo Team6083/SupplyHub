@@ -1,4 +1,4 @@
-import { Button, Checkbox, CheckboxGroup, Fieldset, HStack, Input, Stack, Textarea } from '@chakra-ui/react';
+import { Button, Checkbox, Dialog, Fieldset, HStack, Input, Stack, Textarea } from '@chakra-ui/react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toaster } from '@team6083/ui';
 import { useState } from 'react';
@@ -9,6 +9,7 @@ import { companyKey, useCreateCompany, useUpdateCompany } from '../../api/partbo
 import { useLoadLatest } from '../../api/useLoadLatest';
 import { unlockConflict } from '../../api/versioned';
 import { ErrorAlert } from '../../components/ErrorAlert';
+import { AppDialog, DialogFooter } from '../../components/ui/dialog';
 import { FormField } from '../../components/ui/field';
 import { useFieldError, useServerFieldErrors } from '../../components/ui/form';
 import { companyField, companySchema, companyValues, createBody, patchBody } from './companyForm';
@@ -24,11 +25,26 @@ interface Props {
   reload?: () => Promise<Company | undefined>;
 }
 
+interface DialogProps extends Omit<Props, 'onCancel'> {
+  open: boolean;
+  onClose: () => void;
+}
+
+/** The dialog for creating (company null) or editing a company. Closing it, by Cancel or otherwise, releases a conflict lock. */
+export function CompanyDialog({ open, onClose, ...props }: DialogProps) {
+  const { t } = useTranslation('companies');
+  return (
+    <AppDialog open={open} onClose={() => { if (props.company) unlockConflict(companyKey(props.company.id)); onClose(); }} title={props.company ? t('edit') : t('create')}>
+      <CompanyForm {...props} onCancel={onClose} />
+    </AppDialog>
+  );
+}
+
 /**
- * Create or edit a company. On a version conflict the form keeps what the user typed; "Load latest" replaces it with
+ * The form of the company dialog. On a version conflict it keeps what the user typed; "Load latest" replaces it with
  * the current data. Nothing is resent automatically.
  */
-export function CompanyForm({ company, onSaved, onCancel, reload }: Props) {
+function CompanyForm({ company, onSaved, onCancel, reload }: Props) {
   const { t } = useTranslation('companies');
   // The form works from the company as it was when editing began (see useLoadLatest).
   const [base, setBase] = useState(company);
@@ -60,7 +76,8 @@ export function CompanyForm({ company, onSaved, onCancel, reload }: Props) {
   });
 
   return (
-    <form onSubmit={submit} noValidate aria-label={company ? t('edit') : t('create')}>
+    <form onSubmit={submit} noValidate>
+      <Dialog.Body>
       <Stack gap="3">
         <FormField label={t('name')} required errorText={fieldError(err.name)}><Input maxLength={200} {...form.register('name')} /></FormField>
         <FormField label={t('aliases')} helperText={t('aliasesHelp')} errorText={fieldError(err.aliases)}>
@@ -69,17 +86,18 @@ export function CompanyForm({ company, onSaved, onCancel, reload }: Props) {
         <Controller control={form.control} name="roles" render={({ field }) => (
           <Fieldset.Root invalid={!!err.roles}>
             <Fieldset.Legend textStyle="sm" fontWeight="medium">{t('type')}</Fieldset.Legend>
-            <CheckboxGroup value={field.value} onValueChange={field.onChange}>
-              <HStack gap="4">
-                {(['supplier', 'manufacturer'] as const).map((r) => (
-                  <Checkbox.Root key={r} value={r}>
-                    <Checkbox.HiddenInput onBlur={field.onBlur} />
-                    <Checkbox.Control />
-                    <Checkbox.Label>{t(r)}</Checkbox.Label>
-                  </Checkbox.Root>
-                ))}
-              </HStack>
-            </CheckboxGroup>
+            <HStack gap="4">
+              {(['supplier', 'manufacturer'] as const).map((r) => (
+                <Checkbox.Root
+                  key={r} checked={field.value.includes(r)}
+                  onCheckedChange={(e) => field.onChange(e.checked === true ? [...field.value.filter((x) => x !== r), r] : field.value.filter((x) => x !== r))}
+                >
+                  <Checkbox.HiddenInput onBlur={field.onBlur} />
+                  <Checkbox.Control />
+                  <Checkbox.Label>{t(r)}</Checkbox.Label>
+                </Checkbox.Root>
+              ))}
+            </HStack>
             <Fieldset.ErrorText>{fieldError(err.roles as { message?: string } | undefined)}</Fieldset.ErrorText>
           </Fieldset.Root>
         )} />
@@ -95,11 +113,9 @@ export function CompanyForm({ company, onSaved, onCancel, reload }: Props) {
           <Textarea autoresize rows={3} maxLength={2000} {...form.register('description')} />
         </FormField>
         <ErrorAlert error={mutation.error} locked={locked} issues={rest} onLoadLatest={reload ? () => void loadLatest() : undefined} loadingLatest={loading} />
-        <HStack gap="2">
-          <Button type="submit" loading={mutation.isPending} disabled={locked}>{t('common:actions.save')}</Button>
-          <Button variant="outline" type="button" onClick={() => { if (company) unlockConflict(companyKey(company.id)); onCancel(); }}>{t('common:actions.cancel')}</Button>
-        </HStack>
       </Stack>
+      </Dialog.Body>
+      <DialogFooter><Button type="submit" loading={mutation.isPending} disabled={locked}>{t('common:actions.save')}</Button></DialogFooter>
     </form>
   );
 }

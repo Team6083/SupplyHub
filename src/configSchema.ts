@@ -27,6 +27,8 @@ const origin = z
   }, { message: 'must be an origin (http(s)://host[:port]) without a path, query or credentials' });
 
 export const configSchema = z.strictObject({
+  // The organization shown next to the app name in the header; left out, the header shows the app name only.
+  orgName: z.string().trim().min(1).optional(),
   // One entry per backend service. Adding a backend adds a key here; nothing else is accepted.
   apis: z.strictObject({
     partbook: z.strictObject({ baseUrl: origin }),

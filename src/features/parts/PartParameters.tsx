@@ -1,8 +1,8 @@
-import { Badge, Button, Card, HStack, Stack, Text } from '@chakra-ui/react';
-import { DataTable, TitleBar, toaster, type DataColumn } from '@team6083/ui';
+import { Badge, Button, Card, HStack, Stack } from '@chakra-ui/react';
+import { DataTable, EmptyState, TitleBar, toaster, type DataColumn } from '@team6083/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LuEraser, LuPencil } from 'react-icons/lu';
+import { LuEraser, LuListChecks, LuPencil } from 'react-icons/lu';
 import { fieldIssues, fieldIssueText } from '../../api/errors';
 import type { ParameterTemplate, Part } from '../../api/partbook/generated/model';
 import { useCanWrite } from '../../auth/useAccess';
@@ -67,13 +67,11 @@ export function PartParameters({ part, reload, onEditingChange }: { part: Part; 
   ];
 
   return (
-    <Card.Root size="sm">
-      <Card.Header><TitleBar level={2} title={t('parameters')} /></Card.Header>
-      <Card.Body>
-        <Stack gap="3">
+    <Stack gap="3" as="section" aria-label={t('parameters')}>
+      <TitleBar level={2} title={t('parameters')} />
           <DataTable
             aria-label={t('parameters')} rows={rows} columns={columns} getRowId={(r) => r.templateId}
-            empty={<Text color="fg.muted">{t('noParameters')}</Text>}
+            empty={<EmptyState size="sm" icon={<LuListChecks />} title={t('noParameters')} />}
             rowActions={canWrite ? (r) => [
               { value: 'set', icon: <LuPencil />, disabled: locked, label: r.source === 'own' ? t('common:actions.edit') : t('setValue'), onSelect: () => { clear.reset(); setEditing(r.templateId); } },
               ...(r.source === 'own' ? [{
@@ -91,9 +89,7 @@ export function PartParameters({ part, reload, onEditingChange }: { part: Part; 
               onDone={() => setEditing(null)} reload={reload}
             />
           )}
-        </Stack>
-      </Card.Body>
-    </Card.Root>
+    </Stack>
   );
 }
 

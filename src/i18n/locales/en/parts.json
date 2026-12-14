@@ -53,12 +53,6 @@
     "min": "{{name}} at least",
     "max": "{{name}} at most"
   },
-  "sort": {
-    "label": "Sort by",
-    "name": "Name",
-    "updated": "Recently updated",
-    "parameter": "{{name}}"
-  },
   "variantOf": "Variant of",
   "variants": "Variants",
   "noVariants": "No variants.",
@@ -121,5 +115,12 @@
     "body": "You can view the part catalog, but only maintainers can create records.",
     "back": "Back to the list"
   },
-  "flagsHeader": "Flags"
+  "updated": "Updated",
+  "flagsLegend": "Properties",
+  "flagDescriptions": {
+    "isTemplate": "Other parts can be variants of this one.",
+    "isVirtual": "Not a physical item: it groups or describes other parts.",
+    "isPurchaseable": "Can be bought from a supplier.",
+    "isAssembly": "Is made of other parts."
+  }
 }

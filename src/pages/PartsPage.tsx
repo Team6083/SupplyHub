@@ -1,9 +1,9 @@
-import { Badge, Checkbox, HStack, Input, Stack, Text } from '@chakra-ui/react';
+import { Checkbox, HStack, Input, Stack, Text } from '@chakra-ui/react';
 import { DataTable, EmptyState, FilterBar, TitleBar, type DataColumn } from '@team6083/ui';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LuPackage, LuPlus } from 'react-icons/lu';
-import { useSearchParams } from 'react-router';
+import { LuPackage, LuPlus, LuTriangleAlert } from 'react-icons/lu';
+import { useNavigate, useSearchParams } from 'react-router';
 import type { TFunction } from 'i18next';
 import { fieldIssues, fieldIssueText, type FieldIssue } from '../api/errors';
 import { PAGE_SIZE, readCursors, withCursors } from '../api/cursorPager';
@@ -11,13 +11,13 @@ import { useListParts } from '../api/partbook/generated/endpoints';
 import type { ParameterTemplate, Part } from '../api/partbook/generated/model';
 import { isNoAccess, useCanWrite } from '../auth/useAccess';
 import { NoCatalogAccess } from '../features/catalog/NoCatalogAccess';
+import { ClampedText } from '../components/ClampedText';
 import { CursorPager } from '../components/CursorPager';
 import { ErrorAlert } from '../components/ErrorAlert';
 import { FilterSelect } from '../components/FilterSelect';
 import { ListSkeleton } from '../components/PageStates';
 import { RouteAnchor, RouteButton } from '../components/RouteLinks';
 import { FormField } from '../components/ui/field';
-import { SelectField } from '../components/ui/select';
 import { useDraftText } from '../hooks/useDraftText';
 import { paths } from '../paths';
 import { categoryPath } from '../features/parts/categories';
@@ -28,6 +28,8 @@ import {
   DEFAULT_SORT,
   emptyFilters,
   parseFilters,
+  sortOfTable,
+  tableSortOf,
   toListParams,
   toSearchParams,
   withCategory,
@@ -131,29 +133,41 @@ export function PartsPage() {
   const nextCursor = list.data?.nextCursor ?? null;
   const { byTemplate, rest } = splitFilterErrors(t, list.error);
 
-  const sortOptions = [
-    { value: DEFAULT_SORT, label: t('sort.name') },
-    { value: '-updatedAt', label: t('sort.updated') },
-    ...templates.map(({ template }) => ({ value: `param.${template.id}`, label: t('sort.parameter', { name: template.name }) })),
-  ];
-  // A parameter sort of a template that is not in the list (yet): keep it selectable so the select shows what is applied.
-  if (!sortOptions.some((o) => o.value === filters.sort)) sortOptions.push({ value: filters.sort, label: t('sort.parameter', { name: filters.sort.replace('param.', '') }) });
-
+  const categoryName = (id: string) => categories.find((c) => c.id === id)?.name ?? null;
+  // The parameters of the chosen category can be shown as columns, and sorted by.
+  const paramColumns: DataColumn<Part>[] = filters.categoryId
+    ? templates.filter(({ template }) => template.type === 'number' || template.type === 'text').slice(0, 3).map(({ template }) => ({
+        key: `param.${template.id}`, header: template.name, label: template.name, numeric: template.type === 'number', priority: 'secondary' as const,
+        sortValue: () => null, // the server sorts: see `pagination.count` below
+        cell: (p) => {
+          const v = p.effectiveParameters.find((e) => e.templateId === template.id);
+          return v ? `${v.value}${v.unit ? ` ${v.unit}` : ''}` : null;
+        },
+      }))
+    : [];
   const columns: DataColumn<Part>[] = [
-    { key: 'name', header: t('name'), priority: 'primary', cell: (p) => <RouteAnchor to={paths.part(p.id)}>{p.name}</RouteAnchor> },
-    { key: 'category', header: t('category'), priority: 'secondary', cell: (p) => categoryPath(categories, p.categoryId) || null },
-    { key: 'unit', header: t('unit'), cell: (p) => p.unit ?? t('pieces') },
-    { key: 'flags', header: t('flagsHeader'), cell: (p) => (p.isTemplate || p.variantOfId || p.isVirtual || p.isPurchaseable || p.isAssembly ? <PartFlags part={p} /> : null) },
     {
-      key: 'status', header: t('statusLabel'),
+      key: 'name', header: t('name'), priority: 'primary', sortValue: (p) => p.name,
       cell: (p) => (
-        <HStack gap="1" wrap="wrap">
-          <StatusBadge status={p.status} />
-          {p.missingParameters.length > 0 && <Badge colorPalette="orange" variant="subtle">{t('missingRequired', { count: p.missingParameters.length })}</Badge>}
-        </HStack>
+        <Stack gap="1" align="start">
+          <HStack gap="2">
+            <RouteAnchor to={paths.part(p.id)}>{p.name}</RouteAnchor>
+            {p.missingParameters.length > 0 && (
+              <Text as="span" role="img" color="fg.warning" title={t('missingRequired', { count: p.missingParameters.length })} aria-label={t('missingRequired', { count: p.missingParameters.length })}><LuTriangleAlert /></Text>
+            )}
+          </HStack>
+          {p.description && <ClampedText text={p.description} lines={2} textStyle="sm" color="fg.muted" />}
+          <PartFlags part={p} />
+        </Stack>
       ),
     },
+    { key: 'category', header: t('category'), priority: 'secondary', cell: (p) => { const n = categoryName(p.categoryId); return n ? <span title={categoryPath(categories, p.categoryId)}>{n}</span> : null; } },
+    { key: 'unit', header: t('unit'), cell: (p) => p.unit ?? t('pieces') },
+    ...paramColumns,
+    { key: 'updatedAt', header: t('updated'), priority: 'secondary', sortValue: (p) => p.updatedAt, cell: (p) => new Date(p.updatedAt).toLocaleDateString() },
+    { key: 'status', header: t('statusLabel'), cell: (p) => <StatusBadge status={p.status} /> },
   ];
+  const navigate = useNavigate();
 
   // The list is this page's primary data: when it is denied, the whole page is the no-access page.
   if (isNoAccess(list.error)) return <NoCatalogAccess />;
@@ -171,7 +185,7 @@ export function PartsPage() {
         <Stack gap="3">
           <CategoryPicker
             label={t('category')} categories={categories} value={filters.categoryId} onChange={(v) => apply(withCategory(filters, v))}
-            placeholder={t('filters.allCategories')} clearLabel={t('filters.allCategories')}
+            placeholder={t('filters.allCategories')} clearable
           />
           {filters.categoryId && (
             <Checkbox.Root checked={filters.includeSubcategories} onCheckedChange={(e) => set({ includeSubcategories: e.checked === true })}>
@@ -206,16 +220,15 @@ export function PartsPage() {
           )}
         </Stack>
       </FilterBar>
-      <HStack justify="end">
-        <SelectField
-          aria-label={t('sort.label')} value={filters.sort} onChange={(v) => set({ sort: v || DEFAULT_SORT })} options={sortOptions}
-        />
-      </HStack>
       {list.isPending && <ListSkeleton />}
       {list.error && <ErrorAlert error={list.error} issues={rest} />}
       {list.data && (
         <DataTable
           aria-label={t('title')} rows={parts} columns={columns} getRowId={(p) => p.id}
+          sort={{ by: tableSortOf(filters.sort), onChange: (by) => set({ sort: sortOfTable(by, filters.sort) }) }}
+          // The server sorts and pages (the pager below is the cursor pager): `count` tells the table not to sort the page itself.
+          pagination={{ page: 1, pageSize: Math.max(parts.length, 1), count: parts.length, onPageChange: () => undefined }}
+          onRowClick={(p, e) => (e.metaKey || e.ctrlKey ? window.open(paths.part(p.id), '_blank') : void navigate(paths.part(p.id)))}
           empty={<EmptyState icon={<LuPackage />} title={t('empty')} />}
         />
       )}

@@ -29,7 +29,7 @@ export function CompanyManufacturerParts({ companyId }: { companyId: string }) {
       {list.isPending && <PageSkeleton />}
       {list.error && <ErrorAlert error={list.error} />}
       {list.data && (
-        <DataTable aria-label={t('manufacturerParts')} rows={rows} columns={columns} getRowId={(m) => m.id} empty={<EmptyState icon={<LuPackage />} title={t('noManufacturerParts')} />} />
+        <DataTable aria-label={t('manufacturerParts')} rows={rows} columns={columns} getRowId={(m) => m.id} empty={<EmptyState size="sm" icon={<LuPackage />} title={t('noManufacturerParts')} />} />
       )}
       <CursorPager page={pager.page} hasNext={nextCursor !== null} loading={list.isFetching} onPrevious={pager.previous} onNext={() => nextCursor && pager.next(nextCursor)} />
     </Stack>
@@ -56,7 +56,7 @@ export function CompanySupplierParts({ companyId }: { companyId: string }) {
       {list.isPending && <PageSkeleton />}
       {list.error && <ErrorAlert error={list.error} />}
       {list.data && (
-        <DataTable aria-label={t('supplierParts')} rows={rows} columns={columns} getRowId={(s) => s.id} empty={<EmptyState icon={<LuPackage />} title={t('noSupplierParts')} />} />
+        <DataTable aria-label={t('supplierParts')} rows={rows} columns={columns} getRowId={(s) => s.id} empty={<EmptyState size="sm" icon={<LuPackage />} title={t('noSupplierParts')} />} />
       )}
       <CursorPager page={pager.page} hasNext={nextCursor !== null} loading={list.isFetching} onPrevious={pager.previous} onNext={() => nextCursor && pager.next(nextCursor)} />
     </Stack>

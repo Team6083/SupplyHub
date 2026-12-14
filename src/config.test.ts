@@ -13,6 +13,11 @@ describe('parseConfig', () => {
     expect(c.oidc.scope).toBe('openid profile email');
     expect(c.apis.partbook.baseUrl).toBe('https://partbook.example.org');
   });
+  it('takes an optional organization name, trimmed, never empty', () => {
+    expect(parseConfig(valid).orgName).toBeUndefined();
+    expect(parseConfig({ ...valid, orgName: '  Example Robotics Club ' }).orgName).toBe('Example Robotics Club');
+    expect(() => parseConfig({ ...valid, orgName: '  ' })).toThrow(ConfigError);
+  });
   it('requires apis.partbook', () => {
     expect(() => parseConfig({ ...valid, apis: {} })).toThrow(ConfigError);
     expect(() => parseConfig({ oidc: valid.oidc })).toThrow(ConfigError);

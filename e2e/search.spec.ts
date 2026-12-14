@@ -32,8 +32,8 @@ test('searching parts by name and by a number parameter with a unit keeps the fi
 
   // By a number parameter: choose the category, then a minimum with a unit (1/2 in is 12.7 mm).
   await page.getByRole('button', { name: /Filter/ }).click();
-  await page.getByRole('button', { name: 'Category' }).click();
-  await page.getByRole('treeitem', { name: catalog.categoryName }).click();
+  await page.getByRole('combobox', { name: 'Category' }).fill(catalog.categoryName);
+  await page.getByRole('option', { name: catalog.categoryName }).click();
   await page.getByLabel(`Length ${id} at least`).fill('1/2 in');
   await expect(page).toHaveURL(new RegExp(`categoryId=${catalog.categoryId}`));
   await expect(page).toHaveURL(new RegExp(`param\\.${catalog.lengthTemplateId}\\.min=1%2F2\\+in`));

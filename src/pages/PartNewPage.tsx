@@ -93,7 +93,7 @@ function NewPart({ templatePart }: { templatePart: Part | undefined }) {
             </Card.Body>
           </Card.Root>
           {categoryId && (
-            <Card.Root size="sm">
+            <Card.Root>
               <Card.Header><TitleBar level={3} title={t('parameters')} /></Card.Header>
               <Card.Body>
                 <Stack gap="3">
@@ -117,9 +117,9 @@ function NewPart({ templatePart }: { templatePart: Part | undefined }) {
           {templatePart && (
             <Alert.Root status="info"><Alert.Indicator /><Alert.Content><Alert.Description>{t('variantHelp')}</Alert.Description></Alert.Content></Alert.Root>
           )}
-          <HStack gap="2">
-            <Button type="submit" loading={create.isPending}>{t('common:actions.save')}</Button>
+          <HStack gap="2" justify="end">
             <Button variant="outline" type="button" onClick={() => void navigate(templatePart ? paths.part(templatePart.id) : paths.parts)}>{t('common:actions.cancel')}</Button>
+            <Button type="submit" loading={create.isPending}>{t('common:actions.save')}</Button>
           </HStack>
         </Stack>
       </form>

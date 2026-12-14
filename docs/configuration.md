@@ -22,6 +22,7 @@ The schema is strict: unknown fields are rejected.
 | Field | Required | Meaning |
 |---|---|---|
 | `apis.partbook.baseUrl` | yes | Origin of the partbook API: `http(s)://host[:port]`, no path, query or credentials. Requests go to `<baseUrl>/api/v1/...`. The origin must allow the SupplyHub origin in its CORS setting (`CORS_ALLOWED_ORIGINS` for partbook). |
+| `orgName` | no | The organization shown next to the app name in the header. Left out, the header shows the app name only. |
 | `oidc.authority` | yes | The OIDC issuer URL (the Keycloak realm URL). |
 | `oidc.clientId` | yes | The public client of the SPA, `supplyhub-web` (see [keycloak.md](keycloak.md)). |
 | `oidc.scope` | no | Default `openid profile email`. Must include `openid`; must not include `offline_access`. |

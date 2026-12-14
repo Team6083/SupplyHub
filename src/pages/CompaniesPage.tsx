@@ -3,7 +3,7 @@ import { DataTable, EmptyState, FilterBar, TitleBar, type DataColumn } from '@te
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuBuilding, LuPlus } from 'react-icons/lu';
-import { useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { PAGE_SIZE, readCursors, withCursors } from '../api/cursorPager';
 import { useListCompanies } from '../api/partbook/generated/endpoints';
 import type { Company, ListCompaniesParams } from '../api/partbook/generated/model';
@@ -17,6 +17,7 @@ import { ListSkeleton } from '../components/PageStates';
 import { RouteAnchor, RouteButton } from '../components/RouteLinks';
 import { useDraftText } from '../hooks/useDraftText';
 import { paths } from '../paths';
+import { CompanyDialog } from '../features/companies/CompanyForm';
 import { CompanyRoles } from '../features/companies/CompanyRoles';
 import { ExternalUrl } from '../features/catalog/display';
 
@@ -26,9 +27,10 @@ const typeFilter = (type: CompanyType): ListCompaniesParams =>
   type === 'manufacturer' ? { isManufacturer: true } : type === 'supplier' ? { isSupplier: true } : {};
 
 /** The company list (/companies): search and type filter live in the URL query string. */
-export function CompaniesPage() {
+export function CompaniesPage({ creating = false }: { creating?: boolean }) {
   const { t } = useTranslation('companies');
   const canEdit = useCanWrite('partbook');
+  const navigate = useNavigate();
   const [search, setSearch] = useSearchParams();
   const q = search.get('q') ?? '';
   const type: CompanyType = search.get('type') === 'manufacturer' ? 'manufacturer' : search.get('type') === 'supplier' ? 'supplier' : '';
@@ -93,8 +95,12 @@ export function CompaniesPage() {
       {list.data && (
         <DataTable
           aria-label={t('title')} rows={companies} columns={columns} getRowId={(c) => c.id}
+          onRowClick={(c, e) => (e.metaKey || e.ctrlKey ? window.open(paths.company(c.id), '_blank') : void navigate(paths.company(c.id)))}
           empty={<EmptyState icon={<LuBuilding />} title={t('empty')} />}
         />
+      )}
+      {creating && (
+        <CompanyDialog open company={null} onSaved={(c) => void navigate(paths.company(c.id))} onClose={() => void navigate(paths.companies)} />
       )}
       <CursorPager
         page={cursors.length + 1} hasNext={nextCursor !== null} loading={list.isFetching}
