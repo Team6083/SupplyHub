@@ -24,9 +24,6 @@ export default {
       override: {
         query: {
           version: 5,
-          // Lists with a cursor also get a use…Infinite hook; pass cursorPages (src/api/cursorPages.ts) as its options.
-          useInfinite: true,
-          useInfiniteQueryParam: 'cursor',
         },
         // Every request goes through the partbook API client (shared token and renewal, ApiError for failures).
         mutator: { path: './src/api/partbook/mutator.ts', name: 'partbookFetch' },

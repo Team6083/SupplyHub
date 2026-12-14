@@ -1,4 +1,4 @@
-import { Badge, Button, Checkbox, HStack, Input, Stack, Text } from '@chakra-ui/react';
+import { Badge, Checkbox, HStack, Input, Stack, Text } from '@chakra-ui/react';
 import { DataTable, EmptyState, FilterBar, TitleBar, type DataColumn } from '@team6083/ui';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,10 +6,11 @@ import { LuPackage, LuPlus } from 'react-icons/lu';
 import { useSearchParams } from 'react-router';
 import type { TFunction } from 'i18next';
 import { fieldIssues, fieldIssueText, type FieldIssue } from '../../api/errors';
-import { cursorPages } from '../../api/cursorPages';
-import { useListPartsInfinite } from '../../api/partbook/generated/endpoints';
+import { PAGE_SIZE, readCursors, withCursors } from '../../api/cursorPager';
+import { useListParts } from '../../api/partbook/generated/endpoints';
 import type { ParameterTemplate, Part } from '../../api/partbook/generated/model';
 import { usePartbookAccess } from '../../auth/useAccess';
+import { CursorPager } from '../../components/CursorPager';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { FilterSelect } from '../../components/FilterSelect';
 import { ListSkeleton } from '../../components/PageStates';
@@ -122,9 +123,12 @@ export function PartsPage() {
   const [text, setText] = useDraftText(filters.q, commitText);
   const set = (patch: Partial<PartFilters>) => apply({ ...filters, ...patch });
 
-  // Changing a filter or the sort starts the list over: the filters are the query key, so a new key is a new first page.
-  const list = useListPartsInfinite(toListParams(filters), { query: cursorPages });
-  const parts = list.data?.pages.flatMap((p) => p.items) ?? [];
+  // The page is in the URL with the filters: one cursor per page after the first. Changing a filter or the sort
+  // rewrites the URL from the filters alone, which is the first page again.
+  const cursors = readCursors(search);
+  const list = useListParts({ ...toListParams(filters), limit: PAGE_SIZE, cursor: cursors.at(-1) });
+  const parts = list.data?.items ?? [];
+  const nextCursor = list.data?.nextCursor ?? null;
   const { byTemplate, rest } = splitFilterErrors(t, list.error);
 
   const sortOptions = [
@@ -212,11 +216,11 @@ export function PartsPage() {
           empty={<EmptyState icon={<LuPackage />} title={t('empty')} />}
         />
       )}
-      {list.hasNextPage && (
-        <HStack>
-          <Button variant="outline" loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>{t('common:actions.loadMore')}</Button>
-        </HStack>
-      )}
+      <CursorPager
+        page={cursors.length + 1} hasNext={nextCursor !== null} loading={list.isFetching}
+        onPrevious={() => setSearch(withCursors(search, cursors.slice(0, -1)))}
+        onNext={() => nextCursor && setSearch(withCursors(search, [...cursors, nextCursor]))}
+      />
     </Stack>
   );
 }

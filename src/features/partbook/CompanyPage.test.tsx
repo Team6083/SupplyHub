@@ -58,6 +58,22 @@ describe('CompanyPage', () => {
     expect(calls.filter((c) => c.path === '/parts/p1')).toHaveLength(1);
   });
 
+  it('pages the company\'s manufacturer parts by cursor, Previous going back', async () => {
+    const m = (id: string, partId: string) => ({ id, version: 1, partId, companyId: 'c1', mpn: id, url: null, description: '', status: 'active' });
+    page({
+      'GET /companies/c1': company(),
+      'GET /manufacturer-parts': (_b: unknown, url: URL) => (url.searchParams.get('cursor') ? { items: [m('MPN-B', 'p2')], nextCursor: null } : { items: [m('MPN-A', 'p1')], nextCursor: 'n1' }),
+      'GET /parts/p1': part('p1', 'M3 screw'),
+      'GET /parts/p2': part('p2', 'M4 screw'),
+    });
+    expect(await screen.findByText('MPN-A')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(await screen.findByText('MPN-B')).toBeTruthy();
+    expect(screen.queryByText('MPN-A')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Previous page' }));
+    expect(await screen.findByText('MPN-A')).toBeTruthy();
+  });
+
   it('keeps the typed input on a version conflict, and Load latest replaces it; nothing is resent', async () => {
     let current = company();
     const { calls } = page({

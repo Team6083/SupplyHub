@@ -1,12 +1,11 @@
 import type { Query, QueryClient } from '@tanstack/react-query';
 
 /**
- * Matches the list queries of one collection, plain and infinite, with any parameters. orval's keys are
- * `['/partbook/parts', params]` and `['infinite', '/partbook/parts', params]`; a record's own key is
- * `['/partbook/parts/<id>']`, which is not a list.
+ * Matches the list queries of one collection, whatever their parameters (filters, page). orval's keys are
+ * `['/partbook/parts', params]`; a record's own key is `['/partbook/parts/<id>']`, which is not a list.
  */
 export const listsOf = (path: string) => ({
-  predicate: (q: Query) => q.queryKey[0] === path || (q.queryKey[0] === 'infinite' && q.queryKey[1] === path),
+  predicate: (q: Query) => q.queryKey[0] === path,
 });
 
 /** Marks the lists of these collections stale so the ones on screen refetch and the others refetch when opened. */

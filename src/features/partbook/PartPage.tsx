@@ -4,13 +4,14 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuGitBranch, LuPencil, LuPlus, LuPower, LuPowerOff } from 'react-icons/lu';
 import { useParams } from 'react-router';
-import { cursorPages } from '../../api/cursorPages';
-import { useGetPart, useListPartVariantsInfinite } from '../../api/partbook/generated/endpoints';
+import { PAGE_SIZE, useCursorStack } from '../../api/cursorPager';
+import { useGetPart, useListPartVariants } from '../../api/partbook/generated/endpoints';
 import type { Part } from '../../api/partbook/generated/model';
 import { partKey, usePartStatus } from '../../api/partbook/mutations';
 import { useLoadLatest } from '../../api/useLoadLatest';
 import { unlockConflict } from '../../api/versioned';
 import { usePartbookAccess } from '../../auth/useAccess';
+import { CursorPager } from '../../components/CursorPager';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { LoadError, PageSkeleton } from '../../components/PageStates';
 import { RouteAnchor, RouteButton } from '../../components/RouteLinks';
@@ -65,7 +66,7 @@ export function PartPage() {
         )}
       />
       {!confirming && !editing && !editingParam && <ErrorAlert error={status.error} locked={statusLatest.locked} onLoadLatest={() => void statusLatest.loadLatest()} loadingLatest={statusLatest.loading} />}
-      <Card.Root size="sm">
+      <Card.Root>
         <Card.Body>
           {editing ? (
             <PartEditForm part={part} onDone={() => setEditing(false)} reload={reload} />
@@ -104,8 +105,10 @@ export function PartPage() {
 
 function Variants({ part }: { part: Part }) {
   const { t } = useTranslation('parts');
-  const list = useListPartVariantsInfinite(part.id, { status: 'all' }, { query: cursorPages });
-  const rows = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const pager = useCursorStack(part.id);
+  const list = useListPartVariants(part.id, { status: 'all', limit: PAGE_SIZE, cursor: pager.cursors.at(-1) });
+  const rows = list.data?.items ?? [];
+  const nextCursor = list.data?.nextCursor ?? null;
   const columns: DataColumn<Part>[] = [
     { key: 'name', header: t('name'), priority: 'primary', cell: (p) => <RouteAnchor to={paths.part(p.id)}>{p.name}</RouteAnchor> },
     { key: 'status', header: t('statusLabel'), cell: (p) => <StatusBadge status={p.status} /> },
@@ -117,7 +120,7 @@ function Variants({ part }: { part: Part }) {
       {list.data && (
         <DataTable aria-label={t('variants')} rows={rows} columns={columns} getRowId={(p) => p.id} empty={<EmptyState icon={<LuPlus />} title={t('noVariants')} />} />
       )}
-      {list.hasNextPage && <HStack><Button variant="outline" loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>{t('common:actions.loadMore')}</Button></HStack>}
+      <CursorPager page={pager.page} hasNext={nextCursor !== null} loading={list.isFetching} onPrevious={pager.previous} onNext={() => nextCursor && pager.next(nextCursor)} />
     </Stack>
   );
 }

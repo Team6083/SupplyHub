@@ -43,6 +43,10 @@ Paths are named after objects, at the top level, without a system prefix. When t
 - Navigation groups links by area ("Parts", later "Purchasing", "Inventory").
 - List filters, sort and search text live in the URL query string, so a search can be shared and the Back button works.
 
+## Paged lists
+
+partbook pages lists by cursor. Every list that can grow past a page (parts search, companies, a company's manufacturer and supplier parts, a part's variants) shows one page of `PAGE_SIZE` rows with one pager under the table (`CursorPager`: previous and next only, since there is no total and no jumping to page N). The cursors of the pages visited are kept in order: in the URL as repeated `cursor` parameters for the parts search and the companies list (so Back and shared links work; changing a filter or the sort rewrites the URL without them, which is the first page), and in component state (`useCursorStack`) for the other lists. Do not add "load more" buttons.
+
 ## Versions and conflicts (`If-Match`)
 
 - Every write that changes an existing resource sends `If-Match: "<version>"`, a strong quoted ETag built from the resource's own `version`: PATCH, DELETE, the parameter PUT and DELETE (the part's version) and the activate/deactivate POSTs. Never send `*` or a weak (`W/`) tag. The version is the one of the data the user is working from: the record a form or dialog was opened with, or the row a list action was taken on, and after a conflict the data loaded by Load latest. It is never read from a background refetch of the query cache.

@@ -27,7 +27,6 @@
     "close": "Close",
     "add": "Add",
     "retry": "Try again",
-    "loadMore": "Load more",
     "loadLatest": "Load latest",
     "clear": "Clear",
     "confirm": "Confirm",
@@ -52,5 +51,11 @@
   "build": {
     "name": "App",
     "partbook": "partbook"
+  },
+  "pager": {
+    "label": "Pages",
+    "previous": "Previous page",
+    "next": "Next page",
+    "page": "Page {{page}}"
   }
 }
