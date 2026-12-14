@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { ParameterTemplate, Unit } from '../../api/partbook/generated/model';
 import { FormField } from '../../components/ui/field';
 import { SelectField } from '../../components/ui/select';
-import { compatibleUnits } from './reference';
+import { compatibleUnits } from '../catalog/reference';
 import type { ParamInput } from './partForm';
 
 interface Props {

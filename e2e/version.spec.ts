@@ -51,7 +51,7 @@ test('the build details list partbook\'s build, read from its exposed response h
   expect(headers['x-app-commit'] ?? headers['x-app-version']).toBeTruthy();
   await page.getByRole('button', { name: 'Build details' }).first().click();
   const details = page.getByRole('dialog').or(page.getByRole('tooltip')).or(page.locator('[data-scope="popover"][data-part="content"]')).first();
-  await expect(details).toContainText('partbook');
+  await expect(details).toContainText('Catalog API');
   await expect(details).toContainText(headers['x-app-commit']!.slice(0, 7));
   await context.close();
 });

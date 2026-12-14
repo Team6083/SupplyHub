@@ -6,7 +6,7 @@
     "parts": "零件",
     "companies": "公司",
     "groups": {
-      "parts": "零件"
+      "catalog": "目錄"
     }
   },
   "language": {
@@ -50,7 +50,7 @@
   },
   "build": {
     "name": "App",
-    "partbook": "partbook"
+    "partbook": "目錄 API"
   },
   "pager": {
     "label": "分頁",

@@ -8,18 +8,20 @@ import type { ManufacturerPart, Part, SupplierPart } from '../../api/partbook/ge
 import { manufacturerPartKey, supplierPartKey, useManufacturerPartWrite, useSupplierPartWrite } from '../../api/partbook/mutations';
 import { ALL_STATUSES } from '../../api/partbook/cache';
 import { unlockConflict, useConflictLockedKeys } from '../../api/versioned';
+import { useCanWrite } from '../../auth/useAccess';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { ListSkeleton } from '../../components/PageStates';
-import { CompanyLink, ExternalUrl, StatusBadge } from './display';
+import { CompanyLink, ExternalUrl, StatusBadge } from '../catalog/display';
 import { ManufacturerPartDialog, SupplierPartDialog } from './PartLinkDialogs';
 
 /**
  * The manufacturer parts of a part. The API lists them unpaged; all of them are fetched (active and inactive) and the
  * inactive ones are shown on request, so activating one does not make a row vanish.
  */
-export function ManufacturerPartsSection({ part, canWrite }: { part: Part; canWrite: boolean }) {
+export function ManufacturerPartsSection({ part }: { part: Part }) {
   const { t } = useTranslation('parts');
   const list = useListPartManufacturerParts(part.id, ALL_STATUSES);
+  const canWrite = useCanWrite('partbook');
   const write = useManufacturerPartWrite();
   const lockedKeys = useConflictLockedKeys();
   const [showInactive, setShowInactive] = useState(false);
@@ -67,10 +69,11 @@ export function ManufacturerPartsSection({ part, canWrite }: { part: Part; canWr
 }
 
 /** The supplier parts of a part (unpaged, like the manufacturer parts). */
-export function SupplierPartsSection({ part, canWrite }: { part: Part; canWrite: boolean }) {
+export function SupplierPartsSection({ part }: { part: Part }) {
   const { t } = useTranslation('parts');
   const list = useListPartSupplierParts(part.id, ALL_STATUSES);
   const mparts = useListPartManufacturerParts(part.id, ALL_STATUSES);
+  const canWrite = useCanWrite('partbook');
   const write = useSupplierPartWrite();
   const lockedKeys = useConflictLockedKeys();
   const [showInactive, setShowInactive] = useState(false);

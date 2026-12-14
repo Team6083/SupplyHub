@@ -7,7 +7,7 @@ import { useFieldError } from '../../components/ui/form';
 import { SelectField } from '../../components/ui/select';
 import { CategoryPicker } from './CategoryPicker';
 import { TRACKING_MODES, type PartValues } from './partForm';
-import { useCategories, useUnits } from './reference';
+import { useCategories, useUnits } from '../catalog/reference';
 
 interface Props {
   form: UseFormReturn<PartValues>;

@@ -5,23 +5,24 @@ import { useTranslation } from 'react-i18next';
 import { LuPackage, LuPlus } from 'react-icons/lu';
 import { useSearchParams } from 'react-router';
 import type { TFunction } from 'i18next';
-import { fieldIssues, fieldIssueText, type FieldIssue } from '../../api/errors';
-import { PAGE_SIZE, readCursors, withCursors } from '../../api/cursorPager';
-import { useListParts } from '../../api/partbook/generated/endpoints';
-import type { ParameterTemplate, Part } from '../../api/partbook/generated/model';
-import { usePartbookAccess } from '../../auth/useAccess';
-import { CursorPager } from '../../components/CursorPager';
-import { ErrorAlert } from '../../components/ErrorAlert';
-import { FilterSelect } from '../../components/FilterSelect';
-import { ListSkeleton } from '../../components/PageStates';
-import { RouteAnchor, RouteButton } from '../../components/RouteLinks';
-import { FormField } from '../../components/ui/field';
-import { SelectField } from '../../components/ui/select';
-import { useDraftText } from '../../hooks/useDraftText';
-import { paths } from '../../paths';
-import { categoryPath } from './categories';
-import { CategoryPicker } from './CategoryPicker';
-import { PartFlags, StatusBadge } from './display';
+import { fieldIssues, fieldIssueText, type FieldIssue } from '../api/errors';
+import { PAGE_SIZE, readCursors, withCursors } from '../api/cursorPager';
+import { useListParts } from '../api/partbook/generated/endpoints';
+import type { ParameterTemplate, Part } from '../api/partbook/generated/model';
+import { isNoAccess, useCanWrite } from '../auth/useAccess';
+import { NoCatalogAccess } from '../features/catalog/NoCatalogAccess';
+import { CursorPager } from '../components/CursorPager';
+import { ErrorAlert } from '../components/ErrorAlert';
+import { FilterSelect } from '../components/FilterSelect';
+import { ListSkeleton } from '../components/PageStates';
+import { RouteAnchor, RouteButton } from '../components/RouteLinks';
+import { FormField } from '../components/ui/field';
+import { SelectField } from '../components/ui/select';
+import { useDraftText } from '../hooks/useDraftText';
+import { paths } from '../paths';
+import { categoryPath } from '../features/parts/categories';
+import { CategoryPicker } from '../features/parts/CategoryPicker';
+import { PartFlags, StatusBadge } from '../features/catalog/display';
 import {
   activeFilterCount,
   DEFAULT_SORT,
@@ -33,9 +34,9 @@ import {
   type ParamFilter,
   type PartFilters,
   type Tri,
-} from './partFilters';
-import { TRACKING_MODES } from './partForm';
-import { useCategories, useCategoryTemplates } from './reference';
+} from '../features/parts/partFilters';
+import { TRACKING_MODES } from '../features/parts/partForm';
+import { useCategories, useCategoryTemplates } from '../features/catalog/reference';
 
 /** A filter that is on, off or not used. */
 function TriSelect({ label, value, onChange }: { label: string; value: Tri; onChange: (v: Tri) => void }) {
@@ -108,8 +109,7 @@ function DraftField({ label, value, onCommit, placeholder, invalid, errorText }:
 /** The part search (/parts): every filter, the sort and the search text live in the URL query string. */
 export function PartsPage() {
   const { t } = useTranslation('parts');
-  const access = usePartbookAccess();
-  const canEdit = access.status === 'granted' && access.canWrite;
+  const canEdit = useCanWrite('partbook');
   const [search, setSearch] = useSearchParams();
   const filters = useMemo(() => parseFilters(search), [search]);
   const { categories } = useCategories();
@@ -154,6 +154,9 @@ export function PartsPage() {
       ),
     },
   ];
+
+  // The list is this page's primary data: when it is denied, the whole page is the no-access page.
+  if (isNoAccess(list.error)) return <NoCatalogAccess />;
 
   return (
     <Stack gap="6">

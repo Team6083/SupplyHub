@@ -1,21 +1,21 @@
 import { ApiError } from '@team6083/ui';
 import { useGetMe } from '../api/partbook/generated/endpoints';
-import type { Me } from '../api/partbook/generated/model';
+import type { ServiceName } from '../configSchema';
 
 /** How long a backend's /me answer is trusted before it is asked again. */
 const ME_STALE_MS = 5 * 60_000;
 
 /**
  * What one backend says about the signed-in user, from its own GET /me:
- * - granted: the section is available; write actions are offered only to maintainers (admins count as maintainers);
- * - denied: the backend answered 403 (missing_role or forbidden): the user has no access to that backend, the rest of
- *   the app still works;
- * - error: any other failure (network, 5xx): the section shows an error with a retry.
+ * - granted: the backend can be used; write actions are offered only when it says the user may write;
+ * - denied: the backend answered 403 (missing_role or forbidden): the user has no access to it, so the sections that
+ *   show its data hide themselves and the rest of the app keeps working;
+ * - error: any other failure (network, 5xx): the section shows the error with a retry.
  * The server stays the authority: a 403 on a write is shown as an error whatever this says.
  */
 export type BackendAccess =
   | { status: 'pending' }
-  | { status: 'granted'; me: Me; canWrite: boolean }
+  | { status: 'granted'; canWrite: boolean }
   | { status: 'denied' }
   | { status: 'error'; error: unknown; retry: () => void };
 
@@ -24,10 +24,34 @@ export function isNoAccess(err: unknown): boolean {
   return err instanceof ApiError && err.status === 403 && (err.code === 'missing_role' || err.code === 'forbidden');
 }
 
-/** Access to partbook (the part catalog), from partbook's GET /me. */
-export function usePartbookAccess(): BackendAccess {
+/** Partbook: its GET /me; maintainers (admins count as maintainers) may write. */
+function usePartbookAccess(): BackendAccess {
   const q = useGetMe({ query: { staleTime: ME_STALE_MS } });
-  if (q.data) return { status: 'granted', me: q.data, canWrite: q.data.isMaintainer };
+  if (q.data) return { status: 'granted', canWrite: q.data.isMaintainer };
   if (q.error) return isNoAccess(q.error) ? { status: 'denied' } : { status: 'error', error: q.error, retry: () => void q.refetch() };
   return { status: 'pending' };
+}
+
+/** Access to every backend, for the navigation. The list of services is fixed, so the hooks run in a stable order. */
+export function useAllBackendAccess(): Record<ServiceName, BackendAccess> {
+  return { partbook: ACCESS_HOOKS.partbook() };
+}
+
+/**
+ * One access hook per backend, each reading that backend's own /me. A new backend adds its hook here; every section,
+ * the navigation and the write actions go through `useBackendAccess`.
+ */
+const ACCESS_HOOKS: Record<ServiceName, () => BackendAccess> = {
+  partbook: usePartbookAccess,
+};
+
+/** Access to one backend. `service` must not change between renders of the same component. */
+export function useBackendAccess(service: ServiceName): BackendAccess {
+  return ACCESS_HOOKS[service]();
+}
+
+/** Whether write actions of that backend's sections are offered to the user. */
+export function useCanWrite(service: ServiceName): boolean {
+  const access = useBackendAccess(service);
+  return access.status === 'granted' && access.canWrite;
 }

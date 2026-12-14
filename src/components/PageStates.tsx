@@ -1,27 +1,4 @@
 import { Skeleton, Stack } from '@chakra-ui/react';
-import { ApiError, StatusPage } from '@team6083/ui';
-import { useTranslation } from 'react-i18next';
-import { LuSearchX } from 'react-icons/lu';
-import { ErrorAlert } from './ErrorAlert';
-import { RouteButton } from './RouteLinks';
-
-const HomeLink = () => {
-  const { t } = useTranslation();
-  return <RouteButton to="/" variant="outline">{t('notFound.home')}</RouteButton>;
-};
-
-/** A page or record that does not exist, or that the user may not know exists (the API answers 404 for both). */
-export function NotFound() {
-  const { t } = useTranslation();
-  return <StatusPage icon={<LuSearchX />} title={t('pages.notFound')} description={t('notFound.body')} actions={<HomeLink />} />;
-}
-
-export const isNotFound = (err: unknown) => err instanceof ApiError && err.status === 404;
-
-/** A detail page's failed load: NotFound for a 404, otherwise the error. */
-export function LoadError({ error }: { error: unknown }) {
-  return isNotFound(error) ? <NotFound /> : <ErrorAlert error={error} />;
-}
 
 /** First load of a page: a header line and a content block. */
 export function PageSkeleton() {

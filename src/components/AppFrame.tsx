@@ -6,7 +6,8 @@ import { Link, useLocation } from 'react-router';
 import { useSession } from '../auth/AuthGate';
 import { useBackendBuilds } from '../api/builds';
 import { withBase } from '../config';
-import { usePartbookAccess } from '../auth/useAccess';
+import { useAllBackendAccess } from '../auth/useAccess';
+import type { ServiceName } from '../configSchema';
 import { SUPPORTED_LANGUAGES, type Language } from '../i18n';
 import { useChangeLanguage } from '../i18n/useLanguage';
 import { paths } from '../paths';
@@ -18,27 +19,41 @@ export function isActive(href: string, pathname: string): boolean {
   return href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/** One navigation entry: where it goes and the backend its page's primary data comes from. */
+interface NavEntry {
+  href: string;
+  labelKey: string;
+  icon: ReactNode;
+  service: ServiceName;
+}
+
+/** The navigation, grouped by task, not by system. Later groups (purchasing, stock) are added next to "Catalog". */
+const NAV: { labelKey: string; icon: ReactNode; entries: NavEntry[] }[] = [
+  {
+    labelKey: 'nav.groups.catalog',
+    icon: <LuBoxes />,
+    entries: [
+      { href: paths.parts, labelKey: 'nav.parts', icon: <LuPackage />, service: 'partbook' },
+      { href: paths.companies, labelKey: 'nav.companies', icon: <LuBuilding />, service: 'partbook' },
+    ],
+  },
+];
+
 /**
- * The navigation: links grouped by area. One group for now, "Parts" (the part catalog, owned by partbook). A group
- * is left out only when its backend answered 403 for the user; while that is not known, or after another failure, the
- * links stay so the section can show its own state.
+ * The navigation links grouped by task. An entry is left out only when the backend of its primary data answered 403
+ * for the user (`denied`); while that is not known, or after another failure, the entry stays so its page can show
+ * its own state. A group with no entry left disappears.
  */
-export function navGroups(t: (key: string) => string, pathname: string, partbookDenied: boolean): NavItem[] {
-  const link = (href: string, label: string, icon: ReactNode): NavLink => ({ href, label, icon, active: isActive(href, pathname) });
-  return [
-    {
-      label: t('nav.groups.parts'),
-      icon: <LuBoxes />,
-      items: partbookDenied ? [] : [link(paths.parts, t('nav.parts'), <LuPackage />), link(paths.companies, t('nav.companies'), <LuBuilding />)],
-    },
-  ];
+export function navGroups(t: (key: string) => string, pathname: string, denied: (service: ServiceName) => boolean): NavItem[] {
+  const link = (e: NavEntry): NavLink => ({ href: e.href, label: t(e.labelKey), icon: e.icon, active: isActive(e.href, pathname) });
+  return NAV.map((g) => ({ label: t(g.labelKey), icon: g.icon, items: g.entries.filter((e) => !denied(e.service)).map(link) })).filter((g) => g.items.length > 0);
 }
 
 /** The team app frame (AppShell) with this app's navigation and account menu; the footer shows this build only. */
 export function AppFrame({ children }: { children: ReactNode }) {
   const { t, i18n } = useTranslation();
   const { user, logout } = useSession();
-  const access = usePartbookAccess();
+  const access = useAllBackendAccess();
   const { change } = useChangeLanguage();
   const { pathname } = useLocation();
   const commit = __APP_COMMIT__ === 'unknown' ? null : __APP_COMMIT__;
@@ -59,7 +74,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
       {/* AppShell renders AppOutdatedBanner itself. */}
       <AppShell
         appName={t('app.name')}
-        nav={navGroups(t, pathname, access.status === 'denied')}
+        nav={navGroups(t, pathname, (service) => access[service].status === 'denied')}
         renderLink={renderLink}
         account={
           <AccountMenu name={name} image={user.profile.picture} detail={user.profile.email}>
