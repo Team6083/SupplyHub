@@ -24,7 +24,7 @@ export function PartbookGate({ children }: { children: ReactNode }) {
       return (
         <Stack gap="3">
           <ErrorAlert error={access.error} />
-          <Button size="sm" variant="outline" alignSelf="start" onClick={access.retry}>{t('actions.retry')}</Button>
+          <Button variant="outline" alignSelf="start" onClick={access.retry}>{t('actions.retry')}</Button>
         </Stack>
       );
     case 'granted':

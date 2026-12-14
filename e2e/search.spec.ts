@@ -56,3 +56,34 @@ test('searching parts by name and by a number parameter with a unit keeps the fi
   await expect(page.getByRole('link', { name: `M5 x 25 ${id}` })).toHaveCount(0);
   await context.close();
 });
+
+// A list longer than a page has one pager under the table (previous and next only); the page is in the URL.
+test('a long part list has a pager, and the page is in the URL', async ({ browser, playwright }) => {
+  const id = runId();
+  const request = await playwright.request.newContext();
+  const seed = await openWithToken(browser, 'maya');
+  const api = partbookAs(request, seed.token);
+  const catalog = await seedCatalog(api, id);
+  for (let i = 0; i < 27; i++) await api('POST', '/parts', { name: `Pager ${id} ${String(i).padStart(2, '0')}`, categoryId: catalog.categoryId });
+  await seed.context.close();
+
+  const { context, page } = await openAs(browser, 'peter', '/parts');
+  await page.getByPlaceholder('Search name, description or part numbers').fill(`Pager ${id}`);
+  await expect(page.getByRole('link', { name: `Pager ${id} 00` })).toBeVisible();
+  await expect(page.getByRole('link', { name: `Pager ${id} 26` })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Previous page' })).toBeDisabled();
+
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await expect(page).toHaveURL(/[?&]cursor=/);
+  await expect(page.getByRole('link', { name: `Pager ${id} 26` })).toBeVisible();
+  await expect(page.getByRole('link', { name: `Pager ${id} 00` })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled();
+
+  // A shared link opens that page; Previous goes back to the first one.
+  await page.reload();
+  await expect(page.getByRole('link', { name: `Pager ${id} 26` })).toBeVisible();
+  await page.getByRole('button', { name: 'Previous page' }).click();
+  await expect(page.getByRole('link', { name: `Pager ${id} 00` })).toBeVisible();
+  await expect(page).not.toHaveURL(/cursor=/);
+  await context.close();
+});

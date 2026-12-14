@@ -2,7 +2,7 @@ import { ApiError } from '@team6083/ui';
 import { describe, expect, it, vi } from 'vitest';
 import { createApiClient, sendJson } from './client';
 import { createPartbookClient } from './partbook/client';
-import { getGetMeQueryKey, getListCompaniesQueryKey, getListPartsInfiniteQueryKey, listCompanies, updateCompany } from './partbook/generated/endpoints';
+import { getGetMeQueryKey, getListCompaniesQueryKey, getListPartsQueryKey, listCompanies, updateCompany } from './partbook/generated/endpoints';
 
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } });
@@ -108,6 +108,6 @@ describe('generated partbook code', () => {
   it('prefixes every query key with /partbook, so a second backend never collides in the shared cache', () => {
     expect(getGetMeQueryKey()).toEqual(['/partbook/me']);
     expect(getListCompaniesQueryKey({ q: 'a' })).toEqual(['/partbook/companies', { q: 'a' }]);
-    expect(getListPartsInfiniteQueryKey({ q: 'a' })).toEqual(['infinite', '/partbook/parts', { q: 'a' }]);
+    expect(getListPartsQueryKey({ q: 'a' })).toEqual(['/partbook/parts', { q: 'a' }]);
   });
 });

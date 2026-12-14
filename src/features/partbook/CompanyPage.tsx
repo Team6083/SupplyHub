@@ -1,13 +1,14 @@
-import { Button, Card, HStack, Stack, Text } from '@chakra-ui/react';
+import { Button, Card, Stack, Text } from '@chakra-ui/react';
 import { DataTable, EmptyState, FactList, TitleBar, type DataColumn } from '@team6083/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuPackage, LuPencil } from 'react-icons/lu';
 import { useParams } from 'react-router';
-import { cursorPages } from '../../api/cursorPages';
-import { useGetCompany, useListManufacturerPartsInfinite, useListSupplierPartsInfinite } from '../../api/partbook/generated/endpoints';
+import { PAGE_SIZE, useCursorStack } from '../../api/cursorPager';
+import { useGetCompany, useListManufacturerParts, useListSupplierParts } from '../../api/partbook/generated/endpoints';
 import type { ManufacturerPart, SupplierPart } from '../../api/partbook/generated/model';
 import { usePartbookAccess } from '../../auth/useAccess';
+import { CursorPager } from '../../components/CursorPager';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { LoadError, PageSkeleton } from '../../components/PageStates';
 import { AliasList } from '../../components/AliasList';
@@ -35,7 +36,7 @@ export function CompanyPage() {
         description={c.description}
         end={canEdit && !editing && <Button variant="outline" onClick={() => setEditing(true)}><LuPencil />{t('common:actions.edit')}</Button>}
       />
-      <Card.Root size="sm">
+      <Card.Root>
         <Card.Body>
           {editing ? (
             <CompanyForm
@@ -64,8 +65,10 @@ export function CompanyPage() {
 
 function ManufacturerParts({ companyId }: { companyId: string }) {
   const { t } = useTranslation('companies');
-  const list = useListManufacturerPartsInfinite({ companyId }, { query: { ...cursorPages, enabled: !!companyId } });
-  const rows = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const pager = useCursorStack(companyId);
+  const list = useListManufacturerParts({ companyId, limit: PAGE_SIZE, cursor: pager.cursors.at(-1) }, { query: { enabled: !!companyId } });
+  const rows = list.data?.items ?? [];
+  const nextCursor = list.data?.nextCursor ?? null;
   const columns: DataColumn<ManufacturerPart>[] = [
     { key: 'part', header: t('part'), priority: 'primary', cell: (m) => <PartLink id={m.partId} /> },
     { key: 'mpn', header: t('mpn'), cell: (m) => m.mpn },
@@ -73,24 +76,24 @@ function ManufacturerParts({ companyId }: { companyId: string }) {
     { key: 'status', header: t('status'), cell: (m) => <StatusBadge status={m.status} /> },
   ];
   return (
-    <Stack gap="2">
+    <Stack gap="3">
       <TitleBar level={2} title={t('manufacturerParts')} />
       {list.isPending && <PageSkeleton />}
       {list.error && <ErrorAlert error={list.error} />}
       {list.data && (
         <DataTable aria-label={t('manufacturerParts')} rows={rows} columns={columns} getRowId={(m) => m.id} empty={<EmptyState icon={<LuPackage />} title={t('noManufacturerParts')} />} />
       )}
-      {list.hasNextPage && (
-        <HStack><Button variant="outline" loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>{t('common:actions.loadMore')}</Button></HStack>
-      )}
+      <CursorPager page={pager.page} hasNext={nextCursor !== null} loading={list.isFetching} onPrevious={pager.previous} onNext={() => nextCursor && pager.next(nextCursor)} />
     </Stack>
   );
 }
 
 function SupplierParts({ companyId }: { companyId: string }) {
   const { t } = useTranslation('companies');
-  const list = useListSupplierPartsInfinite({ companyId }, { query: { ...cursorPages, enabled: !!companyId } });
-  const rows = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const pager = useCursorStack(companyId);
+  const list = useListSupplierParts({ companyId, limit: PAGE_SIZE, cursor: pager.cursors.at(-1) }, { query: { enabled: !!companyId } });
+  const rows = list.data?.items ?? [];
+  const nextCursor = list.data?.nextCursor ?? null;
   const columns: DataColumn<SupplierPart>[] = [
     { key: 'part', header: t('part'), priority: 'primary', cell: (s) => <PartLink id={s.partId} /> },
     { key: 'sku', header: t('sku'), cell: (s) => s.sku },
@@ -99,16 +102,14 @@ function SupplierParts({ companyId }: { companyId: string }) {
     { key: 'status', header: t('status'), cell: (s) => <StatusBadge status={s.status} /> },
   ];
   return (
-    <Stack gap="2">
+    <Stack gap="3">
       <TitleBar level={2} title={t('supplierParts')} />
       {list.isPending && <PageSkeleton />}
       {list.error && <ErrorAlert error={list.error} />}
       {list.data && (
         <DataTable aria-label={t('supplierParts')} rows={rows} columns={columns} getRowId={(s) => s.id} empty={<EmptyState icon={<LuPackage />} title={t('noSupplierParts')} />} />
       )}
-      {list.hasNextPage && (
-        <HStack><Button variant="outline" loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>{t('common:actions.loadMore')}</Button></HStack>
-      )}
+      <CursorPager page={pager.page} hasNext={nextCursor !== null} loading={list.isFetching} onPrevious={pager.previous} onNext={() => nextCursor && pager.next(nextCursor)} />
     </Stack>
   );
 }

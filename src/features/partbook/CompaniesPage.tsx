@@ -1,14 +1,15 @@
-import { Button, HStack, Stack, Text } from '@chakra-ui/react';
+import { Stack, Text } from '@chakra-ui/react';
 import { DataTable, EmptyState, FilterBar, TitleBar, type DataColumn } from '@team6083/ui';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuBuilding, LuPlus } from 'react-icons/lu';
 import { useSearchParams } from 'react-router';
-import { cursorPages } from '../../api/cursorPages';
-import { useListCompaniesInfinite } from '../../api/partbook/generated/endpoints';
+import { PAGE_SIZE, readCursors, withCursors } from '../../api/cursorPager';
+import { useListCompanies } from '../../api/partbook/generated/endpoints';
 import type { Company, ListCompaniesParams } from '../../api/partbook/generated/model';
 import { usePartbookAccess } from '../../auth/useAccess';
 import { AliasList } from '../../components/AliasList';
+import { CursorPager } from '../../components/CursorPager';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { FilterSelect } from '../../components/FilterSelect';
 import { ListSkeleton } from '../../components/PageStates';
@@ -41,6 +42,7 @@ export function CompaniesPage() {
           const nt = next.type ?? s.get('type') ?? '';
           if (nq.trim()) s.set('q', nq.trim()); else s.delete('q');
           if (nt) s.set('type', nt); else s.delete('type');
+          s.delete('cursor'); // another filter starts at the first page
           return s;
         },
         { replace },
@@ -51,8 +53,11 @@ export function CompaniesPage() {
   const commitText = useCallback((text: string) => update({ q: text }, true), [update]);
   const [text, setText] = useDraftText(q, commitText);
 
-  const list = useListCompaniesInfinite({ q: q.trim() || undefined, ...typeFilter(type) }, { query: cursorPages });
-  const companies = list.data?.pages.flatMap((p) => p.items) ?? [];
+  // The page is in the URL with the filters: one cursor per page after the first.
+  const cursors = readCursors(search);
+  const list = useListCompanies({ q: q.trim() || undefined, ...typeFilter(type), limit: PAGE_SIZE, cursor: cursors.at(-1) });
+  const companies = list.data?.items ?? [];
+  const nextCursor = list.data?.nextCursor ?? null;
 
   const columns: DataColumn<Company>[] = [
     {
@@ -88,11 +93,11 @@ export function CompaniesPage() {
           empty={<EmptyState icon={<LuBuilding />} title={t('empty')} />}
         />
       )}
-      {list.hasNextPage && (
-        <HStack>
-          <Button variant="outline" loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>{t('common:actions.loadMore')}</Button>
-        </HStack>
-      )}
+      <CursorPager
+        page={cursors.length + 1} hasNext={nextCursor !== null} loading={list.isFetching}
+        onPrevious={() => setSearch(withCursors(search, cursors.slice(0, -1)))}
+        onNext={() => nextCursor && setSearch(withCursors(search, [...cursors, nextCursor]))}
+      />
     </Stack>
   );
 }

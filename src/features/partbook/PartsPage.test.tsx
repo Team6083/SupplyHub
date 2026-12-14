@@ -50,7 +50,7 @@ describe('PartsPage', () => {
     expect(await screen.findByRole('link', { name: 'M3 screw' })).toBeTruthy();
     const q = calls.find((c) => c.path === '/parts')!.query;
     expect(Object.fromEntries(q)).toEqual({
-      q: 'screw', categoryId: SUB, includeSubcategories: 'false', status: 'all', sort: '-updatedAt', [`param.${TPL}.min`]: '2 mm', [`param.${TPL}.max`]: '1/2 in',
+      q: 'screw', categoryId: SUB, includeSubcategories: 'false', status: 'all', sort: '-updatedAt', limit: '25', [`param.${TPL}.min`]: '2 mm', [`param.${TPL}.max`]: '1/2 in',
     });
   });
 
@@ -70,17 +70,43 @@ describe('PartsPage', () => {
     await waitFor(() => expect(where()).toBe(`/parts?categoryId=${SUB}&param.${TPL}.min=2+mm`), { timeout: 2000 });
   });
 
-  it('shows Load more while there is a next page and appends the next one', async () => {
+  it('pages by cursor with the page in the URL: Next, Previous, and a changed filter starts over', async () => {
     const { calls } = page('/parts', {
-      'GET /parts': (_b: unknown, url: URL) =>
-        url.searchParams.get('cursor') ? { items: [part('p2', 'Second')], nextCursor: null } : { items: [part('p1', 'First')], nextCursor: 'next' },
+      'GET /parts': (_b: unknown, url: URL) => {
+        const cursor = url.searchParams.get('cursor');
+        return cursor === 'c2' ? { items: [part('p3', 'Third')], nextCursor: null }
+          : cursor === 'c1' ? { items: [part('p2', 'Second')], nextCursor: 'c2' }
+          : { items: [part('p1', 'First')], nextCursor: 'c1' };
+      },
     });
     expect(await screen.findByRole('link', { name: 'First' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    expect((screen.getByRole('button', { name: 'Previous page' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(await screen.findByRole('link', { name: 'Second' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'First' })).toBeTruthy();
-    expect(calls.filter((c) => c.path === '/parts').at(-1)!.query.get('cursor')).toBe('next');
-    expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'First' })).toBeNull(); // a page, not an appended list
+    expect(where()).toBe('/parts?cursor=c1');
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(await screen.findByRole('link', { name: 'Third' })).toBeTruthy();
+    expect(where()).toBe('/parts?cursor=c1&cursor=c2');
+    expect((screen.getByRole('button', { name: 'Next page' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(calls.filter((c) => c.path === '/parts').at(-1)!.query.get('cursor')).toBe('c2');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Previous page' }));
+    expect(await screen.findByRole('link', { name: 'Second' })).toBeTruthy();
+    expect(where()).toBe('/parts?cursor=c1');
+    // Page 2 changing the search text goes back to the first page.
+    fireEvent.change(screen.getByPlaceholderText('Search name, description or part numbers'), { target: { value: 'x' } });
+    await waitFor(() => expect(where()).toBe('/parts?q=x'), { timeout: 2000 });
+  });
+
+  it('opens a shared link on its page, and Previous works from it', async () => {
+    page('/parts?cursor=c1', {
+      'GET /parts': (_b: unknown, url: URL) => (url.searchParams.get('cursor') ? { items: [part('p2', 'Second')], nextCursor: null } : { items: [part('p1', 'First')], nextCursor: 'c1' }),
+    });
+    expect(await screen.findByRole('link', { name: 'Second' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Previous page' }));
+    expect(await screen.findByRole('link', { name: 'First' })).toBeTruthy();
+    expect(where()).toBe('/parts');
   });
 
   it('shows a filter error next to the parameter it is about', async () => {

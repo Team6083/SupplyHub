@@ -45,7 +45,7 @@ export function AppDialog({ open, onClose, title, size = 'md', children }: Props
             </Dialog.Header>
             {children}
             <Dialog.CloseTrigger asChild>
-              <CloseButton size="sm" aria-label={t('actions.close')} />
+              <CloseButton aria-label={t('actions.close')} />
             </Dialog.CloseTrigger>
           </Dialog.Content>
         </Dialog.Positioner>
@@ -56,14 +56,14 @@ export function AppDialog({ open, onClose, title, size = 'md', children }: Props
 
 /**
  * A dialog's actions: Cancel (outline, closes the dialog) first, then the given buttons, the one
- * solid main action last. Buttons are `size="sm"`; destructive ones `colorPalette="red"`.
+ * solid main action last. Buttons are default size; destructive ones `colorPalette="red"`.
  */
 export function DialogFooter({ children }: { children?: ReactNode }) {
   const { t } = useTranslation();
   return (
     <Dialog.Footer flexWrap="wrap">
       <Dialog.ActionTrigger asChild>
-        <Button variant="outline" size="sm">{t('actions.cancel')}</Button>
+        <Button variant="outline">{t('actions.cancel')}</Button>
       </Dialog.ActionTrigger>
       {children}
     </Dialog.Footer>

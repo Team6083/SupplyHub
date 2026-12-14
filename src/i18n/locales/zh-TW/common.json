@@ -27,7 +27,6 @@
     "close": "關閉",
     "add": "新增",
     "retry": "重試",
-    "loadMore": "載入更多",
     "loadLatest": "載入最新內容",
     "clear": "清除",
     "confirm": "確認",
@@ -52,5 +51,11 @@
   "build": {
     "name": "App",
     "partbook": "partbook"
+  },
+  "pager": {
+    "label": "分頁",
+    "previous": "上一頁",
+    "next": "下一頁",
+    "page": "第 {{page}} 頁"
   }
 }

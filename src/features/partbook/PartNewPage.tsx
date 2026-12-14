@@ -85,7 +85,7 @@ function NewPart({ templatePart }: { templatePart: Part | undefined }) {
       <TitleBar level={1} title={templatePart ? t('newVariantOf', { name: templatePart.name }) : t('newPart')} />
       <form onSubmit={submit} noValidate aria-label={t('newPart')}>
         <Stack gap="6">
-          <Card.Root size="sm">
+          <Card.Root>
             <Card.Body>
               <PartFields form={form} categoryLocked={!!templatePart} />
             </Card.Body>

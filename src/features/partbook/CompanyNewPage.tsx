@@ -14,7 +14,7 @@ export function CompanyNewPage() {
     <RequireMaintainer backTo={paths.companies}>
       <Stack gap="6">
         <TitleBar level={1} title={t('create')} />
-        <Card.Root size="sm">
+        <Card.Root>
           <Card.Body>
             <CompanyForm company={null} onSaved={(c) => void navigate(paths.company(c.id))} onCancel={() => void navigate(paths.companies)} />
           </Card.Body>
