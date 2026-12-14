@@ -1,6 +1,7 @@
 import { Button, Card, Dialog, HStack, IconButton, Menu, Portal, Stack, Text } from '@chakra-ui/react';
 import { FactList, TitleBar, toaster } from '@team6083/ui';
 import { useState } from 'react';
+import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { LuEllipsis, LuGitBranch, LuPencil, LuPower, LuPowerOff } from 'react-icons/lu';
 import type { Part } from '../../api/partbook/generated/model';
@@ -9,12 +10,12 @@ import { useLoadLatest } from '../../api/useLoadLatest';
 import { unlockConflict } from '../../api/versioned';
 import { useCanWrite } from '../../auth/useAccess';
 import { ErrorAlert } from '../../components/ErrorAlert';
-import { RouteButton } from '../../components/RouteLinks';
 import { AppDialog, DialogFooter } from '../../components/ui/dialog';
 import { paths } from '../../paths';
 import { PartFlags, PartLink, StatusBadge } from '../catalog/display';
 import { useCategories } from '../catalog/reference';
 import { categoryPath } from './categories';
+import { PartCreateDialog } from './PartCreateDialog';
 import { PartEditDialog } from './PartEditForm';
 
 interface Props {
@@ -30,7 +31,9 @@ export function PartSummary({ part, reload, parameterEditorOpen }: Props) {
   const { t } = useTranslation('parts');
   const canWrite = useCanWrite('partbook');
   const { categories } = useCategories();
+  const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
+  const [creatingVariant, setCreatingVariant] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const status = usePartStatus(part.id);
   const statusLatest = useLoadLatest(partKey(part.id), reload, () => undefined, status.reset);
@@ -47,7 +50,7 @@ export function PartSummary({ part, reload, parameterEditorOpen }: Props) {
         description={part.description}
         end={canWrite && (
           <HStack gap="2">
-            {part.isTemplate && <RouteButton size="sm" variant="outline" to={paths.newVariant(part.id)} aria-label={t('newVariant')}><LuGitBranch /><Text as="span" hideBelow="md">{t('newVariant')}</Text></RouteButton>}
+            {part.isTemplate && <Button size="sm" variant="outline" onClick={() => setCreatingVariant(true)} aria-label={t('newVariant')}><LuGitBranch /><Text as="span" hideBelow="md">{t('newVariant')}</Text></Button>}
             <Button size="sm" onClick={() => setEditing(true)} aria-label={t('common:actions.edit')}><LuPencil /><Text as="span" hideBelow="md">{t('common:actions.edit')}</Text></Button>
             <Menu.Root positioning={{ placement: 'bottom-end' }}>
               <Menu.Trigger asChild>
@@ -79,6 +82,7 @@ export function PartSummary({ part, reload, parameterEditorOpen }: Props) {
           />
         </Card.Body>
       </Card.Root>
+      {creatingVariant && <PartCreateDialog templatePart={part} onClose={() => setCreatingVariant(false)} onCreated={(created) => { setCreatingVariant(false); void navigate(paths.part(created.id)); }} />}
       {editing && <PartEditDialog part={part} onDone={() => setEditing(false)} reload={reload} />}
       <AppDialog open={confirming} onClose={() => { unlockConflict(partKey(part.id)); setConfirming(false); }} size="sm" title={t(active ? 'deactivateTitle' : 'activateTitle', { name: part.name })}>
         <Dialog.Body>

@@ -136,10 +136,12 @@ for (const viewport of ['desktop', 'phone'] as const) {
     await page.getByRole('button', { name: 'Cancel' }).click();
 
     await page.goto('/parts/new');
-    await ready(page, 'New part');
+    await expect(page.getByRole('dialog', { name: 'New part' })).toBeVisible();
     await shot(page, 'part-new');
-    await page.goto(`/parts/new?variantOf=${ids.partId}`);
-    await ready(page, /New variant|New part/);
+    await page.goto(`/parts/${ids.partId}`);
+    await ready(page, 'M3 machine screw');
+    await page.getByRole('button', { name: 'New variant' }).click();
+    await expect(page.getByRole('dialog', { name: /New variant of/ })).toBeVisible();
     await shot(page, 'part-new-variant');
 
     await page.goto('/companies');

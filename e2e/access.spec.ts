@@ -27,9 +27,10 @@ test('a plain user sees no write actions', async ({ browser, playwright }) => {
   await expect(page.getByRole('heading', { name: 'Companies', level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Add company' })).toHaveCount(0);
 
-  // The create pages are for maintainers; the server decides anyway.
+  // The create URLs are for maintainers; the server decides anyway.
   await page.goto('/parts/new');
   await expect(page.getByRole('heading', { name: 'Maintainers only' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.goto('/companies/new');
   await expect(page.getByRole('heading', { name: 'Maintainers only' })).toBeVisible();
   await context.close();

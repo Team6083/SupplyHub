@@ -4,7 +4,6 @@ export const paths = {
   newPart: '/parts/new',
   part: (id: string) => `/parts/${encodeURIComponent(id)}`,
   /** A new variant of a template part. */
-  newVariant: (templateId: string) => `/parts/new?variantOf=${encodeURIComponent(templateId)}`,
   companies: '/companies',
   newCompany: '/companies/new',
   company: (id: string) => `/companies/${encodeURIComponent(id)}`,

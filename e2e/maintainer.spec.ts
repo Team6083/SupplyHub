@@ -34,12 +34,15 @@ test('a maintainer creates a company and a part and links them', async ({ browse
 
   // A part in the seeded category.
   const part = `Hex bolt ${id}`;
-  await page.goto('/parts/new');
-  await page.getByLabel('Name').fill(part);
-  await page.getByRole('combobox', { name: 'Category' }).fill(catalog.categoryName);
+  await page.goto('/parts');
+  await page.getByRole('link', { name: 'New part' }).click();
+  await expect(page).toHaveURL('/parts/new');
+  const pdialog = page.getByRole('dialog', { name: 'New part' });
+  await pdialog.getByLabel('Name').fill(part);
+  await pdialog.getByRole('combobox', { name: 'Category' }).fill(catalog.categoryName);
   await page.getByRole('option', { name: catalog.categoryName }).click();
-  await page.getByLabel('Description').fill('Zinc plated');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await pdialog.getByLabel('Description').fill('Zinc plated');
+  await pdialog.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('heading', { name: part, level: 1 })).toBeVisible();
   await expect(page).toHaveURL(/\/parts\/[0-9a-f]{24}$/);
 

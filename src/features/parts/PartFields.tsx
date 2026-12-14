@@ -13,12 +13,14 @@ interface Props {
   form: UseFormReturn<PartValues>;
   /** The category cannot be changed (a variant keeps its template part's category). */
   categoryLocked?: boolean;
+  /** The helper text of the locked category field, when not the default one. */
+  categoryHelp?: string;
 }
 
 const FLAGS = ['isTemplate', 'isVirtual', 'isPurchaseable', 'isAssembly'] as const;
 
 /** The fields of a part itself (not its parameters), shared by creating and editing. */
-export function PartFields({ form, categoryLocked = false }: Props) {
+export function PartFields({ form, categoryLocked = false, categoryHelp }: Props) {
   const { t } = useTranslation('parts');
   const { categories } = useCategories();
   const { units } = useUnits();
@@ -31,7 +33,7 @@ export function PartFields({ form, categoryLocked = false }: Props) {
         <CategoryPicker
           label={t('category')} required categories={categories} value={field.value} onChange={field.onChange} onBlur={field.onBlur}
           disabled={categoryLocked} errorText={fieldError(err.categoryId)} placeholder={t('chooseCategory')}
-          helperText={categoryLocked ? t('categoryLocked') : undefined}
+          helperText={categoryLocked ? (categoryHelp ?? t('categoryLocked')) : undefined}
         />
       )} />
       <SimpleGrid columns={{ base: 1, md: 2 }} gap="3">

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ParameterTemplate, Part, PartCreate, PartPatch, ParameterValueInput } from '../../api/partbook/generated/model';
+import type { Part, PartCreate, PartPatch } from '../../api/partbook/generated/model';
 import { requiredText } from '../../components/ui/form';
 
 export const TRACKING_MODES = ['quantity', 'serialized', 'packaged'] as const;
@@ -41,21 +41,8 @@ export interface ParamInput {
   unit: string;
 }
 
-/**
- * The values to send for a new part: only the templates with a typed value. A number of a template with a unit
- * carries a unit (the one picked, else the template's own); every other kind sends none.
- */
-export function parameterBodies(templates: readonly ParameterTemplate[], inputs: Readonly<Record<string, ParamInput>>): ParameterValueInput[] {
-  return templates.flatMap((t) => {
-    const input = inputs[t.id];
-    const value = input?.value.trim();
-    if (!input || !value) return [];
-    return [{ templateId: t.id, value, ...(t.type === 'number' && t.unit ? { unit: input.unit || t.unit } : {}) }];
-  });
-}
-
 /** The body of POST /parts. Without an own category-compatible description, empty optional fields are left out. */
-export function createBody(v: PartValues, parameters: ParameterValueInput[], variantOfId?: string): PartCreate {
+export function createBody(v: PartValues, variantOfId?: string): PartCreate {
   return {
     name: v.name.trim(),
     ...(v.description.trim() ? { description: v.description.trim() } : {}),
@@ -67,7 +54,6 @@ export function createBody(v: PartValues, parameters: ParameterValueInput[], var
     isPurchaseable: v.isPurchaseable,
     isAssembly: v.isAssembly,
     ...(variantOfId ? { variantOfId } : {}),
-    ...(parameters.length > 0 ? { parameters } : {}),
   };
 }
 
@@ -97,11 +83,3 @@ export function partField(field: string): keyof PartValues | undefined {
   return base in partSchema.shape ? (base as keyof PartValues) : undefined;
 }
 
-/**
- * The parameter a server field error (`parameters[2].value`) belongs to: index into the list that was sent, mapped to
- * the template id; undefined when it is not about a parameter.
- */
-export function parameterOfField(field: string, sent: readonly ParameterValueInput[]): string | undefined {
-  const m = /^parameters\[(\d+)\]/.exec(field);
-  return m ? sent[Number(m[1])]?.templateId : undefined;
-}

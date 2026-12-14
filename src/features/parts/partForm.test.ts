@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { ParameterTemplate, Part } from '../../api/partbook/generated/model';
-import { createBody, parameterBodies, parameterOfField, partField, partSchema, partValues, patchBody } from './partForm';
+import type { Part } from '../../api/partbook/generated/model';
+import { createBody, partField, partSchema, partValues, patchBody } from './partForm';
 
 const part = {
   id: 'p1', version: 4, name: 'M3 screw', description: 'Pan head', categoryId: 'c1', unit: null, trackingMode: 'quantity',
@@ -30,35 +30,15 @@ describe('patchBody', () => {
 describe('createBody', () => {
   it('uses partbook defaults and leaves empty optional fields out', () => {
     const v = { ...partValues(null), name: ' Bolt ', categoryId: 'c1' };
-    expect(createBody(v, [])).toEqual({
+    expect(createBody(v)).toEqual({
       name: 'Bolt', categoryId: 'c1', unit: null, trackingMode: 'quantity',
       isTemplate: false, isVirtual: false, isPurchaseable: true, isAssembly: false,
     });
   });
-  it('carries the variant link, the description and the parameters', () => {
+  it('carries the variant link, and the description', () => {
     const v = { ...partValues(null), name: 'Bolt', categoryId: 'c1', description: 'x' };
-    const body = createBody(v, [{ templateId: 't', value: '5', unit: 'mm' }], 'tpl');
-    expect(body).toMatchObject({ description: 'x', variantOfId: 'tpl', parameters: [{ templateId: 't', value: '5', unit: 'mm' }] });
-  });
-});
-
-describe('parameterBodies', () => {
-  const tpl = (id: string, type: ParameterTemplate['type'], unit: string | null) => ({ id, type, unit, choices: [] }) as unknown as ParameterTemplate;
-  const templates = [tpl('n1', 'number', 'mm'), tpl('n2', 'number', null), tpl('t1', 'text', null), tpl('b1', 'boolean', null)];
-  it('sends only typed values, a number with its unit (the template\'s when none is picked)', () => {
-    expect(
-      parameterBodies(templates, {
-        n1: { value: ' 1/2 ', unit: 'in' },
-        n2: { value: '7', unit: 'ignored' },
-        t1: { value: '   ', unit: '' },
-        b1: { value: 'true', unit: '' },
-      }),
-    ).toEqual([
-      { templateId: 'n1', value: '1/2', unit: 'in' },
-      { templateId: 'n2', value: '7' },
-      { templateId: 'b1', value: 'true' },
-    ]);
-    expect(parameterBodies(templates, { n1: { value: '3', unit: '' } })).toEqual([{ templateId: 'n1', value: '3', unit: 'mm' }]);
+    const body = createBody(v, 'tpl');
+    expect(body).toMatchObject({ description: 'x', variantOfId: 'tpl' });
   });
 });
 
@@ -67,11 +47,6 @@ describe('field mapping', () => {
     expect(partField('name')).toBe('name');
     expect(partField('categoryId')).toBe('categoryId');
     expect(partField('parameters[0].value')).toBeUndefined();
-  });
-  it('maps a parameter error to the template that was sent at that index', () => {
-    const sent = [{ templateId: 'a', value: '1' }, { templateId: 'b', value: '2' }];
-    expect(parameterOfField('parameters[1].value', sent)).toBe('b');
-    expect(parameterOfField('name', sent)).toBeUndefined();
   });
 });
 
