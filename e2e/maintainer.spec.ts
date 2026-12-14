@@ -62,6 +62,13 @@ test('a maintainer creates a company and a part and links them', async ({ browse
   await mdialog.getByLabel('MPN').fill(`HB-${id}`);
   await mdialog.getByRole('button', { name: 'Save' }).click();
   await expect(mdialog).toBeHidden();
+  // The company is also a supplier: a toast offers the supplier part for the same number, prefilled.
+  await page.getByRole('button', { name: 'Add supplier part', exact: true }).last().click();
+  const pre = page.getByRole('dialog', { name: 'Add supplier part' });
+  await expect(pre.getByLabel('SKU')).toHaveValue(`HB-${id}`);
+  await expect(pre.getByRole('combobox', { name: /^Supplier/ })).toHaveValue(company);
+  await pre.getByRole('button', { name: 'Save' }).click();
+  await expect(pre).toBeHidden();
   const mrow = page.getByRole('region', { name: 'Manufacturer parts' }).getByRole('row', { name: new RegExp(`HB-${id}`) });
   await expect(mrow).toBeVisible();
   await expect(mrow.getByRole('link', { name: company })).toHaveAttribute('href', /\/companies\/[0-9a-f]{24}$/);
@@ -78,10 +85,10 @@ test('a maintainer creates a company and a part and links them', async ({ browse
   await expect(edialog).toBeHidden();
   await expect(page.getByText('https://acme.example.org/about')).toBeVisible();
   // The company's page lists the part with its name linked.
-  await expect(page.getByRole('link', { name: part })).toBeVisible();
+  await expect(page.getByRole('link', { name: part }).first()).toBeVisible();
   await page.getByRole('link', { name: part }).first().click();
 
-  await page.getByRole('button', { name: 'Add supplier part' }).click();
+  await page.getByRole('button', { name: 'Add supplier part', exact: true }).first().click();
   const sdialog = page.getByRole('dialog', { name: 'Add supplier part' });
   await sdialog.getByRole('combobox', { name: /^Supplier\s*\*?$/ }).fill(company);
   await page.getByRole('option', { name: company }).click();
@@ -93,6 +100,14 @@ test('a maintainer creates a company and a part and links them', async ({ browse
   const srow = page.getByRole('region', { name: 'Supplier parts' }).getByRole('row', { name: new RegExp(`SKU-${id}`) });
   await expect(srow).toContainText('100');
   await expect(srow).toContainText(`HB-${id}`);
+
+  // The search finds the part by a complete MPN or SKU, listed above the table (names only are matched by the table).
+  await page.goto(`/parts?q=${encodeURIComponent(`HB-${id}`)}`);
+  const matches = page.getByRole('region', { name: 'Part number matches' });
+  await expect(matches.getByRole('link', { name: part }).first()).toBeVisible();
+  await expect(matches).toContainText(`MPN HB-${id}`);
+  await matches.getByRole('link', { name: part }).first().click();
+  await expect(page.getByRole('heading', { name: part, level: 1 })).toBeVisible();
 
   // Deactivating the part asks first; inactive parts leave the default search.
   await page.getByRole('button', { name: 'More actions' }).first().click(); // the header's menu comes before the row menus

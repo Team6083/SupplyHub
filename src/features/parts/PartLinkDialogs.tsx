@@ -18,11 +18,13 @@ import { SelectField } from '../../components/ui/select';
 import { CompanyPicker } from '../companies/CompanyPicker';
 import {
   manufacturerPartCreateBody, manufacturerPartField, manufacturerPartPatchBody, manufacturerPartSchema, manufacturerPartValues,
-  supplierPartCreateBody, supplierPartField, supplierPartPatchBody, supplierPartSchema, supplierPartValues,
+  supplierPartCreateBody, supplierPartField, supplierPartPatchBody, supplierPartSchema, supplierPartValues, type SupplierPartValues,
 } from './partLinkForms';
 import { compatibleUnits, useUnits } from '../catalog/reference';
 
 interface DialogProps<Row> {
+  /** Called with the new row after it has been created (add only). */
+  onCreated?: (row: Row) => void;
   open: boolean;
   onClose: () => void;
   part: Part;
@@ -41,7 +43,7 @@ export function ManufacturerPartDialog(props: DialogProps<ManufacturerPart>) {
   );
 }
 
-function ManufacturerPartForm({ onClose, part, row, reloadRow }: DialogProps<ManufacturerPart>) {
+function ManufacturerPartForm({ onClose, part, row, reloadRow, onCreated }: DialogProps<ManufacturerPart>) {
   const { t } = useTranslation('parts');
   const create = useCreateManufacturerPart(part.id);
   const write = useManufacturerPartWrite();
@@ -68,7 +70,7 @@ function ManufacturerPartForm({ onClose, part, row, reloadRow }: DialogProps<Man
       const patch = manufacturerPartPatchBody(base, v);
       if (Object.keys(patch).length === 0) return onClose();
       write.mutate({ row: base, patch }, done);
-    } else create.mutate(manufacturerPartCreateBody(v), done);
+    } else create.mutate(manufacturerPartCreateBody(v), { onSuccess: (created) => { toaster.success({ title: t('savedToast') }); onClose(); onCreated?.(created); } });
   });
   return (
     <form onSubmit={submit} noValidate>
@@ -88,7 +90,7 @@ function ManufacturerPartForm({ onClose, part, row, reloadRow }: DialogProps<Man
   );
 }
 
-export function SupplierPartDialog(props: DialogProps<SupplierPart>) {
+export function SupplierPartDialog(props: DialogProps<SupplierPart> & { prefill?: Partial<SupplierPartValues> }) {
   const { t } = useTranslation('parts');
   return (
     <AppDialog open={props.open} onClose={() => { if (props.row) unlockConflict(supplierPartKey(props.row.id)); props.onClose(); }} title={props.row ? t('editSupplierPart') : t('addSupplierPart')}>
@@ -97,14 +99,14 @@ export function SupplierPartDialog(props: DialogProps<SupplierPart>) {
   );
 }
 
-function SupplierPartForm({ onClose, part, row, reloadRow }: DialogProps<SupplierPart>) {
+function SupplierPartForm({ onClose, part, row, reloadRow, prefill }: DialogProps<SupplierPart> & { prefill?: Partial<SupplierPartValues> }) {
   const { t } = useTranslation('parts');
   const create = useCreateSupplierPart(part.id);
   const write = useSupplierPartWrite();
   const mutation = row ? write : create;
   const { units } = useUnits();
   const mparts = useListPartManufacturerParts(part.id, { status: 'all' });
-  const form = useForm({ resolver: zodResolver(supplierPartSchema), defaultValues: supplierPartValues(row) });
+  const form = useForm({ resolver: zodResolver(supplierPartSchema), defaultValues: supplierPartValues(row, prefill) });
   const fieldError = useFieldError();
   const rest = useServerFieldErrors(form, mutation.error, supplierPartField);
   const [base, setBase] = useState(row);

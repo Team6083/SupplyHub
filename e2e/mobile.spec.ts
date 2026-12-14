@@ -14,7 +14,7 @@ test('a maintainer searches and adds a company on a phone', async ({ browser, pl
   await seed.context.close();
 
   const { context, page } = await openAs(browser, 'maya', '/parts');
-  await page.getByPlaceholder('Search name, description or part numbers').fill(`Rivet ${id}`);
+  await page.getByPlaceholder('Search names, or a complete MPN or SKU').fill(`Rivet ${id}`);
   await expect(page.getByRole('link', { name: `Rivet ${id}` })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 

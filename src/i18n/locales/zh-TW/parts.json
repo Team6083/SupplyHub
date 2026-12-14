@@ -10,7 +10,7 @@
     "inactive": "停用",
     "all": "全部"
   },
-  "search": "搜尋名稱、說明或料號",
+  "search": "搜尋名稱，或完整的製造商料號或 SKU",
   "empty": "找不到零件。",
   "missingRequired_other": "缺少 {{count}} 個必填參數",
   "newPart": "新增零件",
@@ -119,5 +119,12 @@
     "isPurchaseable": "可以向供應商採購。",
     "isAssembly": "由其他零件組成。"
   },
-  "categoryLockedNew": "變體沿用範本零件的分類。儲存後請在變體的頁面設定參數。"
+  "categoryLockedNew": "變體沿用範本零件的分類。儲存後請在變體的頁面設定參數。",
+  "matches": {
+    "title": "料號符合",
+    "mpn": "製造商料號 {{value}}",
+    "sku": "SKU {{value}}"
+  },
+  "addSupplierPartFrom": "以此新增供應商零件",
+  "offerSupplierPart": "已儲存 {{mpn}}。這家公司同時也是供應商。"
 }

@@ -67,7 +67,28 @@ export const supplierPartSchema = z
   });
 export type SupplierPartValues = z.infer<typeof supplierPartSchema>;
 
-export function supplierPartValues(s: SupplierPart | null): SupplierPartValues {
+/**
+ * The fields of a new supplier part that a manufacturer part already tells: the same company when it is also a supplier
+ * (otherwise the user chooses), the manufacturer part itself, its MPN as the SKU, its URL and description.
+ */
+export function supplierPartPrefill(m: ManufacturerPart, companyIsSupplier: boolean): Partial<SupplierPartValues> {
+  return {
+    companyId: companyIsSupplier ? m.companyId : '',
+    manufacturerPartId: m.id,
+    sku: m.mpn,
+    url: m.url ?? '',
+    description: m.description ?? '',
+  };
+}
+
+export function supplierPartValues(s: SupplierPart | null, prefill: Partial<SupplierPartValues> = {}): SupplierPartValues {
+  return {
+    ...supplierPartValuesOf(s),
+    ...(s ? {} : prefill),
+  };
+}
+
+function supplierPartValuesOf(s: SupplierPart | null): SupplierPartValues {
   return {
     companyId: s?.companyId ?? '',
     manufacturerPartId: s?.manufacturerPartId ?? '',
