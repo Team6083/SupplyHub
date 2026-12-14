@@ -175,7 +175,7 @@ export function PartsPage() {
   return (
     <Stack gap="6">
       <TitleBar level={1} title={t('title')} end={canEdit && (
-        <RouteButton to={paths.newPart} aria-label={t('newPart')}><LuPlus /><Text as="span" hideBelow="md">{t('newPart')}</Text></RouteButton>
+        <RouteButton size="sm" to={paths.newPart} aria-label={t('newPart')}><LuPlus /><Text as="span" hideBelow="md">{t('newPart')}</Text></RouteButton>
       )} />
       <FilterBar
         search={{ value: text, onChange: setText, placeholder: t('search') }}
@@ -188,7 +188,7 @@ export function PartsPage() {
             placeholder={t('filters.allCategories')} clearable
           />
           {filters.categoryId && (
-            <Checkbox.Root checked={filters.includeSubcategories} onCheckedChange={(e) => set({ includeSubcategories: e.checked === true })}>
+            <Checkbox.Root size="sm" checked={filters.includeSubcategories} onCheckedChange={(e) => set({ includeSubcategories: e.checked === true })}>
               <Checkbox.HiddenInput />
               <Checkbox.Control />
               <Checkbox.Label>{t('filters.includeSubcategories')}</Checkbox.Label>

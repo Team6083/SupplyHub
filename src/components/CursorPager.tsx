@@ -22,9 +22,9 @@ export function CursorPager({ page, hasNext, loading, onPrevious, onNext }: Prop
   return (
     <HStack justify="end" role="navigation" aria-label={t('pager.label')}>
       <ButtonGroup variant="ghost" attached={false}>
-        <IconButton aria-label={t('pager.previous')} disabled={page === 1 || loading} onClick={onPrevious}><LuChevronLeft /></IconButton>
+        <IconButton size="sm" aria-label={t('pager.previous')} disabled={page === 1 || loading} onClick={onPrevious}><LuChevronLeft /></IconButton>
         <Text textStyle="sm" alignSelf="center" px="2" fontVariantNumeric="tabular-nums" aria-live="polite">{t('pager.page', { page })}</Text>
-        <IconButton aria-label={t('pager.next')} disabled={!hasNext || loading} onClick={onNext}><LuChevronRight /></IconButton>
+        <IconButton size="sm" aria-label={t('pager.next')} disabled={!hasNext || loading} onClick={onNext}><LuChevronRight /></IconButton>
       </ButtonGroup>
     </HStack>
   );

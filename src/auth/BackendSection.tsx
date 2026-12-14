@@ -23,7 +23,7 @@ export function BackendSection({ service, children }: { service: ServiceName; ch
       return (
         <Stack gap="3">
           <ErrorAlert error={access.error} />
-          <Button variant="outline" alignSelf="start" onClick={access.retry}>{t('actions.retry')}</Button>
+          <Button size="sm" variant="outline" alignSelf="start" onClick={access.retry}>{t('actions.retry')}</Button>
         </Stack>
       );
     case 'granted':

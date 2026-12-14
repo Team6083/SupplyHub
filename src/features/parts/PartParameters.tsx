@@ -135,8 +135,8 @@ function ParameterEditor({ part, template, templateId, current, inherited, onDon
       />
       <ErrorAlert error={set.error} locked={locked} issues={[]} onLoadLatest={() => void loadLatest()} loadingLatest={loading} />
       <HStack gap="2">
-        <Button loading={set.isPending} onClick={save} disabled={locked || !input.value.trim()}>{t('common:actions.save')}</Button>
-        <Button variant="outline" onClick={() => { unlockConflict(partKey(part.id)); onDone(); }}>{t('common:actions.cancel')}</Button>
+        <Button size="sm" loading={set.isPending} onClick={save} disabled={locked || !input.value.trim()}>{t('common:actions.save')}</Button>
+        <Button size="sm" variant="outline" onClick={() => { unlockConflict(partKey(part.id)); onDone(); }}>{t('common:actions.cancel')}</Button>
       </HStack>
       </Card.Body>
     </Card.Root>

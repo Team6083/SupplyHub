@@ -88,7 +88,7 @@ function CompanyForm({ company, onSaved, onCancel, reload }: Props) {
             <Fieldset.Legend textStyle="sm" fontWeight="medium">{t('type')}</Fieldset.Legend>
             <HStack gap="4">
               {(['supplier', 'manufacturer'] as const).map((r) => (
-                <Checkbox.Root
+                <Checkbox.Root size="sm"
                   key={r} checked={field.value.includes(r)}
                   onCheckedChange={(e) => field.onChange(e.checked === true ? [...field.value.filter((x) => x !== r), r] : field.value.filter((x) => x !== r))}
                 >
@@ -115,7 +115,7 @@ function CompanyForm({ company, onSaved, onCancel, reload }: Props) {
         <ErrorAlert error={mutation.error} locked={locked} issues={rest} onLoadLatest={reload ? () => void loadLatest() : undefined} loadingLatest={loading} />
       </Stack>
       </Dialog.Body>
-      <DialogFooter><Button type="submit" loading={mutation.isPending} disabled={locked}>{t('common:actions.save')}</Button></DialogFooter>
+      <DialogFooter><Button size="sm" type="submit" loading={mutation.isPending} disabled={locked}>{t('common:actions.save')}</Button></DialogFooter>
     </form>
   );
 }

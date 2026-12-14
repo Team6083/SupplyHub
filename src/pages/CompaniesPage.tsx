@@ -78,7 +78,7 @@ export function CompaniesPage({ creating = false }: { creating?: boolean }) {
   return (
     <Stack gap="6">
       <TitleBar level={1} title={t('title')} end={canEdit && (
-        <RouteButton to={paths.newCompany} aria-label={t('create')}><LuPlus /><Text as="span" hideBelow="md">{t('create')}</Text></RouteButton>
+        <RouteButton size="sm" to={paths.newCompany} aria-label={t('create')}><LuPlus /><Text as="span" hideBelow="md">{t('create')}</Text></RouteButton>
       )} />
       <FilterBar
         search={{ value: text, onChange: setText, placeholder: t('search') }}

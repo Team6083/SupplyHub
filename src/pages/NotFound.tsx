@@ -8,7 +8,7 @@ import { RouteButton } from '../components/RouteLinks';
 
 const HomeLink = () => {
   const { t } = useTranslation();
-  return <RouteButton to="/" variant="outline">{t('notFound.home')}</RouteButton>;
+  return <RouteButton size="sm" to="/" variant="outline">{t('notFound.home')}</RouteButton>;
 };
 
 /** A page or record that does not exist, or that the user may not know exists (the API answers 404 for both). */

@@ -66,7 +66,7 @@ function PartEditForm({ part, onDone, reload }: Props) {
           <ErrorAlert error={update.error} locked={locked} issues={rest} onLoadLatest={() => void loadLatest()} loadingLatest={loading} />
         </Stack>
       </Dialog.Body>
-      <DialogFooter><Button type="submit" loading={update.isPending} disabled={locked}>{t('common:actions.save')}</Button></DialogFooter>
+      <DialogFooter><Button size="sm" type="submit" loading={update.isPending} disabled={locked}>{t('common:actions.save')}</Button></DialogFooter>
     </form>
   );
 }

@@ -11,7 +11,7 @@ export function NoCatalogAccess() {
     <NoAccessPage
       title={t('auth:noCatalogAccess.title')}
       description={t('auth:noCatalogAccess.body')}
-      actions={<Button variant="outline" onClick={() => void logout()}>{t('auth:noCatalogAccess.signOut')}</Button>}
+      actions={<Button size="sm" variant="outline" onClick={() => void logout()}>{t('auth:noCatalogAccess.signOut')}</Button>}
     />
   );
 }

@@ -20,7 +20,7 @@ export function CompanySummary({ company: c, reload }: { company: Company; reloa
       <TitleBar
         level={1} title={c.name} after={<CompanyRoles company={c} />}
         description={c.description}
-        end={canEdit && <Button variant="outline" onClick={() => setEditing(true)}><LuPencil />{t('common:actions.edit')}</Button>}
+        end={canEdit && <Button size="sm" variant="outline" onClick={() => setEditing(true)}><LuPencil />{t('common:actions.edit')}</Button>}
       />
       <Card.Root>
         <Card.Body>

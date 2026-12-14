@@ -47,11 +47,11 @@ export function PartSummary({ part, reload, parameterEditorOpen }: Props) {
         description={part.description}
         end={canWrite && (
           <HStack gap="2">
-            {part.isTemplate && <RouteButton variant="outline" to={paths.newVariant(part.id)} aria-label={t('newVariant')}><LuGitBranch /><Text as="span" hideBelow="md">{t('newVariant')}</Text></RouteButton>}
-            <Button onClick={() => setEditing(true)} aria-label={t('common:actions.edit')}><LuPencil /><Text as="span" hideBelow="md">{t('common:actions.edit')}</Text></Button>
+            {part.isTemplate && <RouteButton size="sm" variant="outline" to={paths.newVariant(part.id)} aria-label={t('newVariant')}><LuGitBranch /><Text as="span" hideBelow="md">{t('newVariant')}</Text></RouteButton>}
+            <Button size="sm" onClick={() => setEditing(true)} aria-label={t('common:actions.edit')}><LuPencil /><Text as="span" hideBelow="md">{t('common:actions.edit')}</Text></Button>
             <Menu.Root positioning={{ placement: 'bottom-end' }}>
               <Menu.Trigger asChild>
-                <IconButton variant="outline" aria-label={t('common:actions.more')}><LuEllipsis /></IconButton>
+                <IconButton size="sm" variant="outline" aria-label={t('common:actions.more')}><LuEllipsis /></IconButton>
               </Menu.Trigger>
               <Portal>
                 <Menu.Positioner>
@@ -88,7 +88,7 @@ export function PartSummary({ part, reload, parameterEditorOpen }: Props) {
           </Stack>
         </Dialog.Body>
         <DialogFooter>
-          <Button colorPalette={active ? 'red' : undefined} loading={status.isPending} disabled={statusLatest.locked} onClick={toggle}>
+          <Button size="sm" colorPalette={active ? 'red' : undefined} loading={status.isPending} disabled={statusLatest.locked} onClick={toggle}>
             {t(active ? 'common:actions.deactivate' : 'common:actions.activate')}
           </Button>
         </DialogFooter>

@@ -56,7 +56,7 @@ export function PartFields({ form, categoryLocked = false }: Props) {
         <SimpleGrid columns={{ base: 1, md: 2 }} gap="3">
           {FLAGS.map((flag) => (
             <Controller key={flag} control={form.control as Control<PartValues>} name={flag} render={({ field }) => (
-              <CheckboxCard.Root checked={field.value} onCheckedChange={(e) => field.onChange(e.checked === true)}>
+              <CheckboxCard.Root size="sm" checked={field.value} onCheckedChange={(e) => field.onChange(e.checked === true)}>
                 <CheckboxCard.HiddenInput onBlur={field.onBlur} />
                 <CheckboxCard.Control>
                   <CheckboxCard.Content>
