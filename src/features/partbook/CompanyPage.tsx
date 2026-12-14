@@ -29,11 +29,11 @@ export function CompanyPage() {
   const c = q.data;
 
   return (
-    <Stack gap="4">
+    <Stack gap="6">
       <TitleBar
         level={1} title={c.name} after={<CompanyRoles company={c} />}
         description={c.description}
-        end={canEdit && !editing && <Button size="sm" variant="outline" onClick={() => setEditing(true)}><LuPencil />{t('common:actions.edit')}</Button>}
+        end={canEdit && !editing && <Button variant="outline" onClick={() => setEditing(true)}><LuPencil />{t('common:actions.edit')}</Button>}
       />
       <Card.Root size="sm">
         <Card.Body>
@@ -55,7 +55,7 @@ export function CompanyPage() {
           )}
         </Card.Body>
       </Card.Root>
-      <Text fontSize="sm" color="fg.muted">{t('syncNote')}</Text>
+      <Text textStyle="sm" color="fg.muted">{t('syncNote')}</Text>
       <ManufacturerParts companyId={id} />
       <SupplierParts companyId={id} />
     </Stack>
@@ -81,7 +81,7 @@ function ManufacturerParts({ companyId }: { companyId: string }) {
         <DataTable aria-label={t('manufacturerParts')} rows={rows} columns={columns} getRowId={(m) => m.id} empty={<EmptyState icon={<LuPackage />} title={t('noManufacturerParts')} />} />
       )}
       {list.hasNextPage && (
-        <HStack><Button size="sm" variant="outline" loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>{t('common:actions.loadMore')}</Button></HStack>
+        <HStack><Button variant="outline" loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>{t('common:actions.loadMore')}</Button></HStack>
       )}
     </Stack>
   );
@@ -107,7 +107,7 @@ function SupplierParts({ companyId }: { companyId: string }) {
         <DataTable aria-label={t('supplierParts')} rows={rows} columns={columns} getRowId={(s) => s.id} empty={<EmptyState icon={<LuPackage />} title={t('noSupplierParts')} />} />
       )}
       {list.hasNextPage && (
-        <HStack><Button size="sm" variant="outline" loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>{t('common:actions.loadMore')}</Button></HStack>
+        <HStack><Button variant="outline" loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>{t('common:actions.loadMore')}</Button></HStack>
       )}
     </Stack>
   );

@@ -5,7 +5,9 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { Part } from '../../api/partbook/generated/model';
-import { useUpdatePart } from '../../api/partbook/mutations';
+import { partKey, useUpdatePart } from '../../api/partbook/mutations';
+import { useLoadLatest } from '../../api/useLoadLatest';
+import { unlockConflict } from '../../api/versioned';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { useServerFieldErrors } from '../../components/ui/form';
 import { PartFields } from './PartFields';
@@ -19,38 +21,40 @@ interface Props {
 }
 
 /**
- * Edits the part's own fields in place. A version conflict keeps what was typed and offers "Load latest", which
- * replaces the input with the current data; nothing is resent automatically.
+ * Edits the part's own fields in place. The form works from the part as it was when editing began; the version it
+ * sends is that part's, never a background refetch's. A version conflict keeps what was typed and locks Save until
+ * "Load latest" has replaced the input (and that version) with the current data.
  */
 export function PartEditForm({ part, onDone, reload }: Props) {
   const { t } = useTranslation('parts');
+  const [base, setBase] = useState(part);
   const update = useUpdatePart(part.id);
   const form = useForm<PartValues>({ resolver: zodResolver(partSchema), defaultValues: partValues(part) });
   const rest = useServerFieldErrors(form, update.error, partField);
-  const [loadingLatest, setLoadingLatest] = useState(false);
+  const { locked, loading, loadLatest } = useLoadLatest(
+    partKey(part.id),
+    reload,
+    (latest) => {
+      setBase(latest);
+      form.reset(partValues(latest));
+    },
+    update.reset,
+  );
 
   const submit = form.handleSubmit((v) => {
-    const patch = patchBody(part, v);
+    const patch = patchBody(base, v);
     if (Object.keys(patch).length === 0) return onDone();
-    update.mutate(patch, { onSuccess: () => { toaster.success({ title: t('savedToast') }); onDone(); } });
+    update.mutate({ version: base.version, patch }, { onSuccess: () => { toaster.success({ title: t('savedToast') }); onDone(); } });
   });
-  const loadLatest = async () => {
-    setLoadingLatest(true);
-    try {
-      const latest = await reload();
-      if (latest) form.reset(partValues(latest));
-      update.reset();
-    } finally { setLoadingLatest(false); }
-  };
 
   return (
     <form onSubmit={submit} noValidate aria-label={t('editPart')}>
       <Stack gap="3">
         <PartFields form={form} categoryLocked={part.variantOfId !== null} />
-        <ErrorAlert error={update.error} issues={rest} onLoadLatest={() => void loadLatest()} loadingLatest={loadingLatest} />
-        <HStack gap="2">
-          <Button size="sm" type="submit" loading={update.isPending}>{t('common:actions.save')}</Button>
-          <Button size="sm" variant="outline" type="button" onClick={onDone}>{t('common:actions.cancel')}</Button>
+        <ErrorAlert error={update.error} locked={locked} issues={rest} onLoadLatest={() => void loadLatest()} loadingLatest={loading} />
+        <HStack>
+          <Button type="submit" loading={update.isPending} disabled={locked}>{t('common:actions.save')}</Button>
+          <Button variant="outline" type="button" onClick={() => { unlockConflict(partKey(part.id)); onDone(); }}>{t('common:actions.cancel')}</Button>
         </HStack>
       </Stack>
     </form>

@@ -49,12 +49,8 @@
     "active": "Active",
     "inactive": "Inactive"
   },
-  "update": {
-    "title": "{{app}} has been updated",
-    "body": "Reload the page to use the new version.",
-    "reload": "Reload"
-  },
   "build": {
-    "name": "App"
+    "name": "App",
+    "partbook": "partbook"
   }
 }

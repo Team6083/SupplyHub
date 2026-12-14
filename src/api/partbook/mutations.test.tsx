@@ -1,8 +1,9 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeAll, describe, expect, it } from 'vitest';
 import i18n from '../../i18n';
-import { renderWithApi } from '../../test/fakeApi';
+import { apiError, renderWithApi } from '../../test/fakeApi';
 import { getGetPartQueryKey, useGetPart, useListCompanies, useListParts } from './generated/endpoints';
+import { unlockConflict, useConflictLocked } from '../versioned';
 import { useCreateCompany, useUpdatePart } from './mutations';
 
 beforeAll(() => i18n.changeLanguage('en'));
@@ -19,8 +20,8 @@ function Probe() {
       <p data-testid="detail">{detail.data ? `${detail.data.name}@${detail.data.version}` : '-'}</p>
       <p data-testid="list">{list.data ? list.data.items.map((p) => p.name).join(',') : '-'}</p>
       <p data-testid="companies">{companies.data ? companies.data.items.length : '-'}</p>
-      <button onClick={() => update.mutate({ name: 'B' })}>rename</button>
-      <button onClick={() => update.mutate({ name: 'C' })}>rename again</button>
+      <button onClick={() => update.mutate({ version: detail.data!.version, patch: { name: 'B' } })}>rename</button>
+      <button onClick={() => update.mutate({ version: detail.data!.version, patch: { name: 'C' } })}>rename again</button>
     </>
   );
 }
@@ -55,6 +56,42 @@ describe('cache after a write', () => {
     fireEvent.click(screen.getByText('rename again'));
     await waitFor(() => expect(screen.getByTestId('detail').textContent).toBe('C@3'));
     expect(calls.filter((c) => c.method === 'PATCH').map((c) => c.headers['if-match'])).toEqual(['"1"', '"2"']);
+  });
+
+  it('after a conflict sends nothing more until Load latest, even though the refetched cache has the newer version', async () => {
+    let stored = part(2, 'Theirs');
+    function C() {
+      const detail = useGetPart('p1');
+      const update = useUpdatePart('p1');
+      const locked = useConflictLocked('part:p1');
+      return (
+        <>
+          <p data-testid="d">{detail.data ? `${detail.data.name}@${detail.data.version}` : '-'}</p>
+          <p data-testid="e">{update.error ? `${(update.error as { status?: number }).status ?? update.error.name}` : '-'}</p>
+          <p data-testid="l">{String(locked)}</p>
+          <button onClick={() => update.mutate({ version: 1, patch: { name: 'Mine' } })}>save</button>
+          <button onClick={() => { unlockConflict('part:p1'); update.reset(); }}>unlock</button>
+        </>
+      );
+    }
+    const { calls } = renderWithApi(<C />, {
+      'GET /parts/p1': () => stored,
+      'PATCH /parts/p1': (_b: unknown, _u: URL, h: Record<string, string>) => {
+        if (h['if-match'] !== `"${stored.version}"`) return apiError(412, 'version_conflict');
+        stored = part(stored.version + 1, 'Mine');
+        return stored;
+      },
+    });
+    await waitFor(() => expect(screen.getByTestId('d').textContent).toBe('Theirs@2'));
+    fireEvent.click(screen.getByText('save'));
+    await waitFor(() => expect(screen.getByTestId('l').textContent).toBe('true'));
+    // the conflict refetches the part in the background
+    await waitFor(() => expect(calls.filter((c) => c.method === 'GET' && c.path === '/parts/p1').length).toBeGreaterThan(1));
+    fireEvent.click(screen.getByText('save'));
+    await waitFor(() => expect(screen.getByTestId('e').textContent).not.toBe('-'));
+    expect(calls.filter((c) => c.method === 'PATCH').length).toBe(1);
+    fireEvent.click(screen.getByText('unlock'));
+    await waitFor(() => expect(screen.getByTestId('l').textContent).toBe('false'));
   });
 
   it('adds a created company to the company lists only', async () => {

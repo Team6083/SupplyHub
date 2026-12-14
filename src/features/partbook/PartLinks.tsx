@@ -5,8 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { LuFactory, LuPencil, LuPlus, LuPower, LuPowerOff, LuStore } from 'react-icons/lu';
 import { useListPartManufacturerParts, useListPartSupplierParts } from '../../api/partbook/generated/endpoints';
 import type { ManufacturerPart, Part, SupplierPart } from '../../api/partbook/generated/model';
-import { useManufacturerPartWrite, useSupplierPartWrite } from '../../api/partbook/mutations';
+import { manufacturerPartKey, supplierPartKey, useManufacturerPartWrite, useSupplierPartWrite } from '../../api/partbook/mutations';
 import { ALL_STATUSES } from '../../api/partbook/cache';
+import { unlockConflict, useConflictLockedKeys } from '../../api/versioned';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { ListSkeleton } from '../../components/PageStates';
 import { CompanyLink, ExternalUrl, StatusBadge } from './display';
@@ -20,6 +21,7 @@ export function ManufacturerPartsSection({ part, canWrite }: { part: Part; canWr
   const { t } = useTranslation('parts');
   const list = useListPartManufacturerParts(part.id, ALL_STATUSES);
   const write = useManufacturerPartWrite();
+  const lockedKeys = useConflictLockedKeys();
   const [showInactive, setShowInactive] = useState(false);
   const [dialog, setDialog] = useState<{ id: string | null } | null>(null);
   const all = list.data?.items ?? [];
@@ -33,23 +35,23 @@ export function ManufacturerPartsSection({ part, canWrite }: { part: Part; canWr
     { key: 'status', header: t('statusLabel'), cell: (m) => <StatusBadge status={m.status} /> },
   ];
   const actions = (m: ManufacturerPart): RowAction[] => [
-    { value: 'edit', icon: <LuPencil />, label: t('common:actions.edit'), onSelect: () => { write.reset(); setDialog({ id: m.id }); } },
+    { value: 'edit', icon: <LuPencil />, label: t('common:actions.edit'), disabled: lockedKeys.has(manufacturerPartKey(m.id)), onSelect: () => { write.reset(); setDialog({ id: m.id }); } },
     m.status === 'active'
-      ? { value: 'deactivate', icon: <LuPowerOff />, label: t('common:actions.deactivate'), onSelect: () => write.mutate({ row: m, action: 'deactivate' }, { onSuccess: () => toaster.success({ title: t('deactivatedToast') }) }) }
-      : { value: 'activate', icon: <LuPower />, label: t('common:actions.activate'), onSelect: () => write.mutate({ row: m, action: 'activate' }, { onSuccess: () => toaster.success({ title: t('activatedToast') }) }) },
+      ? { value: 'deactivate', icon: <LuPowerOff />, disabled: lockedKeys.has(manufacturerPartKey(m.id)), label: t('common:actions.deactivate'), onSelect: () => write.mutate({ row: m, action: 'deactivate' }, { onSuccess: () => toaster.success({ title: t('deactivatedToast') }) }) }
+      : { value: 'activate', icon: <LuPower />, disabled: lockedKeys.has(manufacturerPartKey(m.id)), label: t('common:actions.activate'), onSelect: () => write.mutate({ row: m, action: 'activate' }, { onSuccess: () => toaster.success({ title: t('activatedToast') }) }) },
   ];
 
   return (
-    <Stack gap="2" as="section" aria-label={t('manufacturerParts')}>
+    <Stack gap="3" as="section" aria-label={t('manufacturerParts')}>
       <TitleBar level={2} title={t('manufacturerParts')} end={canWrite && (
-        <Button size="sm" onClick={() => { write.reset(); setDialog({ id: null }); }}><LuPlus />{t('addManufacturerPart')}</Button>
+        <Button onClick={() => { write.reset(); setDialog({ id: null }); }}><LuPlus />{t('addManufacturerPart')}</Button>
       )} />
-      <Checkbox.Root size="sm" checked={showInactive} onCheckedChange={(e) => setShowInactive(e.checked === true)}>
+      <Checkbox.Root checked={showInactive} onCheckedChange={(e) => setShowInactive(e.checked === true)}>
         <Checkbox.HiddenInput /><Checkbox.Control /><Checkbox.Label>{t('showInactive')}</Checkbox.Label>
       </Checkbox.Root>
       {list.isPending && <ListSkeleton rows={2} />}
       {list.error && <ErrorAlert error={list.error} />}
-      {write.error && !dialog && <ErrorAlert error={write.error} onLoadLatest={() => void list.refetch().then(() => write.reset())} />}
+      {!dialog && <ErrorAlert error={write.error} locked={all.some((m) => lockedKeys.has(manufacturerPartKey(m.id)))} onLoadLatest={() => void list.refetch().then((res) => { if (res.error) return; for (const m of all) unlockConflict(manufacturerPartKey(m.id)); write.reset(); })} />}
       {list.data && (
         <DataTable aria-label={t('manufacturerParts')} rows={rows} columns={columns} getRowId={(m) => m.id} rowActions={canWrite ? actions : undefined}
           empty={<EmptyState icon={<LuFactory />} title={t('noManufacturerParts')} />} />
@@ -70,6 +72,7 @@ export function SupplierPartsSection({ part, canWrite }: { part: Part; canWrite:
   const list = useListPartSupplierParts(part.id, ALL_STATUSES);
   const mparts = useListPartManufacturerParts(part.id, ALL_STATUSES);
   const write = useSupplierPartWrite();
+  const lockedKeys = useConflictLockedKeys();
   const [showInactive, setShowInactive] = useState(false);
   const [dialog, setDialog] = useState<{ id: string | null } | null>(null);
   const all = list.data?.items ?? [];
@@ -79,30 +82,30 @@ export function SupplierPartsSection({ part, canWrite }: { part: Part; canWrite:
 
   const columns: DataColumn<SupplierPart>[] = [
     { key: 'company', header: t('supplier'), priority: 'primary', cell: (s) => <CompanyLink id={s.companyId} /> },
-    { key: 'sku', header: t('sku'), cell: (s) => s.sku ?? '—' },
+    { key: 'sku', header: t('sku'), cell: (s) => s.sku },
     { key: 'pack', header: t('pack'), cell: (s) => `${s.packQuantity} ${s.packUnit ?? part.unit ?? t('pieces')}` },
     { key: 'mpn', header: t('manufacturerPart'), priority: 'secondary', cell: (s) => mpn(s.manufacturerPartId) },
     { key: 'url', header: t('url'), priority: 'secondary', cell: (s) => (s.url ? <ExternalUrl url={s.url} label={t('openUrl')} /> : null) },
     { key: 'status', header: t('statusLabel'), cell: (s) => <StatusBadge status={s.status} /> },
   ];
   const actions = (s: SupplierPart): RowAction[] => [
-    { value: 'edit', icon: <LuPencil />, label: t('common:actions.edit'), onSelect: () => { write.reset(); setDialog({ id: s.id }); } },
+    { value: 'edit', icon: <LuPencil />, label: t('common:actions.edit'), disabled: lockedKeys.has(supplierPartKey(s.id)), onSelect: () => { write.reset(); setDialog({ id: s.id }); } },
     s.status === 'active'
-      ? { value: 'deactivate', icon: <LuPowerOff />, label: t('common:actions.deactivate'), onSelect: () => write.mutate({ row: s, action: 'deactivate' }, { onSuccess: () => toaster.success({ title: t('deactivatedToast') }) }) }
-      : { value: 'activate', icon: <LuPower />, label: t('common:actions.activate'), onSelect: () => write.mutate({ row: s, action: 'activate' }, { onSuccess: () => toaster.success({ title: t('activatedToast') }) }) },
+      ? { value: 'deactivate', icon: <LuPowerOff />, disabled: lockedKeys.has(supplierPartKey(s.id)), label: t('common:actions.deactivate'), onSelect: () => write.mutate({ row: s, action: 'deactivate' }, { onSuccess: () => toaster.success({ title: t('deactivatedToast') }) }) }
+      : { value: 'activate', icon: <LuPower />, disabled: lockedKeys.has(supplierPartKey(s.id)), label: t('common:actions.activate'), onSelect: () => write.mutate({ row: s, action: 'activate' }, { onSuccess: () => toaster.success({ title: t('activatedToast') }) }) },
   ];
 
   return (
-    <Stack gap="2" as="section" aria-label={t('supplierParts')}>
+    <Stack gap="3" as="section" aria-label={t('supplierParts')}>
       <TitleBar level={2} title={t('supplierParts')} end={canWrite && (
-        <Button size="sm" onClick={() => { write.reset(); setDialog({ id: null }); }}><LuPlus />{t('addSupplierPart')}</Button>
+        <Button onClick={() => { write.reset(); setDialog({ id: null }); }}><LuPlus />{t('addSupplierPart')}</Button>
       )} />
-      <Checkbox.Root size="sm" checked={showInactive} onCheckedChange={(e) => setShowInactive(e.checked === true)}>
+      <Checkbox.Root checked={showInactive} onCheckedChange={(e) => setShowInactive(e.checked === true)}>
         <Checkbox.HiddenInput /><Checkbox.Control /><Checkbox.Label>{t('showInactive')}</Checkbox.Label>
       </Checkbox.Root>
       {list.isPending && <ListSkeleton rows={2} />}
       {list.error && <ErrorAlert error={list.error} />}
-      {write.error && !dialog && <ErrorAlert error={write.error} onLoadLatest={() => void list.refetch().then(() => write.reset())} />}
+      {!dialog && <ErrorAlert error={write.error} locked={all.some((s) => lockedKeys.has(supplierPartKey(s.id)))} onLoadLatest={() => void list.refetch().then((res) => { if (res.error) return; for (const s of all) unlockConflict(supplierPartKey(s.id)); write.reset(); })} />}
       {list.data && (
         <DataTable aria-label={t('supplierParts')} rows={rows} columns={columns} getRowId={(s) => s.id} rowActions={canWrite ? actions : undefined}
           empty={<EmptyState icon={<LuStore />} title={t('noSupplierParts')} />} />

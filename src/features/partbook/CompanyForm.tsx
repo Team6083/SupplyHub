@@ -5,7 +5,9 @@ import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { Company } from '../../api/partbook/generated/model';
-import { useCreateCompany, useUpdateCompany } from '../../api/partbook/mutations';
+import { companyKey, useCreateCompany, useUpdateCompany } from '../../api/partbook/mutations';
+import { useLoadLatest } from '../../api/useLoadLatest';
+import { unlockConflict } from '../../api/versioned';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { FormField } from '../../components/ui/field';
 import { useFieldError, useServerFieldErrors } from '../../components/ui/form';
@@ -28,35 +30,34 @@ interface Props {
  */
 export function CompanyForm({ company, onSaved, onCancel, reload }: Props) {
   const { t } = useTranslation('companies');
+  // The form works from the company as it was when editing began (see useLoadLatest).
+  const [base, setBase] = useState(company);
   const create = useCreateCompany();
   const update = useUpdateCompany(company?.id ?? '');
   const mutation = company ? update : create;
   const form = useForm({ resolver: zodResolver(companySchema), defaultValues: companyValues(company) });
   const fieldError = useFieldError();
   const rest = useServerFieldErrors(form, mutation.error, companyField);
-  const [loadingLatest, setLoadingLatest] = useState(false);
+  const { locked, loading, loadLatest } = useLoadLatest(
+    companyKey(company?.id ?? ''),
+    async () => reload?.(),
+    (latest) => {
+      setBase(latest);
+      form.reset(companyValues(latest));
+    },
+    mutation.reset,
+  );
   const err = form.formState.errors;
 
   const submit = form.handleSubmit((v) => {
-    if (company) {
-      const patch = patchBody(company, v);
+    if (company && base) {
+      const patch = patchBody(base, v);
       if (Object.keys(patch).length === 0) return onCancel();
-      update.mutate(patch, { onSuccess: (saved) => { toaster.success({ title: t('savedToast') }); onSaved(saved); } });
+      update.mutate({ version: base.version, patch }, { onSuccess: (saved) => { toaster.success({ title: t('savedToast') }); onSaved(saved); } });
     } else {
       create.mutate(createBody(v), { onSuccess: (saved) => { toaster.success({ title: t('createdToast') }); onSaved(saved); } });
     }
   });
-
-  const loadLatest = async () => {
-    setLoadingLatest(true);
-    try {
-      const latest = await reload?.();
-      if (latest) form.reset(companyValues(latest));
-      mutation.reset();
-    } finally {
-      setLoadingLatest(false);
-    }
-  };
 
   return (
     <form onSubmit={submit} noValidate aria-label={company ? t('edit') : t('create')}>
@@ -71,7 +72,7 @@ export function CompanyForm({ company, onSaved, onCancel, reload }: Props) {
             <CheckboxGroup value={field.value} onValueChange={field.onChange}>
               <HStack gap="4">
                 {(['supplier', 'manufacturer'] as const).map((r) => (
-                  <Checkbox.Root key={r} value={r} size="sm">
+                  <Checkbox.Root key={r} value={r}>
                     <Checkbox.HiddenInput onBlur={field.onBlur} />
                     <Checkbox.Control />
                     <Checkbox.Label>{t(r)}</Checkbox.Label>
@@ -93,10 +94,10 @@ export function CompanyForm({ company, onSaved, onCancel, reload }: Props) {
         <FormField label={t('description')} errorText={fieldError(err.description)}>
           <Textarea autoresize rows={3} maxLength={2000} {...form.register('description')} />
         </FormField>
-        <ErrorAlert error={mutation.error} issues={rest} onLoadLatest={reload ? () => void loadLatest() : undefined} loadingLatest={loadingLatest} />
+        <ErrorAlert error={mutation.error} locked={locked} issues={rest} onLoadLatest={reload ? () => void loadLatest() : undefined} loadingLatest={loading} />
         <HStack gap="2">
-          <Button size="sm" type="submit" loading={mutation.isPending}>{t('common:actions.save')}</Button>
-          <Button size="sm" variant="outline" type="button" onClick={onCancel}>{t('common:actions.cancel')}</Button>
+          <Button type="submit" loading={mutation.isPending} disabled={locked}>{t('common:actions.save')}</Button>
+          <Button variant="outline" type="button" onClick={() => { if (company) unlockConflict(companyKey(company.id)); onCancel(); }}>{t('common:actions.cancel')}</Button>
         </HStack>
       </Stack>
     </form>

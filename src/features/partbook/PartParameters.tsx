@@ -5,7 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { LuEraser, LuPencil } from 'react-icons/lu';
 import { fieldIssues, fieldIssueText } from '../../api/errors';
 import type { ParameterTemplate, Part } from '../../api/partbook/generated/model';
-import { useClearPartParameter, useSetPartParameter } from '../../api/partbook/mutations';
+import { partKey, useClearPartParameter, useSetPartParameter } from '../../api/partbook/mutations';
+import { useLoadLatest } from '../../api/useLoadLatest';
+import { isVersionConflict, unlockConflict, useConflictLocked } from '../../api/versioned';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { ParameterInput } from './ParameterInput';
 import type { ParamInput } from './partForm';
@@ -35,13 +37,18 @@ function rowsOf(part: Part, categoryRows: ReturnType<typeof useCategoryTemplates
 }
 
 /** The part's parameters: effective values (own or inherited from the template part); maintainers set and clear own values. */
-export function PartParameters({ part, canWrite, reload }: { part: Part; canWrite: boolean; reload: () => Promise<Part | undefined> }) {
+export function PartParameters({ part, canWrite, reload, onEditingChange }: { part: Part; canWrite: boolean; reload: () => Promise<Part | undefined>; onEditingChange?: (editing: boolean) => void }) {
   const { t } = useTranslation('parts');
   const { rows: categoryRows } = useCategoryTemplates(part.categoryId);
   const { byId } = useTemplates();
   const rows = rowsOf(part, categoryRows, byId);
-  const [editing, setEditing] = useState<string | null>(null);
+  const [editing, setEditingState] = useState<string | null>(null);
+  const setEditing = (id: string | null) => {
+    setEditingState(id);
+    onEditingChange?.(id !== null);
+  };
   const clear = useClearPartParameter(part.id);
+  const locked = useConflictLocked(partKey(part.id));
 
   const columns: DataColumn<Row>[] = [
     {
@@ -53,7 +60,7 @@ export function PartParameters({ part, canWrite, reload }: { part: Part; canWrit
         </HStack>
       ),
     },
-    { key: 'value', header: t('value'), cell: (r) => (r.value === null ? '—' : `${r.value}${r.unit ? ` ${r.unit}` : ''}`) },
+    { key: 'value', header: t('value'), cell: (r) => (r.value === null ? null : `${r.value}${r.unit ? ` ${r.unit}` : ''}`) },
     { key: 'source', header: t('source'), priority: 'secondary', cell: (r) => (r.source === 'template' ? <Badge>{t('inherited')}</Badge> : r.source === 'own' ? t('own') : null) },
   ];
 
@@ -66,14 +73,14 @@ export function PartParameters({ part, canWrite, reload }: { part: Part; canWrit
             aria-label={t('parameters')} rows={rows} columns={columns} getRowId={(r) => r.templateId}
             empty={<Text color="fg.muted">{t('noParameters')}</Text>}
             rowActions={canWrite ? (r) => [
-              { value: 'set', icon: <LuPencil />, label: r.source === 'own' ? t('common:actions.edit') : t('setValue'), onSelect: () => { clear.reset(); setEditing(r.templateId); } },
+              { value: 'set', icon: <LuPencil />, disabled: locked, label: r.source === 'own' ? t('common:actions.edit') : t('setValue'), onSelect: () => { clear.reset(); setEditing(r.templateId); } },
               ...(r.source === 'own' ? [{
-                value: 'clear', icon: <LuEraser />, danger: true, label: t('clearValue'),
-                onSelect: () => clear.mutate({ templateId: r.templateId }, { onSuccess: () => toaster.success({ title: t('clearedToast') }) }),
+                value: 'clear', icon: <LuEraser />, danger: true, disabled: locked, label: t('clearValue'),
+                onSelect: () => clear.mutate({ version: part.version, templateId: r.templateId }, { onSuccess: () => toaster.success({ title: t('clearedToast') }) }),
               }] : []),
             ] : undefined}
           />
-          {clear.error && <ErrorAlert error={clear.error} onLoadLatest={() => void reload().then(() => clear.reset())} />}
+          {clear.error && !isVersionConflict(clear.error) && <ErrorAlert error={clear.error} />}
           {editing && (
             <ParameterEditor
               key={editing} part={part} template={rows.find((r) => r.templateId === editing)?.template} templateId={editing}
@@ -96,8 +103,19 @@ function ParameterEditor({ part, template, templateId, current, inherited, onDon
   const { t } = useTranslation('parts');
   const { units } = useUnits();
   const set = useSetPartParameter(part.id);
+  // The editor works from the part as it was when it opened; Load latest replaces it.
+  const [base, setBase] = useState(part);
   const [input, setInput] = useState<ParamInput>({ value: current?.value ?? '', unit: current?.unit ?? '' });
-  const [loadingLatest, setLoadingLatest] = useState(false);
+  const { locked, loading, loadLatest } = useLoadLatest(
+    partKey(part.id),
+    reload,
+    (latest) => {
+      const own = latest.parameters.find((p) => p.templateId === templateId);
+      setBase(latest);
+      setInput({ value: own?.value ?? '', unit: own?.unit ?? '' });
+    },
+    set.reset,
+  );
   if (!template) return null;
   const issue = fieldIssues(set.error)[0];
 
@@ -105,32 +123,24 @@ function ParameterEditor({ part, template, templateId, current, inherited, onDon
     const value = input.value.trim();
     if (!value) return;
     set.mutate(
-      { templateId, value, ...(template.type === 'number' && template.unit ? { unit: input.unit || template.unit } : {}) },
+      { version: base.version, templateId, value, ...(template.type === 'number' && template.unit ? { unit: input.unit || template.unit } : {}) },
       { onSuccess: () => { toaster.success({ title: t('savedToast') }); onDone(); } },
     );
   };
-  const loadLatest = async () => {
-    setLoadingLatest(true);
-    try {
-      const latest = await reload();
-      const own = latest?.parameters.find((p) => p.templateId === templateId);
-      if (latest) setInput({ value: own?.value ?? '', unit: own?.unit ?? '' });
-      set.reset();
-    } finally { setLoadingLatest(false); }
-  };
-
   return (
-    <Stack gap="2" borderWidth="1px" rounded="l2" p="3" role="group" aria-label={t('editParameter', { name: template.name })}>
+    <Card.Root size="sm" role="group" aria-label={t('editParameter', { name: template.name })}>
+      <Card.Body gap="3">
       <ParameterInput
         template={template} units={units} value={input} onChange={setInput}
         placeholder={inherited ? `${inherited.value}${inherited.unit ? ` ${inherited.unit}` : ''}` : undefined}
         errorText={issue ? fieldIssueText(t, issue) : undefined}
       />
-      <ErrorAlert error={set.error} issues={[]} onLoadLatest={() => void loadLatest()} loadingLatest={loadingLatest} />
+      <ErrorAlert error={set.error} locked={locked} issues={[]} onLoadLatest={() => void loadLatest()} loadingLatest={loading} />
       <HStack gap="2">
-        <Button size="sm" loading={set.isPending} onClick={save} disabled={!input.value.trim()}>{t('common:actions.save')}</Button>
-        <Button size="sm" variant="outline" onClick={onDone}>{t('common:actions.cancel')}</Button>
+        <Button loading={set.isPending} onClick={save} disabled={locked || !input.value.trim()}>{t('common:actions.save')}</Button>
+        <Button variant="outline" onClick={() => { unlockConflict(partKey(part.id)); onDone(); }}>{t('common:actions.cancel')}</Button>
       </HStack>
-    </Stack>
+      </Card.Body>
+    </Card.Root>
   );
 }

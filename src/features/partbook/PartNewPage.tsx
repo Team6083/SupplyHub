@@ -81,10 +81,10 @@ function NewPart({ templatePart }: { templatePart: Part | undefined }) {
   });
 
   return (
-    <Stack gap="4">
+    <Stack gap="6">
       <TitleBar level={1} title={templatePart ? t('newVariantOf', { name: templatePart.name }) : t('newPart')} />
       <form onSubmit={submit} noValidate aria-label={t('newPart')}>
-        <Stack gap="4">
+        <Stack gap="6">
           <Card.Root size="sm">
             <Card.Body>
               <PartFields form={form} categoryLocked={!!templatePart} />
@@ -95,7 +95,7 @@ function NewPart({ templatePart }: { templatePart: Part | undefined }) {
               <Card.Header><TitleBar level={3} title={t('parameters')} /></Card.Header>
               <Card.Body>
                 <Stack gap="3">
-                  <Text fontSize="sm" color="fg.muted">{t('parametersHelp')}</Text>
+                  <Text textStyle="sm" color="fg.muted">{t('parametersHelp')}</Text>
                   {rowsPending && <Text color="fg.muted">{t('common:loading')}</Text>}
                   {!rowsPending && rows.length === 0 && <Text color="fg.muted">{t('noCategoryParameters')}</Text>}
                   {rows.map(({ template, required }) => (
@@ -116,8 +116,8 @@ function NewPart({ templatePart }: { templatePart: Part | undefined }) {
             <Alert.Root status="info"><Alert.Indicator /><Alert.Content><Alert.Description>{t('variantHelp')}</Alert.Description></Alert.Content></Alert.Root>
           )}
           <HStack gap="2">
-            <Button size="sm" type="submit" loading={create.isPending}>{t('common:actions.save')}</Button>
-            <Button size="sm" variant="outline" type="button" onClick={() => void navigate(templatePart ? paths.part(templatePart.id) : paths.parts)}>{t('common:actions.cancel')}</Button>
+            <Button type="submit" loading={create.isPending}>{t('common:actions.save')}</Button>
+            <Button variant="outline" type="button" onClick={() => void navigate(templatePart ? paths.part(templatePart.id) : paths.parts)}>{t('common:actions.cancel')}</Button>
           </HStack>
         </Stack>
       </form>

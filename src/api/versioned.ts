@@ -1,4 +1,5 @@
 import { ApiError } from '@team6083/ui';
+import { useSyncExternalStore } from 'react';
 
 /*
  * Versions (If-Match). Every write that changes an existing resource sends the strong, quoted ETag of the version
@@ -31,26 +32,77 @@ export function serial<T>(key: string, fn: () => Promise<T>): Promise<T> {
 /** The newest version this session wrote, per record: a write queued behind it must not use an older one. */
 const written = new Map<string, number>();
 
-/** Forgets the written versions (tests). */
+/*
+ * Conflict lock. After a version conflict on a record, nothing may be written to it until the user has loaded the
+ * latest data (so a second Save can never silently overwrite the other person's change). The lock is set by the
+ * write that conflicted and cleared by unlockConflict (Load latest, or leaving the page).
+ */
+let locked: ReadonlySet<string> = new Set();
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((l) => l());
+
+/** Raised instead of sending a write to a record that is locked by an unresolved conflict. */
+export class ConflictLockedError extends ApiError {
+  constructor() {
+    super(412, 'version_conflict', 'Load the latest data before saving again.', {});
+  }
+}
+
+export function unlockConflict(key: string): void {
+  if (!locked.has(key)) return;
+  const next = new Set(locked);
+  next.delete(key);
+  locked = next;
+  notify();
+}
+
+/** Whether the record's last write conflicted and the latest data has not been loaded yet. */
+export function useConflictLocked(key: string): boolean {
+  return useConflictLockedKeys().has(key);
+}
+
+/** Every record currently locked by a conflict (for lists whose rows each have their own record). */
+export function useConflictLockedKeys(): ReadonlySet<string> {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => void listeners.delete(l);
+    },
+    () => locked,
+  );
+}
+
+/** Forgets the written versions and locks (tests). */
 export function resetWrittenVersions(): void {
   written.clear();
   chains.clear();
+  locked = new Set();
+  notify();
 }
 
 /**
- * One write on a record, queued behind earlier writes on it. `read` returns the record's version as the UI knows it
- * when the write runs (the cached record, or the list row the user acted on); the newer of that and the version of
- * this session's last write on the record is sent. `call` receives the `If-Match` header.
+ * One write on a record, queued behind earlier writes on it. `version` is the version of the data the user acted on
+ * (the form's loaded data, or Load latest; never a background refetch); the newer of that and the version of this
+ * session's last write on the record is sent, so successive writes of one session do not race themselves. A record
+ * locked by a conflict is refused (ConflictLockedError). `call` receives the `If-Match` header.
  */
 export function writeVersioned<T extends { version: number }>(
   key: string,
-  read: () => number | undefined,
+  version: number,
   call: (headers: { 'If-Match': string }) => Promise<T>,
 ): Promise<T> {
   return serial(key, async () => {
-    const version = Math.max(read() ?? 0, written.get(key) ?? 0);
-    const result = await call(ifMatch(version));
-    written.set(key, result.version);
-    return result;
+    if (locked.has(key)) throw new ConflictLockedError();
+    try {
+      const result = await call(ifMatch(Math.max(version, written.get(key) ?? 0)));
+      written.set(key, result.version);
+      return result;
+    } catch (err) {
+      if (isVersionConflict(err)) {
+        locked = new Set(locked).add(key);
+        notify();
+      }
+      throw err;
+    }
   });
 }

@@ -74,14 +74,22 @@ function afterPartWrite(qc: ReturnType<typeof useQueryClient>, part: Part) {
   return invalidateLists(qc, PARTS, ...(part.variantOfId ? [`${PARTS}/${part.variantOfId}/variants`] : []));
 }
 
-/** The cached part's version when the write runs. */
-const partVersion = (qc: ReturnType<typeof useQueryClient>, id: string) => () => qc.getQueryData<Part>(getGetPartQueryKey(id))?.version;
+/** The conflict-lock key of a part: every write on its version (fields, parameters, status) shares it. */
+export const partKey = (id: string) => `part:${id}`;
+export const companyKey = (id: string) => `company:${id}`;
+export const manufacturerPartKey = (id: string) => `mpart:${id}`;
+export const supplierPartKey = (id: string) => `spart:${id}`;
+
+/** The version of the data the user acted on, sent as If-Match. */
+export interface Versioned {
+  version: number;
+}
 
 /** PATCH /parts/{id}: only the changed fields (`status` and `parameters` never go in a patch). */
 export function useUpdatePart(partId: string) {
   const qc = useQueryClient();
-  return useGuardedMutation<PartPatch, Part>({
-    mutationFn: (patch) => writeVersioned(`part:${partId}`, partVersion(qc, partId), (h) => updatePart(partId, patch, h)),
+  return useGuardedMutation<Versioned & { patch: PartPatch }, Part>({
+    mutationFn: ({ version, patch }) => writeVersioned(partKey(partId), version, (h) => updatePart(partId, patch, h)),
     onSuccess: (part) => afterPartWrite(qc, part),
     conflictKeys: () => [getGetPartQueryKey(partId)],
   });
@@ -90,9 +98,9 @@ export function useUpdatePart(partId: string) {
 /** PUT /parts/{id}/parameters/{templateId}: sets the part's own value (it carries the part's version). */
 export function useSetPartParameter(partId: string) {
   const qc = useQueryClient();
-  return useGuardedMutation<{ templateId: string } & ParameterPut, Part>({
-    mutationFn: ({ templateId, ...body }) =>
-      writeVersioned(`part:${partId}`, partVersion(qc, partId), (h) => setPartParameter(partId, templateId, body, h)),
+  return useGuardedMutation<Versioned & { templateId: string } & ParameterPut, Part>({
+    mutationFn: ({ version, templateId, ...body }) =>
+      writeVersioned(partKey(partId), version, (h) => setPartParameter(partId, templateId, body, h)),
     onSuccess: (part) => afterPartWrite(qc, part),
     conflictKeys: () => [getGetPartQueryKey(partId)],
   });
@@ -101,9 +109,9 @@ export function useSetPartParameter(partId: string) {
 /** DELETE /parts/{id}/parameters/{templateId}: clears the part's own value (an inherited one shows again). */
 export function useClearPartParameter(partId: string) {
   const qc = useQueryClient();
-  return useGuardedMutation<{ templateId: string }, Part>({
-    mutationFn: ({ templateId }) =>
-      writeVersioned(`part:${partId}`, partVersion(qc, partId), (h) => deletePartParameter(partId, templateId, h)),
+  return useGuardedMutation<Versioned & { templateId: string }, Part>({
+    mutationFn: ({ version, templateId }) =>
+      writeVersioned(partKey(partId), version, (h) => deletePartParameter(partId, templateId, h)),
     onSuccess: (part) => afterPartWrite(qc, part),
     conflictKeys: () => [getGetPartQueryKey(partId)],
   });
@@ -112,9 +120,9 @@ export function useClearPartParameter(partId: string) {
 /** POST /parts/{id}/deactivate and /activate. */
 export function usePartStatus(partId: string) {
   const qc = useQueryClient();
-  return useGuardedMutation<PartAction, Part>({
-    mutationFn: (action) =>
-      writeVersioned(`part:${partId}`, partVersion(qc, partId), (h) => (action === 'deactivate' ? deactivatePart(partId, h) : activatePart(partId, h))),
+  return useGuardedMutation<Versioned & { action: PartAction }, Part>({
+    mutationFn: ({ version, action }) =>
+      writeVersioned(partKey(partId), version, (h) => (action === 'deactivate' ? deactivatePart(partId, h) : activatePart(partId, h))),
     onSuccess: (part) => afterPartWrite(qc, part),
     conflictKeys: () => [getGetPartQueryKey(partId)],
   });
@@ -135,11 +143,8 @@ export function useCreateCompany() {
 /** PATCH /companies/{id} with the cached company's version; a stale one is a version conflict. */
 export function useUpdateCompany(companyId: string) {
   const qc = useQueryClient();
-  return useGuardedMutation<CompanyPatch, Company>({
-    mutationFn: (patch) =>
-      writeVersioned(`company:${companyId}`, () => qc.getQueryData<Company>(getGetCompanyQueryKey(companyId))?.version, (h) =>
-        updateCompany(companyId, patch, h),
-      ),
+  return useGuardedMutation<Versioned & { patch: CompanyPatch }, Company>({
+    mutationFn: ({ version, patch }) => writeVersioned(companyKey(companyId), version, (h) => updateCompany(companyId, patch, h)),
     onSuccess: async (company) => {
       qc.setQueryData(getGetCompanyQueryKey(company.id), company);
       await invalidateLists(qc, COMPANIES);
@@ -172,7 +177,7 @@ export function useManufacturerPartWrite() {
   type Vars = { row: ManufacturerPart; patch?: ManufacturerPartPatch; action?: PartAction };
   return useGuardedMutation<Vars, ManufacturerPart>({
     mutationFn: ({ row, patch, action }) =>
-      writeVersioned(`mpart:${row.id}`, () => row.version, (h) =>
+      writeVersioned(manufacturerPartKey(row.id), row.version, (h) =>
         action === 'deactivate' ? deactivateManufacturerPart(row.id, h) : action === 'activate' ? activateManufacturerPart(row.id, h) : updateManufacturerPart(row.id, patch ?? {}, h),
       ),
     onSuccess: (m) => afterManufacturerPartWrite(qc, m),
@@ -204,7 +209,7 @@ export function useSupplierPartWrite() {
   type Vars = { row: SupplierPart; patch?: SupplierPartPatch; action?: PartAction };
   return useGuardedMutation<Vars, SupplierPart>({
     mutationFn: ({ row, patch, action }) =>
-      writeVersioned(`spart:${row.id}`, () => row.version, (h) =>
+      writeVersioned(supplierPartKey(row.id), row.version, (h) =>
         action === 'deactivate' ? deactivateSupplierPart(row.id, h) : action === 'activate' ? activateSupplierPart(row.id, h) : updateSupplierPart(row.id, patch ?? {}, h),
       ),
     onSuccess: (s) => afterSupplierPartWrite(qc, s),

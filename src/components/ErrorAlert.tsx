@@ -2,7 +2,7 @@ import { Alert, Button, List } from '@chakra-ui/react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@team6083/ui';
 import { errorMessage, fieldIssues, fieldIssueText, type FieldIssue } from '../api/errors';
-import { isVersionConflict } from '../api/versioned';
+import { ConflictLockedError, isVersionConflict } from '../api/versioned';
 
 interface Props {
   error: unknown;
@@ -18,11 +18,17 @@ interface Props {
    * without it an invalid_request lists all of them.
    */
   issues?: FieldIssue[];
+  /**
+   * The record is locked by an unresolved conflict (saving is off until Load latest). The alert then shows the
+   * conflict whatever this form's own error is, so Load latest is always there while the lock is.
+   */
+  locked?: boolean;
 }
 
 /** Localized error box. For invalid_request the field errors that have no form field are listed too. */
-export function ErrorAlert({ error, onLoadLatest, loadingLatest, issues }: Props) {
+export function ErrorAlert({ error: own, onLoadLatest, loadingLatest, issues, locked }: Props) {
   const { t } = useTranslation();
+  const error = locked && !isVersionConflict(own) ? new ConflictLockedError() : own;
   if (!error) return null;
   const invalid = error instanceof ApiError && error.code === 'invalid_request';
   const listed = invalid ? (issues ?? fieldIssues(error)) : [];
@@ -43,7 +49,7 @@ export function ErrorAlert({ error, onLoadLatest, loadingLatest, issues }: Props
         )}
       </Alert.Content>
       {conflict && onLoadLatest && (
-        <Button size="xs" variant="outline" alignSelf="center" loading={loadingLatest} onClick={onLoadLatest}>
+        <Button variant="outline" alignSelf="center" loading={loadingLatest} onClick={onLoadLatest}>
           {t('actions.loadLatest')}
         </Button>
       )}

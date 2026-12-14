@@ -23,6 +23,12 @@ function page(routes: Record<string, unknown>, me = { sub: 's', name: 'Mia', isM
   );
 }
 
+/** The combobox only takes typing once it has focus. */
+function typeCurrency(input: HTMLElement, text: string) {
+  fireEvent.focus(input);
+  fireEvent.change(input, { target: { value: text } });
+}
+
 describe('CompanyPage', () => {
   it('shows the company with the procurement-hub sync note, and no edit button for a plain user', async () => {
     page({ 'GET /companies/c1': company() }, { sub: 's', name: 'P', isMaintainer: false, isAdmin: false });
@@ -68,10 +74,16 @@ describe('CompanyPage', () => {
     expect((screen.getByLabelText(/^Name/) as HTMLInputElement).value).toBe('Acme Corp');
     expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(1);
     expect(calls.find((c) => c.method === 'PATCH')!.headers['if-match']).toBe('"3"');
+    // Save stays off until Load latest, even though the background refetch already brought version 4.
+    await waitFor(() => expect(calls.filter((c) => c.path === '/companies/c1').length).toBeGreaterThan(2));
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(1);
 
     fireEvent.click(within(alert).getByRole('button', { name: 'Load latest' }));
     await waitFor(() => expect((screen.getByLabelText(/^Name/) as HTMLInputElement).value).toBe('Acme Ltd'));
     expect(screen.queryByText('This was changed by someone else.')).toBeNull();
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(false);
     expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(1);
   });
 
@@ -82,8 +94,8 @@ describe('CompanyPage', () => {
       'PATCH /companies/c1': (body: unknown) => (current = company({ ...(body as object), version: 4 })),
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
-    fireEvent.change(await screen.findByLabelText(/^Default currency/), { target: { value: 'twd' } });
-    expect((screen.getByLabelText(/^Default currency/) as HTMLInputElement).value).toBe('TWD');
+    typeCurrency(await screen.findByRole('combobox', { name: /^Default currency/ }), 'twd');
+    await waitFor(() => expect((screen.getByRole('combobox', { name: /^Default currency/ }) as HTMLInputElement).value).toBe('TWD'));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
     const patch = calls.find((c) => c.method === 'PATCH')!;
@@ -96,7 +108,7 @@ describe('CompanyPage', () => {
   it('refuses a currency that is not three capital letters without calling the API', async () => {
     const { calls } = page({ 'GET /companies/c1': company() });
     fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
-    fireEvent.change(await screen.findByLabelText(/^Default currency/), { target: { value: 'US' } });
+    typeCurrency(await screen.findByRole('combobox', { name: /^Default currency/ }), 'US');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/three capital letters/i)).toBeTruthy();
     expect(calls.some((c) => c.method === 'PATCH')).toBe(false);

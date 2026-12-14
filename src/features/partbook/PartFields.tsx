@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { FormField } from '../../components/ui/field';
 import { useFieldError } from '../../components/ui/form';
 import { SelectField } from '../../components/ui/select';
-import { categoryOptions } from './categories';
+import { CategoryPicker } from './CategoryPicker';
 import { TRACKING_MODES, type PartValues } from './partForm';
 import { useCategories, useUnits } from './reference';
 
@@ -28,9 +28,9 @@ export function PartFields({ form, categoryLocked = false }: Props) {
     <Stack gap="3">
       <FormField label={t('name')} required errorText={fieldError(err.name)}><Input maxLength={200} {...form.register('name')} /></FormField>
       <Controller control={form.control as Control<PartValues>} name="categoryId" render={({ field }) => (
-        <SelectField
-          label={t('category')} required name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur}
-          disabled={categoryLocked} errorText={fieldError(err.categoryId)} placeholder={t('chooseCategory')} options={categoryOptions(categories)}
+        <CategoryPicker
+          label={t('category')} required categories={categories} value={field.value} onChange={field.onChange} onBlur={field.onBlur}
+          disabled={categoryLocked} errorText={fieldError(err.categoryId)} placeholder={t('chooseCategory')}
           helperText={categoryLocked ? t('categoryLocked') : undefined}
         />
       )} />
@@ -38,20 +38,20 @@ export function PartFields({ form, categoryLocked = false }: Props) {
         <Controller control={form.control as Control<PartValues>} name="unit" render={({ field }) => (
           <SelectField
             label={t('unit')} name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur}
-            errorText={fieldError(err.unit)} placeholder={t('pieces')} options={units.map((u) => ({ value: u.symbol, label: u.symbol }))} w="48"
+            errorText={fieldError(err.unit)} placeholder={t('pieces')} options={units.map((u) => ({ value: u.symbol, label: u.symbol }))}
           />
         )} />
         <Controller control={form.control as Control<PartValues>} name="trackingMode" render={({ field }) => (
           <SelectField
             label={t('trackingMode')} name={field.name} value={field.value} onChange={(v) => v && field.onChange(v)} onBlur={field.onBlur}
-            errorText={fieldError(err.trackingMode)} options={TRACKING_MODES.map((m) => ({ value: m, label: t(`tracking.${m}`) }))} w="48"
+            errorText={fieldError(err.trackingMode)} options={TRACKING_MODES.map((m) => ({ value: m, label: t(`tracking.${m}`) }))}
           />
         )} />
       </HStack>
       <HStack gap="4" wrap="wrap">
         {FLAGS.map((flag) => (
           <Controller key={flag} control={form.control as Control<PartValues>} name={flag} render={({ field }) => (
-            <Checkbox.Root size="sm" checked={field.value} onCheckedChange={(e) => field.onChange(e.checked === true)}>
+            <Checkbox.Root checked={field.value} onCheckedChange={(e) => field.onChange(e.checked === true)}>
               <Checkbox.HiddenInput onBlur={field.onBlur} />
               <Checkbox.Control />
               <Checkbox.Label>{t(`flagLabels.${flag}`)}</Checkbox.Label>

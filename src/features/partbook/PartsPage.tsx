@@ -18,7 +18,8 @@ import { FormField } from '../../components/ui/field';
 import { SelectField } from '../../components/ui/select';
 import { useDraftText } from '../../hooks/useDraftText';
 import { paths } from '../../paths';
-import { categoryOptions, categoryPath } from './categories';
+import { categoryPath } from './categories';
+import { CategoryPicker } from './CategoryPicker';
 import { PartFlags, StatusBadge } from './display';
 import {
   activeFilterCount,
@@ -73,7 +74,7 @@ function ParameterFilterField({ template, filter, onChange, error }: { template:
           <DraftField label={t('filters.min', { name: template.name })} value={filter.min ?? ''} onCommit={(v) => set({ min: v })} invalid={!!error} />
           <DraftField label={t('filters.max', { name: template.name })} value={filter.max ?? ''} onCommit={(v) => set({ max: v })} invalid={!!error} />
         </HStack>
-        {error && <Text role="alert" color="fg.error" fontSize="sm">{error}</Text>}
+        {error && <Text role="alert" color="fg.error" textStyle="sm">{error}</Text>}
       </Stack>
     );
   }
@@ -84,7 +85,7 @@ function ParameterFilterField({ template, filter, onChange, error }: { template:
     return (
       <Stack gap="1">
         <FilterSelect label={template.name} value={filter.eq ?? ''} onChange={(v) => set({ eq: v })} options={options} allLabel={t('filters.any')} />
-        {error && <Text role="alert" color="fg.error" fontSize="sm">{error}</Text>}
+        {error && <Text role="alert" color="fg.error" textStyle="sm">{error}</Text>}
       </Stack>
     );
   }
@@ -98,7 +99,7 @@ function DraftField({ label, value, onCommit, placeholder, invalid, errorText }:
   const [draft, setDraft] = useDraftText(value, onCommit);
   return (
     <FormField label={label} errorText={errorText} flex="1">
-      <Input size="sm" minW="28" value={draft} placeholder={placeholder} aria-invalid={invalid || undefined} onChange={(e) => setDraft(e.currentTarget.value)} />
+      <Input value={draft} placeholder={placeholder} aria-invalid={invalid || undefined} onChange={(e) => setDraft(e.currentTarget.value)} />
     </FormField>
   );
 }
@@ -151,23 +152,22 @@ export function PartsPage() {
   ];
 
   return (
-    <Stack gap="4">
+    <Stack gap="6">
       <TitleBar level={1} title={t('title')} end={canEdit && (
-        <RouteButton size="sm" to={paths.newPart} aria-label={t('newPart')}><LuPlus /><Text as="span" hideBelow="md">{t('newPart')}</Text></RouteButton>
+        <RouteButton to={paths.newPart} aria-label={t('newPart')}><LuPlus /><Text as="span" hideBelow="md">{t('newPart')}</Text></RouteButton>
       )} />
       <FilterBar
-        mb="0"
         search={{ value: text, onChange: setText, placeholder: t('search') }}
         activeCount={activeFilterCount(filters)}
         onClear={() => apply({ ...emptyFilters, q: filters.q, sort: filters.sort.startsWith('param.') ? DEFAULT_SORT : filters.sort })}
       >
-        <Stack gap="3" minW={{ md: '96' }}>
-          <FilterSelect
-            label={t('category')} value={filters.categoryId} onChange={(v) => apply(withCategory(filters, v))} allLabel={t('filters.allCategories')}
-            options={categoryOptions(categories)}
+        <Stack gap="3">
+          <CategoryPicker
+            label={t('category')} categories={categories} value={filters.categoryId} onChange={(v) => apply(withCategory(filters, v))}
+            placeholder={t('filters.allCategories')} clearLabel={t('filters.allCategories')}
           />
           {filters.categoryId && (
-            <Checkbox.Root size="sm" checked={filters.includeSubcategories} onCheckedChange={(e) => set({ includeSubcategories: e.checked === true })}>
+            <Checkbox.Root checked={filters.includeSubcategories} onCheckedChange={(e) => set({ includeSubcategories: e.checked === true })}>
               <Checkbox.HiddenInput />
               <Checkbox.Control />
               <Checkbox.Label>{t('filters.includeSubcategories')}</Checkbox.Label>
@@ -201,7 +201,7 @@ export function PartsPage() {
       </FilterBar>
       <HStack justify="end">
         <SelectField
-          aria-label={t('sort.label')} size="sm" w="56" value={filters.sort} onChange={(v) => set({ sort: v || DEFAULT_SORT })} options={sortOptions}
+          aria-label={t('sort.label')} value={filters.sort} onChange={(v) => set({ sort: v || DEFAULT_SORT })} options={sortOptions}
         />
       </HStack>
       {list.isPending && <ListSkeleton />}
@@ -214,7 +214,7 @@ export function PartsPage() {
       )}
       {list.hasNextPage && (
         <HStack>
-          <Button size="sm" variant="outline" loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>{t('common:actions.loadMore')}</Button>
+          <Button variant="outline" loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>{t('common:actions.loadMore')}</Button>
         </HStack>
       )}
     </Stack>

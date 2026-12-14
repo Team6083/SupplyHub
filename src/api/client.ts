@@ -15,6 +15,8 @@ export interface ApiClientOptions extends SharedAuth {
   baseUrl: string;
   /** The fetch to use; defaults to the global one. */
   fetchImpl?: typeof fetch;
+  /** Called with every response that came back (any status), e.g. to read the backend's build headers. */
+  onResponse?: (res: Response) => void;
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>;
@@ -45,7 +47,10 @@ export function createApiClient(opts: ApiClientOptions) {
   function send(o: Outgoing, token: string | undefined) {
     const headers = { ...o.headers };
     if (token) headers.Authorization = `Bearer ${token}`;
-    return doFetch(o.url, { method: o.method, headers, body: o.body, signal: o.signal });
+    return doFetch(o.url, { method: o.method, headers, body: o.body, signal: o.signal }).then((res) => {
+      opts.onResponse?.(res);
+      return res;
+    });
   }
 
   /**

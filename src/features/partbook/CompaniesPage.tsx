@@ -61,17 +61,16 @@ export function CompaniesPage() {
     },
     { key: 'aliases', header: t('aliases'), priority: 'secondary', cell: (c) => <AliasList aliases={c.aliases} /> },
     { key: 'type', header: t('type'), cell: (c) => <CompanyRoles company={c} /> },
-    { key: 'currency', header: t('currency'), cell: (c) => c.defaultCurrency ?? '—' },
+    { key: 'currency', header: t('currency'), cell: (c) => c.defaultCurrency },
     { key: 'website', header: t('website'), priority: 'secondary', cell: (c) => (c.website ? <ExternalUrl url={c.website} label={t('openWebsiteOf', { name: c.name })} /> : null) },
   ];
 
   return (
-    <Stack gap="4">
+    <Stack gap="6">
       <TitleBar level={1} title={t('title')} end={canEdit && (
-        <RouteButton size="sm" to={paths.newCompany} aria-label={t('create')}><LuPlus /><Text as="span" hideBelow="md">{t('create')}</Text></RouteButton>
+        <RouteButton to={paths.newCompany} aria-label={t('create')}><LuPlus /><Text as="span" hideBelow="md">{t('create')}</Text></RouteButton>
       )} />
       <FilterBar
-        mb="0"
         search={{ value: text, onChange: setText, placeholder: t('search') }}
         activeCount={type ? 1 : 0}
         onClear={() => update({ type: '' })}
@@ -91,7 +90,7 @@ export function CompaniesPage() {
       )}
       {list.hasNextPage && (
         <HStack>
-          <Button size="sm" variant="outline" loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>{t('common:actions.loadMore')}</Button>
+          <Button variant="outline" loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>{t('common:actions.loadMore')}</Button>
         </HStack>
       )}
     </Stack>
