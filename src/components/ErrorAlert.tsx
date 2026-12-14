@@ -50,7 +50,7 @@ export function ErrorAlert({ error: own, onLoadLatest, loadingLatest, issues, lo
         )}
       </Alert.Content>
       {conflict && onLoadLatest && (
-        <Button variant="outline" alignSelf="center" loading={loadingLatest} onClick={onLoadLatest}>
+        <Button size="sm" variant="outline" alignSelf="center" loading={loadingLatest} onClick={onLoadLatest}>
           {t('actions.loadLatest')}
         </Button>
       )}

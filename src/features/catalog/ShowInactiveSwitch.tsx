@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 export function ShowInactiveSwitch({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
   const { t } = useTranslation('parts');
   return (
-    <Switch.Root checked={checked} onCheckedChange={(e) => onChange(e.checked)}>
+    <Switch.Root size="sm" checked={checked} onCheckedChange={(e) => onChange(e.checked)}>
       <Switch.HiddenInput />
       <Switch.Control />
       <Switch.Label>{t('showInactive')}</Switch.Label>

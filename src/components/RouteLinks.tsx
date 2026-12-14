@@ -16,7 +16,7 @@ export function RouteAnchor({ to, children, ...rest }: Omit<LinkProps, 'href' | 
 
 export function RouteButton({ to, children, ...rest }: Omit<ButtonProps, 'asChild'> & { to: string; children: ReactNode }) {
   return (
-    <Button {...rest} asChild>
+    <Button size="sm" {...rest} asChild>
       <Link to={to}>{children}</Link>
     </Button>
   );

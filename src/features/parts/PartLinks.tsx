@@ -50,7 +50,7 @@ export function ManufacturerPartsSection({ part }: { part: Part }) {
         level={2} title={t('manufacturerParts')}
         after={<ShowInactiveSwitch checked={showInactive} onChange={setShowInactive} />}
         end={canWrite && (
-          <Button variant="outline" aria-label={t('addManufacturerPart')} onClick={() => { write.reset(); setDialog({ id: null }); }}><LuPlus /><Text as="span" hideBelow="md">{t('addManufacturerPart')}</Text></Button>
+          <Button size="sm" variant="outline" aria-label={t('addManufacturerPart')} onClick={() => { write.reset(); setDialog({ id: null }); }}><LuPlus /><Text as="span" hideBelow="md">{t('addManufacturerPart')}</Text></Button>
         )}
       />
       {list.isPending && <ListSkeleton rows={2} />}
@@ -106,7 +106,7 @@ export function SupplierPartsSection({ part }: { part: Part }) {
         level={2} title={t('supplierParts')}
         after={<ShowInactiveSwitch checked={showInactive} onChange={setShowInactive} />}
         end={canWrite && (
-          <Button variant="outline" aria-label={t('addSupplierPart')} onClick={() => { write.reset(); setDialog({ id: null }); }}><LuPlus /><Text as="span" hideBelow="md">{t('addSupplierPart')}</Text></Button>
+          <Button size="sm" variant="outline" aria-label={t('addSupplierPart')} onClick={() => { write.reset(); setDialog({ id: null }); }}><LuPlus /><Text as="span" hideBelow="md">{t('addSupplierPart')}</Text></Button>
         )}
       />
       {list.isPending && <ListSkeleton rows={2} />}

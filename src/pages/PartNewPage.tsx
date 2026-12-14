@@ -118,8 +118,8 @@ function NewPart({ templatePart }: { templatePart: Part | undefined }) {
             <Alert.Root status="info"><Alert.Indicator /><Alert.Content><Alert.Description>{t('variantHelp')}</Alert.Description></Alert.Content></Alert.Root>
           )}
           <HStack gap="2" justify="end">
-            <Button variant="outline" type="button" onClick={() => void navigate(templatePart ? paths.part(templatePart.id) : paths.parts)}>{t('common:actions.cancel')}</Button>
-            <Button type="submit" loading={create.isPending}>{t('common:actions.save')}</Button>
+            <Button size="sm" variant="outline" type="button" onClick={() => void navigate(templatePart ? paths.part(templatePart.id) : paths.parts)}>{t('common:actions.cancel')}</Button>
+            <Button size="sm" type="submit" loading={create.isPending}>{t('common:actions.save')}</Button>
           </HStack>
         </Stack>
       </form>

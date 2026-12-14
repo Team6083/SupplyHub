@@ -24,7 +24,7 @@ export function RequireMaintainer({ backTo, children }: { backTo: string; childr
           icon={<LuShieldX />}
           title={t('maintainerOnly.title')}
           description={t('maintainerOnly.body')}
-          actions={<RouteButton to={backTo} variant="outline">{t('maintainerOnly.back')}</RouteButton>}
+          actions={<RouteButton size="sm" to={backTo} variant="outline">{t('maintainerOnly.back')}</RouteButton>}
         />
       )}
     </BackendSection>

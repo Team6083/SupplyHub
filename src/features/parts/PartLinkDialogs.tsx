@@ -83,7 +83,7 @@ function ManufacturerPartForm({ onClose, part, row, reloadRow }: DialogProps<Man
           <ErrorAlert error={mutation.error} locked={locked} issues={rest} onLoadLatest={row ? () => void loadLatest() : undefined} loadingLatest={loading} />
         </Stack>
       </Dialog.Body>
-      <DialogFooter><Button type="submit" loading={mutation.isPending} disabled={locked}>{t('common:actions.save')}</Button></DialogFooter>
+      <DialogFooter><Button size="sm" type="submit" loading={mutation.isPending} disabled={locked}>{t('common:actions.save')}</Button></DialogFooter>
     </form>
   );
 }
@@ -152,7 +152,7 @@ function SupplierPartForm({ onClose, part, row, reloadRow }: DialogProps<Supplie
           <ErrorAlert error={mutation.error} locked={locked} issues={rest} onLoadLatest={row ? () => void loadLatest() : undefined} loadingLatest={loading} />
         </Stack>
       </Dialog.Body>
-      <DialogFooter><Button type="submit" loading={mutation.isPending} disabled={locked}>{t('common:actions.save')}</Button></DialogFooter>
+      <DialogFooter><Button size="sm" type="submit" loading={mutation.isPending} disabled={locked}>{t('common:actions.save')}</Button></DialogFooter>
     </form>
   );
 }

@@ -60,7 +60,7 @@ function AuthGate({ session, children }: { session: Session; children: ReactNode
         minH="100vh"
         title={t('callbackFailed.title')}
         description={t('callbackFailed.body')}
-        actions={<Button onClick={() => window.location.replace(withBase('/'))}>{t('callbackFailed.retry')}</Button>}
+        actions={<Button size="sm" onClick={() => window.location.replace(withBase('/'))}>{t('callbackFailed.retry')}</Button>}
       >
         <Code display="block" whiteSpace="pre-wrap" wordBreak="break-word" textAlign="start" p="3" w="full">
           {failure}
@@ -75,7 +75,7 @@ function AuthGate({ session, children }: { session: Session; children: ReactNode
         title={t('sessionRejected.title')}
         description={t('sessionRejected.body')}
         // User-initiated, so it bypasses the redirect cooldown.
-        actions={<Button onClick={() => void session.signinRedirect()}>{t('sessionRejected.signIn')}</Button>}
+        actions={<Button size="sm" onClick={() => void session.signinRedirect()}>{t('sessionRejected.signIn')}</Button>}
       />
     );
   }
