@@ -22,6 +22,7 @@ import { useDraftText } from '../hooks/useDraftText';
 import { paths } from '../paths';
 import { categoryPath } from '../features/parts/categories';
 import { CategoryPicker } from '../features/parts/CategoryPicker';
+import { PartNumberMatches, usePartNumberMatches } from '../features/parts/PartNumberMatches';
 import { PartCreateDialog } from '../features/parts/PartCreateDialog';
 import { PartFlags, StatusBadge } from '../features/catalog/display';
 import {
@@ -169,6 +170,7 @@ export function PartsPage({ creating = false, templatePart = null }: { creating?
     { key: 'status', header: t('statusLabel'), cell: (p) => <StatusBadge status={p.status} /> },
   ];
   const navigate = useNavigate();
+  const numberMatches = usePartNumberMatches(filters.q, filters.status);
 
   // The list is this page's primary data: when it is denied, the whole page is the no-access page.
   if (isNoAccess(list.error)) return <NoCatalogAccess />;
@@ -221,9 +223,11 @@ export function PartsPage({ creating = false, templatePart = null }: { creating?
           )}
         </Stack>
       </FilterBar>
+      <PartNumberMatches matches={numberMatches} />
       {list.isPending && <ListSkeleton />}
       {list.error && <ErrorAlert error={list.error} issues={rest} />}
-      {list.data && (
+      {/* With part number matches above, an empty table is not a failed search: the matches are the answer, so no table. */}
+      {list.data && !(numberMatches.length > 0 && parts.length === 0) && (
         <DataTable
           aria-label={t('title')} rows={parts} columns={columns} getRowId={(p) => p.id}
           sort={{ by: tableSortOf(filters.sort), onChange: (by) => set({ sort: sortOfTable(by, filters.sort) }) }}

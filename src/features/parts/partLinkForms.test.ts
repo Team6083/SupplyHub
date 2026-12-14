@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ManufacturerPart, SupplierPart } from '../../api/partbook/generated/model';
 import {
   manufacturerPartCreateBody, manufacturerPartField, manufacturerPartPatchBody, manufacturerPartSchema, manufacturerPartValues,
-  supplierPartCreateBody, supplierPartField, supplierPartPatchBody, supplierPartSchema, supplierPartValues,
+  supplierPartCreateBody, supplierPartField, supplierPartPrefill, supplierPartPatchBody, supplierPartSchema, supplierPartValues,
 } from './partLinkForms';
 
 const mpart = { id: 'm1', version: 2, partId: 'p1', companyId: 'c1', mpn: 'X-1', url: 'https://example.org/x', description: '', status: 'active' } as ManufacturerPart;
@@ -59,5 +59,17 @@ describe('supplier part', () => {
     expect(supplierPartField('sku')).toBe('sku');
     expect(supplierPartField('packUnit')).toBe('packUnit');
     expect(supplierPartField('partId')).toBeUndefined();
+  });
+});
+
+describe('supplierPartPrefill', () => {
+  const m = { id: 'm1', companyId: 'k1', mpn: 'AF-M3', url: 'https://x.example.org/m3', description: 'Pan head' } as ManufacturerPart;
+  it('takes the company, MPN as SKU, URL and description from the manufacturer part, leaving pack fields at their defaults', () => {
+    const v = supplierPartValues(null, supplierPartPrefill(m, true));
+    expect(v).toMatchObject({ companyId: 'k1', manufacturerPartId: 'm1', sku: 'AF-M3', url: 'https://x.example.org/m3', description: 'Pan head', packQuantity: '1', packUnit: '' });
+  });
+  it('leaves the company to choose when it is not a supplier, and ignores a prefill when editing a row', () => {
+    expect(supplierPartValues(null, supplierPartPrefill(m, false)).companyId).toBe('');
+    expect(supplierPartValues({ ...spart, sku: 'S1' } as SupplierPart, supplierPartPrefill(m, true)).sku).toBe('S1');
   });
 });

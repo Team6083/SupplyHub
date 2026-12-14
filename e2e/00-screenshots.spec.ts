@@ -124,11 +124,23 @@ for (const viewport of ['desktop', 'phone'] as const) {
     await expect(page.getByRole('link', { name: 'M3 x 6 machine screw' })).toBeVisible();
     await shot(page, 'parts-by-category');
 
+    await page.goto('/parts?q=AF-M3-PAN');
+    await ready(page, 'Parts');
+    await expect(page.getByRole('region', { name: 'Part number matches' })).toBeVisible();
+    await shot(page, 'parts-part-number-search');
+
     await page.goto(`/parts/${ids.partId}`);
     await ready(page, 'M3 machine screw');
     await expect(page.getByRole('table', { name: 'Manufacturer parts' }).getByText('AF-M3-PAN')).toBeVisible();
     await expect(page.getByRole('link', { name: 'M3 x 16 machine screw' })).toBeVisible();
     await shot(page, 'part');
+
+    // A supplier part prefilled from a manufacturer part.
+    await page.getByRole('region', { name: 'Manufacturer parts' }).getByRole('button', { name: 'More actions' }).first().click();
+    await page.getByRole('menuitem', { name: 'Add supplier part from this' }).click();
+    await expect(page.getByRole('dialog', { name: 'Add supplier part' }).getByLabel('SKU')).toHaveValue('AF-M3-PAN');
+    await shot(page, 'supplier-part-prefilled');
+    await page.getByRole('button', { name: 'Cancel' }).click();
 
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
     await expect(page.getByLabel('Name')).toBeVisible();

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
@@ -56,10 +56,36 @@ describe('PartsPage', () => {
     });
   });
 
+  it('also looks the search text up as an MPN and a SKU, and lists the parts it names above the table', async () => {
+    const mp = { id: 'm1', partId: 'p9', companyId: 'k1', mpn: 'AF-M3', url: null, description: '', status: 'active', version: 1, createdAt: at, updatedAt: at };
+    const sp = { id: 's1', partId: 'p9', companyId: 'k1', manufacturerPartId: null, sku: 'AF-M3', packQuantity: '100', packUnit: null, url: null, description: '', status: 'active', version: 1, createdAt: at, updatedAt: at };
+    const { calls } = page('/parts?q=af-m3', {
+      'GET /parts': { items: [], nextCursor: null },
+      'GET /manufacturer-parts': { items: [mp], nextCursor: null },
+      'GET /supplier-parts': { items: [sp], nextCursor: null },
+      'GET /parts/p9': part('p9', 'M3 screw'),
+      'GET /companies/k1': { id: 'k1', name: 'Acme Fasteners', version: 1 },
+    });
+    const block = await screen.findByRole('region', { name: 'Part number matches' });
+    expect(await within(block).findAllByRole('link', { name: 'M3 screw' })).toHaveLength(2);
+    expect(block.textContent).toContain('MPN AF-M3');
+    expect(block.textContent).toContain('SKU AF-M3');
+    expect(await within(block).findAllByRole('link', { name: 'Acme Fasteners' })).toHaveLength(2);
+    expect(screen.queryByText('No parts found.')).toBeNull(); // the matches are the answer, not a failed search
+    expect(calls.find((c) => c.path === '/manufacturer-parts')!.query.get('mpn')).toBe('af-m3');
+    expect(calls.find((c) => c.path === '/supplier-parts')!.query.get('sku')).toBe('af-m3');
+  });
+
+  it('shows no part number block without a search text or without a match', async () => {
+    page('/parts?q=zzz', { 'GET /parts': { items: [], nextCursor: null }, 'GET /manufacturer-parts': { items: [], nextCursor: null }, 'GET /supplier-parts': { items: [], nextCursor: null } });
+    await screen.findByText('No parts found.');
+    expect(screen.queryByRole('region', { name: 'Part number matches' })).toBeNull();
+  });
+
   it('writes the search text into the URL once typing pauses, and searches with it', async () => {
     const { calls } = page('/parts', { 'GET /parts': { items: [], nextCursor: null } });
     await screen.findByText('No parts found.');
-    fireEvent.change(screen.getByPlaceholderText('Search name, description or part numbers'), { target: { value: 'm3' } });
+    fireEvent.change(screen.getByPlaceholderText('Search names, or a complete MPN or SKU'), { target: { value: 'm3' } });
     await waitFor(() => expect(where()).toBe('/parts?q=m3'), { timeout: 2000 });
     await waitFor(() => expect(calls.some((c) => c.path === '/parts' && c.query.get('q') === 'm3')).toBe(true));
   });
@@ -97,7 +123,7 @@ describe('PartsPage', () => {
     expect(await screen.findByRole('link', { name: 'Second' })).toBeTruthy();
     expect(where()).toBe('/parts?cursor=c1');
     // Page 2 changing the search text goes back to the first page.
-    fireEvent.change(screen.getByPlaceholderText('Search name, description or part numbers'), { target: { value: 'x' } });
+    fireEvent.change(screen.getByPlaceholderText('Search names, or a complete MPN or SKU'), { target: { value: 'x' } });
     await waitFor(() => expect(where()).toBe('/parts?q=x'), { timeout: 2000 });
   });
 
