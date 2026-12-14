@@ -49,7 +49,7 @@ export function FilterSelect({ label, value, onChange, options, allLabel }: {
   const items = useMemo(() => [{ value: ALL, label: allLabel }, ...options], [allLabel, options]);
   const collection = useMemo(() => createListCollection({ items }), [items]);
   return (
-    <Select.Root collection={collection} size="sm" value={[value || ALL]} onValueChange={(e) => onChange(e.value[0] && e.value[0] !== ALL ? e.value[0] : '')}>
+    <Select.Root collection={collection} value={[value || ALL]} onValueChange={(e) => onChange(e.value[0] && e.value[0] !== ALL ? e.value[0] : '')}>
       <Parts label={label} items={items} />
     </Select.Root>
   );
@@ -65,7 +65,7 @@ export function FilterMultiSelect({ label, value, onChange, options, placeholder
 }) {
   const collection = useMemo(() => createListCollection({ items: options }), [options]);
   return (
-    <Select.Root multiple collection={collection} size="sm" value={value} onValueChange={(e) => onChange(e.value)}>
+    <Select.Root multiple collection={collection} value={value} onValueChange={(e) => onChange(e.value)}>
       <Parts label={label} placeholder={placeholder} items={options} />
     </Select.Root>
   );

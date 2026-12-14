@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Category } from '../../api/partbook/generated/model';
-import { categoryOptions, categoryPath, categoryTree } from './categories';
+import { categoryPath, categoryTree } from './categories';
 
 const cat = (id: string, name: string, parentId: string | null, ancestorIds: string[]): Category =>
   ({ id, name, parentId, ancestorIds, version: 1, description: '' }) as Category;
@@ -38,13 +38,4 @@ describe('categoryPath', () => {
     expect(categoryPath(all, 'hardware')).toBe('Hardware');
   });
   it('is empty for an unknown id', () => expect(categoryPath(all, 'nope')).toBe(''));
-});
-
-describe('categoryOptions', () => {
-  it('indents by depth', () => {
-    const labels = categoryOptions(all).map((o) => o.label);
-    expect(labels[0]).toBe('Electronics');
-    expect(labels[2]).toBe(' Fasteners');
-    expect(labels[4]).toBe('  Screws');
-  });
 });

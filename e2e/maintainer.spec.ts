@@ -20,8 +20,10 @@ test('a maintainer creates a company and a part and links them', async ({ browse
   await page.getByLabel('Name').fill(company);
   await page.getByLabel('Aliases').fill(`ACME-${id}\nAcme Fasteners ${id}`);
   await page.getByRole('checkbox', { name: 'Manufacturer' }).check({ force: true });
-  await page.getByLabel('Default currency').fill('twd');
-  await expect(page.getByLabel('Default currency')).toHaveValue('TWD');
+  const currency = page.getByRole('combobox', { name: /^Default currency/ });
+  await currency.fill('twd');
+  await expect(currency).toHaveValue('TWD');
+  await page.keyboard.press('Escape');
   await page.getByLabel('Website').fill('https://acme.example.org');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('heading', { name: company, level: 1 })).toBeVisible();
@@ -32,7 +34,8 @@ test('a maintainer creates a company and a part and links them', async ({ browse
   const part = `Hex bolt ${id}`;
   await page.goto('/parts/new');
   await page.getByLabel('Name').fill(part);
-  await page.getByRole('combobox', { name: 'Category' }).selectOption({ label: catalog.categoryName });
+  await page.getByRole('button', { name: 'Category' }).click();
+  await page.getByRole('treeitem', { name: catalog.categoryName }).click();
   await page.getByLabel('Description').fill('Zinc plated');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('heading', { name: part, level: 1 })).toBeVisible();
@@ -49,8 +52,8 @@ test('a maintainer creates a company and a part and links them', async ({ browse
   // A manufacturer part: pick the company by searching its alias.
   await page.getByRole('button', { name: 'Add manufacturer part' }).click();
   const mdialog = page.getByRole('dialog', { name: 'Add manufacturer part' });
-  await mdialog.getByLabel(/^Search Manufacturer/).fill(`Acme Fasteners ${id}`);
-  await mdialog.getByRole('combobox', { name: /^Manufacturer\s*\*?$/ }).selectOption({ label: company });
+  await mdialog.getByRole('combobox', { name: /^Manufacturer\s*\*?$/ }).fill(`Acme Fasteners ${id}`);
+  await page.getByRole('option', { name: company }).click();
   await mdialog.getByLabel('MPN').fill(`HB-${id}`);
   await mdialog.getByRole('button', { name: 'Save' }).click();
   await expect(mdialog).toBeHidden();
@@ -70,8 +73,8 @@ test('a maintainer creates a company and a part and links them', async ({ browse
 
   await page.getByRole('button', { name: 'Add supplier part' }).click();
   const sdialog = page.getByRole('dialog', { name: 'Add supplier part' });
-  await sdialog.getByLabel(/^Search Supplier/).fill(company);
-  await sdialog.getByRole('combobox', { name: /^Supplier\s*\*?$/ }).selectOption({ label: company });
+  await sdialog.getByRole('combobox', { name: /^Supplier\s*\*?$/ }).fill(company);
+  await page.getByRole('option', { name: company }).click();
   await sdialog.getByLabel('SKU').fill(`SKU-${id}`);
   await sdialog.getByLabel('Pack quantity').fill('100');
   await sdialog.getByLabel('Manufacturer part').selectOption({ label: `HB-${id}` });

@@ -1,14 +1,15 @@
-import { AccountMenu, AppShell, BuildInfo, LanguageMenu, SignOutMenuItem, type NavItem, type NavLink } from '@team6083/ui';
+import { AccountMenu, AppCommitProvider, AppShell, BuildInfo, LanguageMenu, SignOutMenuItem, useFrontendOutdated, type NavItem, type NavLink } from '@team6083/ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuBoxes, LuBuilding, LuPackage } from 'react-icons/lu';
 import { Link, useLocation } from 'react-router';
 import { useSession } from '../auth/AuthGate';
+import { useBackendBuilds } from '../api/builds';
+import { withBase } from '../config';
 import { usePartbookAccess } from '../auth/useAccess';
 import { SUPPORTED_LANGUAGES, type Language } from '../i18n';
 import { useChangeLanguage } from '../i18n/useLanguage';
 import { paths } from '../paths';
-import { UpdateBanner } from './UpdateBanner';
 
 const renderLink = (href: string, children: ReactNode) => <Link to={href}>{children}</Link>;
 
@@ -41,14 +42,21 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const { change } = useChangeLanguage();
   const { pathname } = useLocation();
   const commit = __APP_COMMIT__ === 'unknown' ? null : __APP_COMMIT__;
+  // A newer deployment of this front end only; never compared with a backend and never blocks writes.
+  const frontendOutdated = useFrontendOutdated({ buildCommit: __APP_COMMIT__, url: withBase('/version.json') });
+  const builds = useBackendBuilds();
+  const components = [
+    // One entry per backend, display only. Later backends add a line here.
+    ...(builds.partbook ? [{ name: t('build.partbook'), version: builds.partbook.version, commit: builds.partbook.commit }] : []),
+  ];
   const name = (user.profile.name as string | undefined) ?? user.profile.email ?? t('user.unknown');
 
   // The language lives in the account menu, folded under one item.
   const languages = SUPPORTED_LANGUAGES.map((lang) => ({ value: lang, label: t(`language.${lang}`) }));
 
   return (
-    <>
-      <UpdateBanner />
+    <AppCommitProvider buildCommit={__APP_COMMIT__} frontendOutdated={frontendOutdated}>
+      {/* AppShell renders AppOutdatedBanner itself. */}
       <AppShell
         appName={t('app.name')}
         nav={navGroups(t, pathname, access.status === 'denied')}
@@ -59,10 +67,10 @@ export function AppFrame({ children }: { children: ReactNode }) {
             <SignOutMenuItem onSelect={() => void logout()} />
           </AccountMenu>
         }
-        buildInfo={<BuildInfo name={t('build.name')} commit={commit} builtAt={__APP_BUILT_AT__} />}
+        buildInfo={<BuildInfo name={t('app.name')} commit={commit} builtAt={__APP_BUILT_AT__} components={components} />}
       >
         {children}
       </AppShell>
-    </>
+    </AppCommitProvider>
   );
 }

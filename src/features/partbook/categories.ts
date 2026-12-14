@@ -35,7 +35,3 @@ export function categoryPath(categories: readonly Category[], id: string): strin
   return [...self.ancestorIds.map((a) => byId.get(a)?.name).filter((n): n is string => !!n), self.name].join(' / ');
 }
 
-/** Options for a select, the tree shown by indentation. */
-export function categoryOptions(categories: readonly Category[]): { value: string; label: string }[] {
-  return categoryTree(categories).map(({ category, depth }) => ({ value: category.id, label: `${' '.repeat(depth)}${category.name}` }));
-}

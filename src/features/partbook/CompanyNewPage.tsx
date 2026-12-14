@@ -12,7 +12,7 @@ export function CompanyNewPage() {
   const navigate = useNavigate();
   return (
     <RequireMaintainer backTo={paths.companies}>
-      <Stack gap="4">
+      <Stack gap="6">
         <TitleBar level={1} title={t('create')} />
         <Card.Root size="sm">
           <Card.Body>

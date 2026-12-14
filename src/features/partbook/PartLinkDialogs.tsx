@@ -5,9 +5,11 @@ import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@chakra-ui/react';
-import { useCreateManufacturerPart, useCreateSupplierPart, useManufacturerPartWrite, useSupplierPartWrite } from '../../api/partbook/mutations';
+import { manufacturerPartKey, supplierPartKey, useCreateManufacturerPart, useCreateSupplierPart, useManufacturerPartWrite, useSupplierPartWrite } from '../../api/partbook/mutations';
 import { useListPartManufacturerParts } from '../../api/partbook/generated/endpoints';
 import type { ManufacturerPart, Part, SupplierPart } from '../../api/partbook/generated/model';
+import { useLoadLatest } from '../../api/useLoadLatest';
+import { unlockConflict } from '../../api/versioned';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { AppDialog, DialogFooter } from '../../components/ui/dialog';
 import { FormField } from '../../components/ui/field';
@@ -33,7 +35,7 @@ interface DialogProps<Row> {
 export function ManufacturerPartDialog(props: DialogProps<ManufacturerPart>) {
   const { t } = useTranslation('parts');
   return (
-    <AppDialog open={props.open} onClose={props.onClose} title={props.row ? t('editManufacturerPart') : t('addManufacturerPart')}>
+    <AppDialog open={props.open} onClose={() => { if (props.row) unlockConflict(manufacturerPartKey(props.row.id)); props.onClose(); }} title={props.row ? t('editManufacturerPart') : t('addManufacturerPart')}>
       <ManufacturerPartForm {...props} />
     </AppDialog>
   );
@@ -47,27 +49,27 @@ function ManufacturerPartForm({ onClose, part, row, reloadRow }: DialogProps<Man
   const form = useForm({ resolver: zodResolver(manufacturerPartSchema), defaultValues: manufacturerPartValues(row) });
   const fieldError = useFieldError();
   const rest = useServerFieldErrors(form, mutation.error, manufacturerPartField);
-  const [loadingLatest, setLoadingLatest] = useState(false);
+  // The form works from the row as it was when the dialog opened; Load latest replaces it.
+  const [base, setBase] = useState(row);
+  const { locked, loading, loadLatest } = useLoadLatest(
+    manufacturerPartKey(row?.id ?? ''),
+    async () => (row ? reloadRow?.(row.id) : undefined),
+    (latest) => {
+      setBase(latest);
+      form.reset(manufacturerPartValues(latest));
+    },
+    mutation.reset,
+  );
   const err = form.formState.errors;
 
   const submit = form.handleSubmit((v) => {
     const done = { onSuccess: () => { toaster.success({ title: t('savedToast') }); onClose(); } };
-    if (row) {
-      const patch = manufacturerPartPatchBody(row, v);
+    if (base) {
+      const patch = manufacturerPartPatchBody(base, v);
       if (Object.keys(patch).length === 0) return onClose();
-      write.mutate({ row, patch }, done);
+      write.mutate({ row: base, patch }, done);
     } else create.mutate(manufacturerPartCreateBody(v), done);
   });
-  const loadLatest = async () => {
-    if (!row) return;
-    setLoadingLatest(true);
-    try {
-      const latest = await reloadRow?.(row.id);
-      if (latest) form.reset(manufacturerPartValues(latest));
-      mutation.reset();
-    } finally { setLoadingLatest(false); }
-  };
-
   return (
     <form onSubmit={submit} noValidate>
       <Dialog.Body>
@@ -78,10 +80,10 @@ function ManufacturerPartForm({ onClose, part, row, reloadRow }: DialogProps<Man
           <FormField label={t('mpn')} required errorText={fieldError(err.mpn)}><Input maxLength={100} {...form.register('mpn')} /></FormField>
           <FormField label={t('url')} errorText={fieldError(err.url)}><Input inputMode="url" {...form.register('url')} /></FormField>
           <FormField label={t('description')} errorText={fieldError(err.description)}><Textarea autoresize rows={2} maxLength={2000} {...form.register('description')} /></FormField>
-          <ErrorAlert error={mutation.error} issues={rest} onLoadLatest={row ? () => void loadLatest() : undefined} loadingLatest={loadingLatest} />
+          <ErrorAlert error={mutation.error} locked={locked} issues={rest} onLoadLatest={row ? () => void loadLatest() : undefined} loadingLatest={loading} />
         </Stack>
       </Dialog.Body>
-      <DialogFooter><Button size="sm" type="submit" loading={mutation.isPending}>{t('common:actions.save')}</Button></DialogFooter>
+      <DialogFooter><Button type="submit" loading={mutation.isPending} disabled={locked}>{t('common:actions.save')}</Button></DialogFooter>
     </form>
   );
 }
@@ -89,7 +91,7 @@ function ManufacturerPartForm({ onClose, part, row, reloadRow }: DialogProps<Man
 export function SupplierPartDialog(props: DialogProps<SupplierPart>) {
   const { t } = useTranslation('parts');
   return (
-    <AppDialog open={props.open} onClose={props.onClose} title={props.row ? t('editSupplierPart') : t('addSupplierPart')}>
+    <AppDialog open={props.open} onClose={() => { if (props.row) unlockConflict(supplierPartKey(props.row.id)); props.onClose(); }} title={props.row ? t('editSupplierPart') : t('addSupplierPart')}>
       <SupplierPartForm {...props} />
     </AppDialog>
   );
@@ -105,28 +107,27 @@ function SupplierPartForm({ onClose, part, row, reloadRow }: DialogProps<Supplie
   const form = useForm({ resolver: zodResolver(supplierPartSchema), defaultValues: supplierPartValues(row) });
   const fieldError = useFieldError();
   const rest = useServerFieldErrors(form, mutation.error, supplierPartField);
-  const [loadingLatest, setLoadingLatest] = useState(false);
+  const [base, setBase] = useState(row);
+  const { locked, loading, loadLatest } = useLoadLatest(
+    supplierPartKey(row?.id ?? ''),
+    async () => (row ? reloadRow?.(row.id) : undefined),
+    (latest) => {
+      setBase(latest);
+      form.reset(supplierPartValues(latest));
+    },
+    mutation.reset,
+  );
   const err = form.formState.errors;
   const packUnits = compatibleUnits(units, part.unit);
 
   const submit = form.handleSubmit((v) => {
     const done = { onSuccess: () => { toaster.success({ title: t('savedToast') }); onClose(); } };
-    if (row) {
-      const patch = supplierPartPatchBody(row, v);
+    if (base) {
+      const patch = supplierPartPatchBody(base, v);
       if (Object.keys(patch).length === 0) return onClose();
-      write.mutate({ row, patch }, done);
+      write.mutate({ row: base, patch }, done);
     } else create.mutate(supplierPartCreateBody(v), done);
   });
-  const loadLatest = async () => {
-    if (!row) return;
-    setLoadingLatest(true);
-    try {
-      const latest = await reloadRow?.(row.id);
-      if (latest) form.reset(supplierPartValues(latest));
-      mutation.reset();
-    } finally { setLoadingLatest(false); }
-  };
-
   return (
     <form onSubmit={submit} noValidate>
       <Dialog.Body>
@@ -148,10 +149,10 @@ function SupplierPartForm({ onClose, part, row, reloadRow }: DialogProps<Supplie
               placeholder={t('noManufacturerPart')} options={(mparts.data?.items ?? []).map((m) => ({ value: m.id, label: m.mpn }))} />
           )} />
           <FormField label={t('description')} errorText={fieldError(err.description)}><Textarea autoresize rows={2} maxLength={2000} {...form.register('description')} /></FormField>
-          <ErrorAlert error={mutation.error} issues={rest} onLoadLatest={row ? () => void loadLatest() : undefined} loadingLatest={loadingLatest} />
+          <ErrorAlert error={mutation.error} locked={locked} issues={rest} onLoadLatest={row ? () => void loadLatest() : undefined} loadingLatest={loading} />
         </Stack>
       </Dialog.Body>
-      <DialogFooter><Button size="sm" type="submit" loading={mutation.isPending}>{t('common:actions.save')}</Button></DialogFooter>
+      <DialogFooter><Button type="submit" loading={mutation.isPending} disabled={locked}>{t('common:actions.save')}</Button></DialogFooter>
     </form>
   );
 }

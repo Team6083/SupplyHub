@@ -60,7 +60,7 @@ APP_COMMIT=$(git rev-parse HEAD) APP_CONFIG='{ ... }' npm run build:cloudflare
 npx wrangler deploy -c wrangler.generated.jsonc
 ```
 
-`APP_CONFIG` is the whole `config.json`, validated at build time; the build fails when it is missing or invalid. The generated `_headers` sets the CSP (every configured API origin and the OIDC authority in `connect-src`), other hardening headers and the cache rules; `index.html`, `config.json` and `version.json` are never cached for long, so a new deployment is noticed and the running app asks the user to reload. Details: [docs/configuration.md](docs/configuration.md).
+`APP_CONFIG` is the whole `config.json`, validated at build time; the build fails when it is missing or invalid. The generated `_headers` sets the CSP (every configured API origin and the OIDC authority in `connect-src`), other hardening headers and the cache rules; `index.html`, `config.json` and `version.json` are never cached for long, so a new deployment is noticed and the running app asks the user to reload (`@team6083/ui` banner). The footer shows this app's build and partbook's, read from partbook's `X-App-Version` / `X-App-Commit` headers. Details: [docs/configuration.md](docs/configuration.md).
 
 ## Contributing
 

@@ -70,9 +70,11 @@ npx wrangler deploy -c wrangler.generated.jsonc
 | `APP_COMMIT` | The commit the build is made from (a SHA). A production build fails without a commit: it is taken from `APP_COMMIT`, then `CF_PAGES_COMMIT_SHA`, `WORKERS_CI_COMMIT_SHA` and `git rev-parse HEAD` (see `scripts/commit.mjs`). It is shown in the footer and written to `dist/version.json`. |
 | `WORKERS_DEV` | `build:cloudflare` only; see above. |
 
-## `dist/version.json`
+## `dist/version.json` and the build footer
 
-Every build writes `version.json` (`{"commit": "...", "builtAt": "..."}`). The running app fetches it (`cache: 'no-cache'`) when it starts, when the tab becomes visible again and every five minutes. When it names another commit than the running build, a banner says "SupplyHub has been updated" with a Reload button. Writes are not blocked. The check only compares the front end with its own deployment, never with a backend.
+Every build writes `version.json` (`{"commit": "...", "builtAt": "..."}`). The running app polls it with `useFrontendOutdated` from `@team6083/ui` (on start, when the tab becomes visible again and every five minutes); when it names another commit than the running build, the library's banner asks the user to reload. Writes are not blocked, and the check only compares the front end with its own deployment, never with a backend. It is off for a build whose commit is not a SHA.
+
+The footer's build line shows this app's commit and build time. Its details also list each backend's build, read from the `X-App-Version` and `X-App-Commit` response headers of that backend, for display only (never compared). A browser lets the app read them only when the backend lists them in `Access-Control-Expose-Headers`; partbook does when `CORS_ALLOWED_ORIGINS` is set. Without that, the backend is listed without a version. Another backend adds one entry in `src/components/AppFrame.tsx`.
 
 ## OpenAPI pins
 

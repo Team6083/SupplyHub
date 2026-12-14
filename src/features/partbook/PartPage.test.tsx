@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeAll, describe, expect, it } from 'vitest';
 import i18n from '../../i18n';
@@ -84,9 +84,79 @@ describe('PartPage', () => {
     const alert = await screen.findByRole('alert');
     expect(within(alert).getByText('This was changed by someone else.')).toBeTruthy();
     expect((screen.getByLabelText(/^Name/) as HTMLInputElement).value).toBe('M3 pan screw');
+    // Save stays off until Load latest, whatever the background refetch brought.
+    await waitFor(() => expect(calls.filter((c) => c.path === '/parts/p1' && c.method === 'GET').length).toBeGreaterThan(1));
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(within(alert).getByRole('button', { name: 'Load latest' }));
     await waitFor(() => expect((screen.getByLabelText(/^Name/) as HTMLInputElement).value).toBe('M3 cheese screw'));
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(false);
     expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(1);
+  });
+
+  it('still offers Load latest after leaving the page with a conflict unresolved and coming back', async () => {
+    const current = { ...base, version: 8, name: 'M3 cheese screw' };
+    const routes = { 'GET /parts/p1': () => current, 'PATCH /parts/p1': () => apiError(412, 'version_conflict') };
+    page(routes);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    fireEvent.change(await screen.findByLabelText(/^Name/), { target: { value: 'Mine' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('This was changed by someone else.');
+    cleanup(); // left with the browser's Back button, not Cancel
+
+    page(routes);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText('This was changed by someone else.')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(within(alert).getByRole('button', { name: 'Load latest' }));
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(false));
+    expect((screen.getByLabelText(/^Name/) as HTMLInputElement).value).toBe('M3 cheese screw');
+  });
+
+  it('a conflict elsewhere on the part (a parameter) locks the edit form, which then offers Load latest itself', async () => {
+    let current: Record<string, unknown> = withLength(7, '10');
+    page({
+      'GET /parts/p1': () => current,
+      [`DELETE /parts/p1/parameters/${TPL}`]: () => apiError(412, 'version_conflict'),
+    });
+    await screen.findByRole('heading', { name: 'M3 screw', level: 1 });
+    fireEvent.click(screen.getAllByRole('button', { name: /row actions|actions/i })[0]!);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Clear value' }));
+    await screen.findByText('This was changed by someone else.');
+    current = { ...withLength(8, '11'), name: 'M3 cheese screw' };
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const form = await screen.findByRole('form', { name: /edit/i });
+    expect((within(form).getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(within(form).getByRole('button', { name: 'Load latest' }));
+    await waitFor(() => expect((within(form).getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(false));
+    expect((screen.getByLabelText(/^Name/) as HTMLInputElement).value).toBe('M3 cheese screw');
+  });
+
+  it('a manufacturer part row stays locked after a conflict, with Load latest in its section, also after coming back', async () => {
+    const m = { id: 'm1', version: 1, partId: 'p1', companyId: 'c1', mpn: 'X-1', url: null, description: '', status: 'active' };
+    const routes = {
+      'GET /parts/p1': base,
+      'GET /parts/p1/manufacturer-parts': () => ({ items: [{ ...m, version: 2 }] }),
+      'GET /companies/c1': { id: 'c1', version: 1, name: 'Acme', aliases: [], website: null, description: '', defaultCurrency: null, isSupplier: false, isManufacturer: true },
+      'POST /manufacturer-parts/m1/deactivate': () => apiError(412, 'version_conflict'),
+    };
+    page(routes);
+    await screen.findByText('X-1');
+    const section = () => screen.getByRole('region', { name: 'Manufacturer parts' });
+    fireEvent.click(within(section()).getAllByRole('button', { name: /row actions|actions/i })[0]!);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Deactivate' }));
+    await within(section()).findByText('This was changed by someone else.');
+    cleanup();
+
+    page(routes);
+    await screen.findByText('X-1');
+    await within(section()).findByText('This was changed by someone else.');
+    fireEvent.click(within(section()).getAllByRole('button', { name: /row actions|actions/i })[0]!);
+    expect((await screen.findByRole('menuitem', { name: 'Deactivate' })).getAttribute('aria-disabled')).toBe('true');
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    fireEvent.click(within(section()).getByRole('button', { name: 'Load latest' }));
+    await waitFor(() => expect(within(section()).queryByText('This was changed by someone else.')).toBeNull());
   });
 
   it('shows no write actions to a plain user', async () => {

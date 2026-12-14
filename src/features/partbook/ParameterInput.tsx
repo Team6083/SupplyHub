@@ -1,4 +1,4 @@
-import { HStack, Input, NativeSelect } from '@chakra-ui/react';
+import { HStack, Input } from '@chakra-ui/react';
 import { useTranslation } from 'react-i18next';
 import type { ParameterTemplate, Unit } from '../../api/partbook/generated/model';
 import { FormField } from '../../components/ui/field';
@@ -47,7 +47,7 @@ export function ParameterInput({ template, units, value, onChange, placeholder, 
   }
   const unitOptions = template.type === 'number' && template.unit ? compatibleUnits(units, template.unit) : [];
   return (
-    <HStack align="start" gap="2">
+    <HStack align="end" gap="2">
       <FormField {...common} label={name} flex="1">
         <Input
           value={value.value}
@@ -58,12 +58,10 @@ export function ParameterInput({ template, units, value, onChange, placeholder, 
         />
       </FormField>
       {unitOptions.length > 0 && (
-        <NativeSelect.Root size="md" w="24" mt="6" disabled={disabled}>
-          <NativeSelect.Field aria-label={t('unitOf', { name })} value={value.unit || template.unit || ''} onChange={(e) => onChange({ ...value, unit: e.currentTarget.value })}>
-            {unitOptions.map((u) => <option key={u.symbol} value={u.symbol}>{u.symbol}</option>)}
-          </NativeSelect.Field>
-          <NativeSelect.Indicator />
-        </NativeSelect.Root>
+        <SelectField
+          aria-label={t('unitOf', { name })} value={value.unit || template.unit || ''} onChange={(v) => onChange({ ...value, unit: v })}
+          disabled={disabled} options={unitOptions.map((u) => u.symbol)}
+        />
       )}
     </HStack>
   );

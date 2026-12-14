@@ -49,12 +49,8 @@
     "active": "使用中",
     "inactive": "已停用"
   },
-  "update": {
-    "title": "{{app}} 已更新",
-    "body": "請重新載入頁面以使用新版本。",
-    "reload": "重新載入"
-  },
   "build": {
-    "name": "App"
+    "name": "App",
+    "partbook": "partbook"
   }
 }

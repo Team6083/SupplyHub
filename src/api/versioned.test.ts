@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@team6083/ui';
-import { ifMatch, isVersionConflict, resetWrittenVersions, serial, writeVersioned } from './versioned';
+import { ConflictLockedError, ifMatch, isVersionConflict, resetWrittenVersions, serial, unlockConflict, writeVersioned } from './versioned';
 
 beforeEach(resetWrittenVersions);
 
@@ -50,24 +50,36 @@ describe('serial', () => {
 });
 
 describe('writeVersioned', () => {
+  const conflict = () => Promise.reject(new ApiError(412, 'version_conflict', 'x'));
   it('sends the version of the last write on the record to a write queued behind it', async () => {
     const sent: string[] = [];
-    // Both writes are started with the row's old version 3; the second must use what the first produced.
-    const a = writeVersioned('r', () => 3, async (h) => (sent.push(h['If-Match']), { version: 4 }));
-    const b = writeVersioned('r', () => 3, async (h) => (sent.push(h['If-Match']), { version: 5 }));
+    // Both writes are started with the version 3 the user loaded; the second must use what the first produced.
+    const a = writeVersioned('r', 3, async (h) => (sent.push(h['If-Match']), { version: 4 }));
+    const b = writeVersioned('r', 3, async (h) => (sent.push(h['If-Match']), { version: 5 }));
     await Promise.all([a, b]);
     expect(sent).toEqual(['"3"', '"4"']);
   });
-  it('prefers a newer version the UI has learned in the meantime', async () => {
-    await writeVersioned('r', () => 3, async () => ({ version: 4 }));
+  it('sends the newer version the user loaded (Load latest) over an older written one', async () => {
+    await writeVersioned('r', 3, async () => ({ version: 4 }));
     const sent: string[] = [];
-    await writeVersioned('r', () => 9, async (h) => (sent.push(h['If-Match']), { version: 10 }));
+    await writeVersioned('r', 9, async (h) => (sent.push(h['If-Match']), { version: 10 }));
     expect(sent).toEqual(['"9"']);
   });
   it('does not remember a failed write', async () => {
-    await expect(writeVersioned('r', () => 3, async () => Promise.reject(new ApiError(412, 'version_conflict', 'x')))).rejects.toBeInstanceOf(ApiError);
+    await expect(writeVersioned('r', 3, async () => Promise.reject(new ApiError(500, 'internal', 'x')))).rejects.toBeInstanceOf(ApiError);
     const sent: string[] = [];
-    await writeVersioned('r', () => 3, async (h) => (sent.push(h['If-Match']), { version: 4 }));
+    await writeVersioned('r', 3, async (h) => (sent.push(h['If-Match']), { version: 4 }));
     expect(sent).toEqual(['"3"']);
+  });
+  it('refuses every write on a record after a conflict until it is unlocked, and sends nothing meanwhile', async () => {
+    await expect(writeVersioned('r', 3, conflict)).rejects.toBeInstanceOf(ApiError);
+    const call = vi.fn(async () => ({ version: 5 }));
+    await expect(writeVersioned('r', 4, call)).rejects.toBeInstanceOf(ConflictLockedError);
+    expect(call).not.toHaveBeenCalled();
+    // Other records are unaffected.
+    await writeVersioned('other', 1, async () => ({ version: 2 }));
+    unlockConflict('r');
+    await writeVersioned('r', 4, call);
+    expect(call).toHaveBeenCalledWith({ 'If-Match': '"4"' });
   });
 });
