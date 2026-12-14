@@ -39,7 +39,8 @@ export function AppDialog({ open, onClose, title, size = 'md', children }: Props
       <Portal>
         <Dialog.Backdrop />
         <Dialog.Positioner px={full ? undefined : '4'}>
-          <Dialog.Content>
+          {/* A form wrapping the body and footer takes part in the content's column, so the body scrolls and the footer stays inside the box. */}
+          <Dialog.Content css={{ '& > form': { display: 'flex', flexDirection: 'column', flex: '1', minHeight: 0 } }}>
             <Dialog.Header>
               <Dialog.Title>{title}</Dialog.Title>
             </Dialog.Header>

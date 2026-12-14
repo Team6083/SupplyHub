@@ -1,26 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { isActive, navGroups } from './AppFrame';
+import { isActive, navLinks } from './AppFrame';
 
 const t = (key: string) => key;
-type Group = { label: string; items: { href: string; active?: boolean }[] };
-const groups = (pathname: string, denied: boolean) => navGroups(t, pathname, () => denied) as unknown as Group[];
+type Link = { href: string; label: string; active?: boolean; items?: unknown };
+const links = (pathname: string, denied: boolean) => navLinks(t, pathname, () => denied) as unknown as Link[];
 
-describe('navGroups', () => {
-  it('has one group, "Catalog", with Parts and Companies', () => {
-    const g = groups('/parts', false);
-    expect(g).toHaveLength(1);
-    expect(g[0]!.label).toBe('nav.groups.catalog');
-    expect(g[0]!.items.map((i) => i.href)).toEqual(['/parts', '/companies']);
+describe('navLinks', () => {
+  it('is flat: Parts and Companies are top-level links, not a group', () => {
+    const l = links('/parts', false);
+    expect(l.map((i) => i.href)).toEqual(['/parts', '/companies']);
+    expect(l.every((i) => i.items === undefined)).toBe(true);
   });
-  it('marks the current section, subpages included', () => {
-    expect(groups('/parts/abc', false)[0]!.items.map((i) => i.active)).toEqual([true, false]);
-    expect(groups('/companies/new', false)[0]!.items.map((i) => i.active)).toEqual([false, true]);
+  it('marks the current page, subpages included', () => {
+    expect(links('/parts/abc', false).map((i) => i.active)).toEqual([true, false]);
+    expect(links('/companies/new', false).map((i) => i.active)).toEqual([false, true]);
   });
-  it('leaves an entry out only when its backend said 403, and the group with it when nothing is left', () => {
-    expect(groups('/parts', true)).toEqual([]);
-    const some = navGroups(t, '/parts', () => false) as unknown as Group[];
-    expect(some[0]!.items).toHaveLength(2);
-    expect(groups('/parts', false)[0]!.items).toHaveLength(2);
+  it('leaves an entry out only when its backend said 403', () => {
+    expect(links('/parts', true)).toEqual([]);
+    expect(links('/parts', false)).toHaveLength(2);
   });
 });
 

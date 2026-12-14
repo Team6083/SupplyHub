@@ -148,3 +148,20 @@ export function activeFilterCount(f: PartFilters): number {
 export function withCategory(f: PartFilters, categoryId: string): PartFilters {
   return { ...f, categoryId, params: {}, sort: f.sort.startsWith('param.') ? DEFAULT_SORT : f.sort };
 }
+
+/** The column the URL's `sort` stands for, as a table header shows it: `name` ascending, `-updatedAt` newest first, `param.{id}` ascending. */
+export function tableSortOf(sort: string): { key: string; direction: 'asc' | 'desc' } {
+  if (sort === '-updatedAt') return { key: 'updatedAt', direction: 'desc' };
+  if (sort.startsWith('param.')) return { key: sort, direction: 'asc' };
+  return { key: 'name', direction: 'asc' };
+}
+
+/**
+ * The `sort` a header click asks for. The API has one direction per key (name A to Z, newest first, a parameter low to
+ * high), so a click that would only flip the direction of the sort already applied goes back to the default (by name).
+ */
+export function sortOfTable(by: { key: string; direction: 'asc' | 'desc' } | null, current: string): string {
+  if (!by) return DEFAULT_SORT;
+  const wanted = by.key === 'updatedAt' ? '-updatedAt' : by.key === 'name' ? DEFAULT_SORT : by.key;
+  return wanted === current && by.direction !== tableSortOf(current).direction ? DEFAULT_SORT : wanted;
+}

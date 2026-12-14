@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ApiError, apiErrorMessage } from '@team6083/ui';
 import { ErrorBodyCode, FieldErrorCode } from '../api/partbook/generated/model';
 import { resources } from './index';
 
@@ -55,8 +56,13 @@ describe('English plurals', () => {
 describe('partbook error codes', () => {
   it('has a translation for every error code and field error code of the pinned contract, in both languages', () => {
     for (const lng of Object.values(resources)) {
+      // Domain codes have a text here; the standard ones come from the UI package (anything else would be its generic text).
       const codes = Object.keys(lng.errors.codes);
-      expect(Object.values(ErrorBodyCode).filter((c) => !codes.includes(c) && c !== 'if_match_required')).toEqual([]);
+      const fallback = apiErrorMessage(new ApiError(400, 'no_such_code', '', {}), 'en');
+      const unknown = Object.values(ErrorBodyCode).filter(
+        (c) => !codes.includes(c) && c !== 'if_match_required' && c !== 'version_conflict' && apiErrorMessage(new ApiError(400, c, '', {}), 'en') === fallback,
+      );
+      expect(unknown).toEqual([]);
       const fields = Object.keys(lng.errors.fieldCodes);
       expect(Object.values(FieldErrorCode).filter((c) => !fields.includes(c))).toEqual([]);
     }

@@ -1,9 +1,11 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
 import { apiError, renderWithApi } from '../test/fakeApi';
 import { PartPage } from './PartPage';
+
+vi.mock('../auth/AuthGate', () => ({ useSession: () => ({ logout: () => undefined }) }));
 
 beforeAll(() => i18n.changeLanguage('en'));
 
@@ -45,7 +47,7 @@ describe('PartPage', () => {
       [`PUT /parts/p1/parameters/${TPL}`]: (body: unknown) => (current = withLength(8, (body as { value: string }).value)),
     });
     await screen.findByRole('heading', { name: 'M3 screw', level: 1 });
-    fireEvent.click(await screen.findByRole('button', { name: /Actions|rowActions|More/i }).catch(() => screen.getAllByRole('button', { name: /row actions|actions/i })[0]!));
+    fireEvent.click((await within(await screen.findByRole('region', { name: 'Parameters' })).findAllByRole('button', { name: /actions/i }))[0]!);
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Set value' }));
     fireEvent.change(await screen.findByLabelText('Length'), { target: { value: '12' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -62,7 +64,8 @@ describe('PartPage', () => {
       'GET /parts/p1': () => current,
       'POST /parts/p1/deactivate': () => (current = { ...base, version: 8, status: 'inactive' }),
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Deactivate' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Deactivate' }));
     const dialog = await screen.findByRole('dialog');
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Deactivate' }));
@@ -120,13 +123,13 @@ describe('PartPage', () => {
       [`DELETE /parts/p1/parameters/${TPL}`]: () => apiError(412, 'version_conflict'),
     });
     await screen.findByRole('heading', { name: 'M3 screw', level: 1 });
-    fireEvent.click((await screen.findAllByRole('button', { name: /row actions|actions/i }))[0]!);
+    fireEvent.click(within(await screen.findByRole('region', { name: 'Parameters' })).getAllByRole('button', { name: /actions/i })[0]!);
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Clear value' }));
     await screen.findByText('This was changed by someone else.');
     current = { ...withLength(8, '11'), name: 'M3 cheese screw' };
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    const form = await screen.findByRole('form', { name: /edit/i });
+    const form = await screen.findByRole('dialog', { name: 'Edit part' });
     expect((within(form).getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(within(form).getByRole('button', { name: 'Load latest' }));
     await waitFor(() => expect((within(form).getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(false));

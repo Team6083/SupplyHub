@@ -1,4 +1,5 @@
 {
+  "orgName": "Example Robotics Club",
   "apis": {
     "partbook": { "baseUrl": "http://localhost:18090" }
   },

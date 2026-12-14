@@ -1,4 +1,4 @@
-import { Checkbox, HStack, Input, Stack, Textarea } from '@chakra-ui/react';
+import { CheckboxCard, Fieldset, Input, SimpleGrid, Stack, Textarea } from '@chakra-ui/react';
 import type { Control, UseFormReturn } from 'react-hook-form';
 import { Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -34,7 +34,7 @@ export function PartFields({ form, categoryLocked = false }: Props) {
           helperText={categoryLocked ? t('categoryLocked') : undefined}
         />
       )} />
-      <HStack align="start" gap="3" wrap="wrap">
+      <SimpleGrid columns={{ base: 1, md: 2 }} gap="3">
         <Controller control={form.control as Control<PartValues>} name="unit" render={({ field }) => (
           <SelectField
             label={t('unit')} name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur}
@@ -47,21 +47,29 @@ export function PartFields({ form, categoryLocked = false }: Props) {
             errorText={fieldError(err.trackingMode)} options={TRACKING_MODES.map((m) => ({ value: m, label: t(`tracking.${m}`) }))}
           />
         )} />
-      </HStack>
-      <HStack gap="4" wrap="wrap">
-        {FLAGS.map((flag) => (
-          <Controller key={flag} control={form.control as Control<PartValues>} name={flag} render={({ field }) => (
-            <Checkbox.Root checked={field.value} onCheckedChange={(e) => field.onChange(e.checked === true)}>
-              <Checkbox.HiddenInput onBlur={field.onBlur} />
-              <Checkbox.Control />
-              <Checkbox.Label>{t(`flagLabels.${flag}`)}</Checkbox.Label>
-            </Checkbox.Root>
-          )} />
-        ))}
-      </HStack>
+      </SimpleGrid>
       <FormField label={t('description')} errorText={fieldError(err.description)}>
         <Textarea autoresize rows={3} maxLength={2000} {...form.register('description')} />
       </FormField>
+      <Fieldset.Root>
+        <Fieldset.Legend textStyle="sm" fontWeight="medium">{t('flagsLegend')}</Fieldset.Legend>
+        <SimpleGrid columns={{ base: 1, md: 2 }} gap="3">
+          {FLAGS.map((flag) => (
+            <Controller key={flag} control={form.control as Control<PartValues>} name={flag} render={({ field }) => (
+              <CheckboxCard.Root checked={field.value} onCheckedChange={(e) => field.onChange(e.checked === true)}>
+                <CheckboxCard.HiddenInput onBlur={field.onBlur} />
+                <CheckboxCard.Control>
+                  <CheckboxCard.Content>
+                    <CheckboxCard.Label>{t(`flagLabels.${flag}`)}</CheckboxCard.Label>
+                    <CheckboxCard.Description>{t(`flagDescriptions.${flag}`)}</CheckboxCard.Description>
+                  </CheckboxCard.Content>
+                  <CheckboxCard.Indicator />
+                </CheckboxCard.Control>
+              </CheckboxCard.Root>
+            )} />
+          ))}
+        </SimpleGrid>
+      </Fieldset.Root>
     </Stack>
   );
 }

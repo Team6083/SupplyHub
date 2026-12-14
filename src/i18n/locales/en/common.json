@@ -4,10 +4,7 @@
   },
   "nav": {
     "parts": "Parts",
-    "companies": "Companies",
-    "groups": {
-      "catalog": "Catalog"
-    }
+    "companies": "Companies"
   },
   "language": {
     "en": "English",
@@ -31,7 +28,8 @@
     "clear": "Clear",
     "confirm": "Confirm",
     "deactivate": "Deactivate",
-    "activate": "Activate"
+    "activate": "Activate",
+    "more": "More actions"
   },
   "validation": {
     "required": "This field is required.",
@@ -57,5 +55,6 @@
     "previous": "Previous page",
     "next": "Next page",
     "page": "Page {{page}}"
-  }
+  },
+  "noMatches": "No matches"
 }

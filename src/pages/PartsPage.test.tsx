@@ -1,9 +1,11 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
 import { apiError, renderWithApi } from '../test/fakeApi';
 import { PartsPage } from './PartsPage';
+
+vi.mock('../auth/AuthGate', () => ({ useSession: () => ({ logout: () => undefined }) }));
 
 beforeAll(() => i18n.changeLanguage('en'));
 

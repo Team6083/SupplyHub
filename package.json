@@ -23,7 +23,8 @@
     "e2e": "playwright test",
     "e2e:up": "sh e2e/env.sh up",
     "e2e:down": "sh e2e/env.sh down",
-    "e2e:ci": "sh e2e/env.sh ci"
+    "e2e:ci": "sh e2e/env.sh ci",
+    "e2e:screenshots": "playwright test e2e/00-screenshots.spec.ts"
   },
   "config": {
     "partbookOpenapi": "f97c8289ae777c551e0d3e595151e2b6b02a0ee2"

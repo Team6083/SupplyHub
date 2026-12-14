@@ -27,7 +27,7 @@ export function PartVariants({ part }: { part: Part }) {
       <TitleBar level={2} title={t('variants')} />
       {list.error && <ErrorAlert error={list.error} />}
       {list.data && (
-        <DataTable aria-label={t('variants')} rows={rows} columns={columns} getRowId={(p) => p.id} empty={<EmptyState icon={<LuPlus />} title={t('noVariants')} />} />
+        <DataTable aria-label={t('variants')} rows={rows} columns={columns} getRowId={(p) => p.id} empty={<EmptyState size="sm" icon={<LuPlus />} title={t('noVariants')} />} />
       )}
       <CursorPager page={pager.page} hasNext={nextCursor !== null} loading={list.isFetching} onPrevious={pager.previous} onNext={() => nextCursor && pager.next(nextCursor)} />
     </Stack>

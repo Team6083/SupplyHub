@@ -18,16 +18,16 @@ test('a maintainer searches and adds a company on a phone', async ({ browser, pl
   await expect(page.getByRole('link', { name: `Rivet ${id}` })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
-  // The navigation is the menu drawer, grouped by area.
+  // The navigation is the menu drawer.
   await page.getByRole('button', { name: 'Open menu' }).click();
   await page.getByRole('dialog').getByRole('link', { name: 'Companies' }).click();
   await expect(page).toHaveURL('/companies');
   await expect(page.getByRole('dialog')).toBeHidden(); // the drawer has closed
 
   await page.getByRole('link', { name: 'Add company' }).click();
-  await expect(page.getByRole('heading', { name: 'Add company', level: 1 })).toBeVisible();
-  await page.getByLabel('Name').fill(`Phone Co ${id}`);
-  await page.getByRole('button', { name: 'Save' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add company' });
+  await dialog.getByLabel('Name').fill(`Phone Co ${id}`);
+  await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('heading', { name: `Phone Co ${id}`, level: 1 })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await context.close();

@@ -1,27 +1,8 @@
-import { Button, createTreeCollection, Field, Popover, Portal, TreeView } from '@chakra-ui/react';
-import { useMemo, useState } from 'react';
-import { LuChevronDown, LuChevronRight } from 'react-icons/lu';
+import { Combobox, Field, Portal, useFilter, useListCollection } from '@chakra-ui/react';
+import { useEffect, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { Category } from '../../api/partbook/generated/model';
 import { categoryPath, categoryTree } from './categories';
-
-interface Node {
-  id: string;
-  name: string;
-  children?: Node[];
-}
-
-/** The categories as a tree (siblings by name), under an invisible root. */
-function toNodes(categories: readonly Category[]): Node {
-  const nodes = new Map<string, Node>();
-  for (const { category } of categoryTree(categories)) nodes.set(category.id, { id: category.id, name: category.name });
-  const root: Node = { id: '__root__', name: '', children: [] };
-  for (const { category } of categoryTree(categories)) {
-    const parent = category.parentId ? nodes.get(category.parentId) : undefined;
-    const target = parent ?? root;
-    (target.children ??= []).push(nodes.get(category.id)!);
-  }
-  return root;
-}
 
 interface Props {
   label: string;
@@ -30,8 +11,8 @@ interface Props {
   value: string;
   onChange: (id: string) => void;
   placeholder: string;
-  /** When set, a button clears the choice (filters). */
-  clearLabel?: string;
+  /** Lets the choice be cleared (filters). */
+  clearable?: boolean;
   errorText?: string;
   helperText?: string;
   required?: boolean;
@@ -39,65 +20,57 @@ interface Props {
   onBlur?: () => void;
 }
 
-/** Picks a category from the category tree: the field shows the chosen category's path and opens the tree. */
-export function CategoryPicker({ label, categories, value, onChange, placeholder, clearLabel, errorText, helperText, required, disabled, onBlur }: Props) {
-  const [open, setOpen] = useState(false);
-  const collection = useMemo(
-    () => createTreeCollection<Node>({ rootNode: toNodes(categories), nodeToValue: (n) => n.id, nodeToString: (n) => n.name, nodeToChildren: (n) => n.children ?? [] }),
+/**
+ * Picks a category by searching: every category is an option shown as its full path ("Fasteners / Screws / Machine
+ * screws") and typing any part of any segment narrows the list.
+ */
+export function CategoryPicker({ label, categories, value, onChange, placeholder, clearable, errorText, helperText, required, disabled, onBlur }: Props) {
+  const { t } = useTranslation();
+  const { contains } = useFilter({ sensitivity: 'base' });
+  const items = useMemo(
+    () => categoryTree(categories).map(({ category }) => ({ value: category.id, label: categoryPath(categories, category.id) })),
     [categories],
   );
-  const chosen = categories.find((c) => c.id === value);
-  const pick = (id: string) => {
-    onChange(id);
-    setOpen(false);
-  };
+  const { collection, filter, set } = useListCollection({ initialItems: items, filter: contains });
+  // The categories load after the first render, and can change.
+  useEffect(() => set(items), [items, set]);
   return (
     <Field.Root invalid={!!errorText} required={required} disabled={disabled}>
-      <Field.Label>
-        {label}
-        {required && <Field.RequiredIndicator />}
-      </Field.Label>
-      <Popover.Root open={open} onOpenChange={(e) => { setOpen(e.open); if (!e.open) onBlur?.(); }} positioning={{ placement: 'bottom-start' }} lazyMount>
-        <Popover.Trigger asChild>
-          <Button variant="outline" justifyContent="space-between" disabled={disabled} aria-label={label}>
-            {chosen ? categoryPath(categories, chosen.id) : placeholder}
-            <LuChevronDown />
-          </Button>
-        </Popover.Trigger>
+      <Combobox.Root
+        collection={collection}
+        value={value ? [value] : []}
+        openOnClick
+        disabled={disabled}
+        onInputValueChange={(e) => { if (e.reason === 'input-change') filter(e.inputValue); }}
+        onValueChange={(e) => onChange(e.value[0] ?? '')}
+        onOpenChange={(e) => { if (!e.open) { filter(''); onBlur?.(); } }}
+        invalid={!!errorText}
+      >
+        <Combobox.Label>
+          {label}
+          {required && <Field.RequiredIndicator />}
+        </Combobox.Label>
+        <Combobox.Control>
+          <Combobox.Input placeholder={placeholder} />
+          <Combobox.IndicatorGroup>
+            {clearable && <Combobox.ClearTrigger />}
+            <Combobox.Trigger />
+          </Combobox.IndicatorGroup>
+        </Combobox.Control>
         <Portal>
-          <Popover.Positioner>
-            <Popover.Content>
-              <Popover.Body>
-                {clearLabel && value && <Button variant="ghost" onClick={() => pick('')}>{clearLabel}</Button>}
-                <TreeView.Root
-                  collection={collection}
-                  selectionMode="single"
-                  selectedValue={value ? [value] : []}
-                  defaultExpandedValue={chosen ? chosen.ancestorIds : []}
-                  onSelectionChange={(e) => { if (e.selectedValue[0]) pick(e.selectedValue[0]); }}
-                  aria-label={label}
-                >
-                  <TreeView.Tree>
-                    <TreeView.Node<Node>
-                      render={({ node }) => (
-                        <TreeView.Item>
-                          <TreeView.ItemText>{node.name}</TreeView.ItemText>
-                        </TreeView.Item>
-                      )}
-                      renderBranch={({ node }) => (
-                        <TreeView.BranchControl>
-                          <TreeView.BranchIndicator><LuChevronRight /></TreeView.BranchIndicator>
-                          <TreeView.BranchText>{node.name}</TreeView.BranchText>
-                        </TreeView.BranchControl>
-                      )}
-                    />
-                  </TreeView.Tree>
-                </TreeView.Root>
-              </Popover.Body>
-            </Popover.Content>
-          </Popover.Positioner>
+          <Combobox.Positioner>
+            <Combobox.Content>
+              <Combobox.Empty>{t('noMatches')}</Combobox.Empty>
+              {collection.items.map((item) => (
+                <Combobox.Item key={item.value} item={item}>
+                  {item.label}
+                  <Combobox.ItemIndicator />
+                </Combobox.Item>
+              ))}
+            </Combobox.Content>
+          </Combobox.Positioner>
         </Portal>
-      </Popover.Root>
+      </Combobox.Root>
       {helperText && <Field.HelperText>{helperText}</Field.HelperText>}
       {errorText && <Field.ErrorText>{errorText}</Field.ErrorText>}
     </Field.Root>

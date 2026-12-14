@@ -1,8 +1,8 @@
-import { Button, Card, Dialog, HStack, Stack, Text } from '@chakra-ui/react';
+import { Button, Card, Dialog, HStack, IconButton, Menu, Portal, Stack, Text } from '@chakra-ui/react';
 import { FactList, TitleBar, toaster } from '@team6083/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LuGitBranch, LuPencil, LuPower, LuPowerOff } from 'react-icons/lu';
+import { LuEllipsis, LuGitBranch, LuPencil, LuPower, LuPowerOff } from 'react-icons/lu';
 import type { Part } from '../../api/partbook/generated/model';
 import { partKey, usePartStatus } from '../../api/partbook/mutations';
 import { useLoadLatest } from '../../api/useLoadLatest';
@@ -15,7 +15,7 @@ import { paths } from '../../paths';
 import { PartFlags, PartLink, StatusBadge } from '../catalog/display';
 import { useCategories } from '../catalog/reference';
 import { categoryPath } from './categories';
-import { PartEditForm } from './PartEditForm';
+import { PartEditDialog } from './PartEditForm';
 
 interface Props {
   part: Part;
@@ -45,33 +45,41 @@ export function PartSummary({ part, reload, parameterEditorOpen }: Props) {
       <TitleBar
         level={1} title={part.name} after={<HStack gap="2" wrap="wrap"><StatusBadge status={part.status} /><PartFlags part={part} /></HStack>}
         description={part.description}
-        end={canWrite && !editing && (
-          <HStack gap="2" wrap="wrap">
-            {part.isTemplate && <RouteButton variant="outline" to={paths.newVariant(part.id)}><LuGitBranch />{t('newVariant')}</RouteButton>}
-            <Button variant="outline" onClick={() => setEditing(true)}><LuPencil />{t('common:actions.edit')}</Button>
-            <Button variant="outline" onClick={() => { status.reset(); setConfirming(true); }}>
-              {active ? <LuPowerOff /> : <LuPower />}{t(active ? 'common:actions.deactivate' : 'common:actions.activate')}
-            </Button>
+        end={canWrite && (
+          <HStack gap="2">
+            {part.isTemplate && <RouteButton variant="outline" to={paths.newVariant(part.id)} aria-label={t('newVariant')}><LuGitBranch /><Text as="span" hideBelow="md">{t('newVariant')}</Text></RouteButton>}
+            <Button onClick={() => setEditing(true)} aria-label={t('common:actions.edit')}><LuPencil /><Text as="span" hideBelow="md">{t('common:actions.edit')}</Text></Button>
+            <Menu.Root positioning={{ placement: 'bottom-end' }}>
+              <Menu.Trigger asChild>
+                <IconButton variant="outline" aria-label={t('common:actions.more')}><LuEllipsis /></IconButton>
+              </Menu.Trigger>
+              <Portal>
+                <Menu.Positioner>
+                  <Menu.Content>
+                    <Menu.Item value="status" colorPalette={active ? 'red' : undefined} onSelect={() => { status.reset(); setConfirming(true); }}>
+                      {active ? <LuPowerOff /> : <LuPower />}{t(active ? 'common:actions.deactivate' : 'common:actions.activate')}
+                    </Menu.Item>
+                  </Menu.Content>
+                </Menu.Positioner>
+              </Portal>
+            </Menu.Root>
           </HStack>
         )}
       />
       {!confirming && !editing && !parameterEditorOpen && <ErrorAlert error={status.error} locked={statusLatest.locked} onLoadLatest={() => void statusLatest.loadLatest()} loadingLatest={statusLatest.loading} />}
       <Card.Root>
         <Card.Body>
-          {editing ? (
-            <PartEditForm part={part} onDone={() => setEditing(false)} reload={reload} />
-          ) : (
-            <FactList
-              items={[
-                { label: t('category'), value: categoryPath(categories, part.categoryId) || part.categoryId },
-                { label: t('unit'), value: part.unit ?? t('pieces') },
-                { label: t('trackingMode'), value: t(`tracking.${part.trackingMode}`) },
-                ...(part.variantOfId ? [{ label: t('variantOf'), value: <PartLink id={part.variantOfId} /> }] : []),
-              ]}
-            />
-          )}
+          <FactList
+            items={[
+              { label: t('category'), value: categoryPath(categories, part.categoryId) || part.categoryId },
+              { label: t('unit'), value: part.unit ?? t('pieces') },
+              { label: t('trackingMode'), value: t(`tracking.${part.trackingMode}`) },
+              ...(part.variantOfId ? [{ label: t('variantOf'), value: <PartLink id={part.variantOfId} /> }] : []),
+            ]}
+          />
         </Card.Body>
       </Card.Root>
+      {editing && <PartEditDialog part={part} onDone={() => setEditing(false)} reload={reload} />}
       <AppDialog open={confirming} onClose={() => { unlockConflict(partKey(part.id)); setConfirming(false); }} size="sm" title={t(active ? 'deactivateTitle' : 'activateTitle', { name: part.name })}>
         <Dialog.Body>
           <Stack gap="3">

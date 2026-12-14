@@ -1,0 +1,172 @@
+import { devices, expect, test, type Browser, type Page } from '@playwright/test';
+import { expectSignedIn } from './support/app';
+import { openWithToken, partbookAs } from './support/api';
+import { storageStatePath, type UserKey } from './support/env';
+
+/*
+ * Screenshots of every page and the main dialogs and pickers, desktop and phone, saved to e2e/screenshots/ (git-ignored)
+ * for review against the design rules. Run alone with `npm run e2e:screenshots`. The data is realistic and has no run id
+ * in visible text: the seeding is idempotent (a name that exists is reused), so it can run against a fresh or a used
+ * environment.
+ */
+
+type Api = ReturnType<typeof partbookAs>;
+type Rec = { id: string; name?: string; version?: number };
+
+/** Creates the record, or finds it by name when a previous run already did. */
+async function ensure(api: Api, listPath: string, createPath: string, body: { name?: string; mpn?: string; sku?: string }, key: 'name' | 'mpn' | 'sku' = 'name'): Promise<Rec> {
+  const wanted = body[key];
+  const found = (await api<{ items: Record<string, unknown>[] }>('GET', `${listPath}${listPath.includes('?') ? '&' : '?'}limit=200`)).body.items.find((i) => i[key] === wanted);
+  if (found) return found as unknown as Rec;
+  return (await api<Rec>('POST', createPath, body)).body;
+}
+
+interface Seed {
+  partId: string;
+  templateId: string;
+  companyId: string;
+}
+
+async function seed(browser: Browser): Promise<Seed> {
+  const request = await (await import('@playwright/test')).request.newContext();
+  const s = await openWithToken(browser, 'maya');
+  const api = partbookAs(request, s.token);
+  const cat = async (name: string, parentId?: string) => (await ensure(api, '/categories', '/categories', { name, ...(parentId ? { parentId } : {}) } as never)).id;
+  const fasteners = await cat('Fasteners');
+  const screws = await cat('Screws', fasteners);
+  const machine = await cat('Machine screws', screws);
+  const wood = await cat('Wood screws', screws);
+  const nuts = await cat('Nuts', fasteners);
+  const electronics = await cat('Electronics');
+  const resistors = await cat('Resistors', electronics);
+  const capacitors = await cat('Capacitors', electronics);
+
+  const tpl = async (name: string, type: string, unit: string | null) =>
+    (await ensure(api, '/parameter-templates', '/parameter-templates', { name, type, unit } as never)).id;
+  const length = await tpl('Length', 'number', 'mm');
+  const diameter = await tpl('Diameter', 'number', 'mm');
+  const material = await tpl('Material', 'text', null);
+  const resistance = await tpl('Resistance', 'number', 'Ω').catch(() => tpl('Resistance', 'number', null));
+  for (const [category, templates] of [[machine, [length, diameter, material]], [resistors, [resistance]]] as const) {
+    const b = await api('GET', `/categories/${category}/parameters`);
+    if (((b.body as { items?: unknown[] }).items ?? []).length === 0) {
+      await api('PUT', `/categories/${category}/parameters`, { parameters: templates.map((templateId, i) => ({ templateId, required: i === 0 })) }, b.etag);
+    }
+  }
+
+  const part = (name: string, categoryId: string, extra: Record<string, unknown> = {}) => ensure(api, '/parts?status=all', '/parts', { name, categoryId, ...extra } as never);
+  const template = await part('M3 machine screw', machine, {
+    description: 'Pan head, Phillips drive, zinc plated. Sold by the hundred.', isTemplate: true,
+    parameters: [{ templateId: diameter, value: '3', unit: 'mm' }, { templateId: material, value: 'Steel' }],
+  });
+  for (const len of [6, 8, 10, 12, 16]) {
+    await part(`M3 x ${len} machine screw`, machine, {
+      description: `Variant of the M3 machine screw, ${len} mm long.`, variantOfId: template.id,
+      parameters: [{ templateId: length, value: String(len), unit: 'mm' }],
+    });
+  }
+  await part('M5 x 25 wood screw', wood, { description: 'Countersunk, for soft wood.' });
+  await part('M4 hex nut', nuts, { description: 'DIN 934, stainless steel.' });
+  await part('10 kΩ resistor, 0603', resistors, { description: 'Thick film, 1 %, 0.1 W.', parameters: [{ templateId: resistance, value: '10000', unit: 'Ω' }] });
+  await part('100 nF ceramic capacitor', capacitors, { description: 'X7R, 50 V.' });
+  await part('Breadboard', electronics);
+
+  const company = async (name: string, over: Record<string, unknown>) => (await ensure(api, '/companies', '/companies', { name, ...over } as never)).id;
+  const acme = await company('Acme Fasteners', { isManufacturer: true, isSupplier: true, aliases: ['ACME', 'Acme Inc.'], website: 'https://acme.example.org', defaultCurrency: 'USD', description: 'Fasteners and hardware.' });
+  const northwind = await company('Northwind Electronics', { isSupplier: true, aliases: ['NWE'], website: 'https://northwind.example.org', defaultCurrency: 'EUR' });
+  await company('Globex Components', { isManufacturer: true, website: 'https://globex.example.org' });
+  await company('Initech Supply', { isSupplier: true, defaultCurrency: 'TWD' });
+
+  const mpart = await ensure(api, `/parts/${template.id}/manufacturer-parts?status=all`, `/parts/${template.id}/manufacturer-parts`, { companyId: acme, mpn: 'AF-M3-PAN' } as never, 'mpn');
+  await ensure(api, `/parts/${template.id}/supplier-parts?status=all`, `/parts/${template.id}/supplier-parts`, { companyId: acme, manufacturerPartId: mpart.id, sku: 'ACME-100', packQuantity: '100' } as never, 'sku');
+  await ensure(api, `/parts/${template.id}/supplier-parts?status=all`, `/parts/${template.id}/supplier-parts`, { companyId: northwind, sku: 'NW-M3-500', packQuantity: '500', description: 'Bulk box' } as never, 'sku');
+  await s.context.close();
+  await request.dispose();
+  return { partId: template.id, templateId: template.id, companyId: acme };
+}
+
+async function ready(page: Page, heading: string | RegExp, level = 1) {
+  await expect(page.getByRole('heading', { name: heading, level })).toBeVisible();
+  await expect(page.locator('[aria-busy="true"], .chakra-skeleton')).toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready);
+}
+
+for (const viewport of ['desktop', 'phone'] as const) {
+  test(`screenshots: every page and dialog, ${viewport}`, async ({ browser }) => {
+    test.setTimeout(240_000);
+    const ids = await seed(browser);
+    const base = viewport === 'phone' ? devices['Pixel 7'] : devices['Desktop Chrome'];
+    const open = async (user: UserKey) => {
+      const context = await browser.newContext({ ...base, locale: 'en-US', timezoneId: 'UTC', storageState: storageStatePath(user) });
+      return { context, page: await context.newPage() };
+    };
+    // Wait for opening animations (dialogs, popovers) to finish, so a screenshot never shows a half-faded surface.
+    const shot = async (page: Page, name: string) => {
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+      await page.screenshot({ path: `e2e/screenshots/${viewport}-${name}.png`, fullPage: true });
+    };
+
+    const { context, page } = await open('maya');
+    await page.goto('/parts');
+    await expectSignedIn(page, 'maya');
+    await ready(page, 'Parts');
+    await expect(page.getByRole('link', { name: 'Breadboard' })).toBeVisible();
+    await shot(page, 'parts');
+
+    await page.getByRole('button', { name: /Filter/ }).click();
+    await shot(page, 'parts-filter');
+    await page.getByRole('combobox', { name: 'Category' }).click();
+    await page.getByRole('combobox', { name: 'Category' }).fill('screw');
+    await expect(page.getByRole('option', { name: 'Fasteners / Screws / Machine screws' })).toBeVisible();
+    await shot(page, 'parts-category-picker');
+    await page.getByRole('option', { name: 'Fasteners / Screws / Machine screws' }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('link', { name: 'M3 x 6 machine screw' })).toBeVisible();
+    await shot(page, 'parts-by-category');
+
+    await page.goto(`/parts/${ids.partId}`);
+    await ready(page, 'M3 machine screw');
+    await expect(page.getByRole('table', { name: 'Manufacturer parts' }).getByText('AF-M3-PAN')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'M3 x 16 machine screw' })).toBeVisible();
+    await shot(page, 'part');
+
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    await expect(page.getByLabel('Name')).toBeVisible();
+    await shot(page, 'part-edit');
+    await page.getByRole('button', { name: 'Cancel' }).click();
+
+    await page.goto('/parts/new');
+    await ready(page, 'New part');
+    await shot(page, 'part-new');
+    await page.goto(`/parts/new?variantOf=${ids.partId}`);
+    await ready(page, /New variant|New part/);
+    await shot(page, 'part-new-variant');
+
+    await page.goto('/companies');
+    await ready(page, 'Companies');
+    await expect(page.getByRole('link', { name: 'Acme Fasteners', exact: true })).toBeVisible();
+    await shot(page, 'companies');
+    await page.goto('/companies/new');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await shot(page, 'company-new');
+    await page.goto(`/companies/${ids.companyId}`);
+    await ready(page, 'Acme Fasteners');
+    await expect(page.getByRole('link', { name: 'M3 machine screw' }).first()).toBeVisible();
+    await shot(page, 'company');
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await shot(page, 'company-edit');
+    await page.keyboard.press('Escape');
+
+    await page.goto('/nothing-here');
+    await ready(page, 'Page not found');
+    await shot(page, 'not-found');
+    await context.close();
+
+    const plain = await open('nora');
+    await plain.page.goto('/parts');
+    await expect(plain.page.getByRole('heading', { name: 'No access to the part catalog' })).toBeVisible();
+    await shot(plain.page, 'no-access');
+    await plain.context.close();
+  });
+}

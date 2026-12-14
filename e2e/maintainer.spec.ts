@@ -13,19 +13,21 @@ test('a maintainer creates a company and a part and links them', async ({ browse
 
   const { context, page } = await openAs(browser, 'maya', '/companies');
 
-  // A company: a page of its own, not a dialog. The currency is a free input, uppercased as typed.
+  // A company: a dialog over the companies list (/companies/new). The currency is a free input, uppercased as typed.
   const company = `Acme ${id}`;
   await page.getByRole('link', { name: 'Add company' }).click();
-  await expect(page.getByRole('heading', { name: 'Add company', level: 1 })).toBeVisible();
-  await page.getByLabel('Name').fill(company);
-  await page.getByLabel('Aliases').fill(`ACME-${id}\nAcme Fasteners ${id}`);
-  await page.getByRole('checkbox', { name: 'Manufacturer' }).check({ force: true });
-  const currency = page.getByRole('combobox', { name: /^Default currency/ });
+  await expect(page).toHaveURL('/companies/new');
+  const cdialog = page.getByRole('dialog', { name: 'Add company' });
+  await cdialog.getByLabel('Name').fill(company);
+  await cdialog.getByLabel('Aliases').fill(`ACME-${id}\nAcme Fasteners ${id}`);
+  await cdialog.locator('label').filter({ hasText: /^Manufacturer$/ }).click();
+  const currency = cdialog.getByRole('combobox', { name: /^Default currency/ });
   await currency.fill('twd');
   await expect(currency).toHaveValue('TWD');
   await page.keyboard.press('Escape');
-  await page.getByLabel('Website').fill('https://acme.example.org');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(cdialog).toBeVisible(); // Escape closed the suggestions, not the dialog
+  await cdialog.getByLabel('Website').fill('https://acme.example.org');
+  await cdialog.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('heading', { name: company, level: 1 })).toBeVisible();
   await expect(page.getByText('TWD', { exact: true })).toBeVisible();
   await expect(page.getByText(/Purchasing copies supplier companies/)).toBeVisible();
@@ -34,8 +36,8 @@ test('a maintainer creates a company and a part and links them', async ({ browse
   const part = `Hex bolt ${id}`;
   await page.goto('/parts/new');
   await page.getByLabel('Name').fill(part);
-  await page.getByRole('button', { name: 'Category' }).click();
-  await page.getByRole('treeitem', { name: catalog.categoryName }).click();
+  await page.getByRole('combobox', { name: 'Category' }).fill(catalog.categoryName);
+  await page.getByRole('option', { name: catalog.categoryName }).click();
   await page.getByLabel('Description').fill('Zinc plated');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('heading', { name: part, level: 1 })).toBeVisible();
@@ -61,12 +63,17 @@ test('a maintainer creates a company and a part and links them', async ({ browse
   await expect(mrow).toBeVisible();
   await expect(mrow.getByRole('link', { name: company })).toHaveAttribute('href', /\/companies\/[0-9a-f]{24}$/);
 
-  // A supplier part (the company is not a supplier yet: make it one first through its own page).
+  // The company is a supplier and a manufacturer (the form starts with Supplier checked). Edit it in its dialog.
   await mrow.getByRole('link', { name: company }).click();
-  await page.getByRole('button', { name: 'Edit' }).click();
-  await page.getByRole('checkbox', { name: 'Supplier' }).check({ force: true });
-  await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('button', { name: 'Edit' })).toBeVisible();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  const edialog = page.getByRole('dialog', { name: 'Edit company' });
+  await expect(edialog.getByLabel('Name')).toHaveValue(company);
+  await expect(edialog.getByRole('checkbox', { name: 'Supplier' })).toBeChecked();
+  await expect(edialog.getByRole('checkbox', { name: 'Manufacturer' })).toBeChecked();
+  await edialog.getByLabel('Website').fill('https://acme.example.org/about');
+  await edialog.getByRole('button', { name: 'Save' }).click();
+  await expect(edialog).toBeHidden();
+  await expect(page.getByText('https://acme.example.org/about')).toBeVisible();
   // The company's page lists the part with its name linked.
   await expect(page.getByRole('link', { name: part })).toBeVisible();
   await page.getByRole('link', { name: part }).first().click();
@@ -85,7 +92,8 @@ test('a maintainer creates a company and a part and links them', async ({ browse
   await expect(srow).toContainText(`HB-${id}`);
 
   // Deactivating the part asks first; inactive parts leave the default search.
-  await page.getByRole('button', { name: 'Deactivate' }).click();
+  await page.getByRole('button', { name: 'More actions' }).first().click(); // the header's menu comes before the row menus
+  await page.getByRole('menuitem', { name: 'Deactivate' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Deactivate' }).click();
   await expect(page.getByText('Inactive').first()).toBeVisible();
   await page.goto(`/parts?q=${encodeURIComponent(part)}`);

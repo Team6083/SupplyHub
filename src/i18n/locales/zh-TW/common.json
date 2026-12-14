@@ -4,10 +4,7 @@
   },
   "nav": {
     "parts": "零件",
-    "companies": "公司",
-    "groups": {
-      "catalog": "目錄"
-    }
+    "companies": "公司"
   },
   "language": {
     "en": "English",
@@ -31,7 +28,8 @@
     "clear": "清除",
     "confirm": "確認",
     "deactivate": "停用",
-    "activate": "啟用"
+    "activate": "啟用",
+    "more": "更多動作"
   },
   "validation": {
     "required": "此欄位為必填。",
@@ -57,5 +55,6 @@
     "previous": "上一頁",
     "next": "下一頁",
     "page": "第 {{page}} 頁"
-  }
+  },
+  "noMatches": "沒有符合的項目"
 }
