@@ -24,7 +24,6 @@
   "newPart": "New part",
   "newVariant": "New variant",
   "newVariantOf": "New variant of {{name}}",
-  "variantHelp": "A variant keeps the category of its template part and starts with the template part's parameter values.",
   "editPart": "Edit part",
   "description": "Description",
   "trackingMode": "Tracking",
@@ -57,8 +56,6 @@
   "variants": "Variants",
   "noVariants": "No variants.",
   "parameters": "Parameters",
-  "parametersHelp": "Fill in what you know; missing required parameters are allowed and show as missing.",
-  "noCategoryParameters": "This category has no parameters.",
   "parameter": "Parameter",
   "value": "Value",
   "source": "Source",
@@ -122,5 +119,6 @@
     "isVirtual": "Not a physical item: it groups or describes other parts.",
     "isPurchaseable": "Can be bought from a supplier.",
     "isAssembly": "Is made of other parts."
-  }
+  },
+  "categoryLockedNew": "A variant keeps its template part's category. Set its parameters on its page after saving."
 }

@@ -16,7 +16,6 @@
   "newPart": "新增零件",
   "newVariant": "新增變體",
   "newVariantOf": "{{name}} 的新變體",
-  "variantHelp": "變體沿用樣板零件的分類，並以樣板零件的參數值為起點。",
   "editPart": "編輯零件",
   "description": "說明",
   "trackingMode": "追蹤方式",
@@ -26,19 +25,19 @@
     "packaged": "包裝"
   },
   "flagLabels": {
-    "isTemplate": "樣板零件",
+    "isTemplate": "範本零件",
     "isVirtual": "虛擬",
     "isPurchaseable": "可採購",
     "isAssembly": "組件"
   },
   "flags": {
-    "template": "樣板",
+    "template": "範本",
     "variant": "變體",
     "virtual": "虛擬",
     "purchaseable": "可採購",
     "assembly": "組件"
   },
-  "categoryLocked": "變體沿用樣板零件的分類。",
+  "categoryLocked": "變體沿用範本零件的分類。",
   "chooseCategory": "選擇分類",
   "filters": {
     "any": "不限",
@@ -56,13 +55,11 @@
   "variants": "變體",
   "noVariants": "沒有變體。",
   "parameters": "參數",
-  "parametersHelp": "填入已知的值；缺少必填參數仍可儲存，並會標示為缺少。",
-  "noCategoryParameters": "此分類沒有參數。",
   "parameter": "參數",
   "value": "值",
   "source": "來源",
   "own": "自己的值",
-  "inherited": "來自樣板零件",
+  "inherited": "來自範本零件",
   "missing": "缺少",
   "noParameters": "沒有參數。",
   "setValue": "設定值",
@@ -121,5 +118,6 @@
     "isVirtual": "不是實體物品，用來歸類或描述其他零件。",
     "isPurchaseable": "可以向供應商採購。",
     "isAssembly": "由其他零件組成。"
-  }
+  },
+  "categoryLockedNew": "變體沿用範本零件的分類。儲存後請在變體的頁面設定參數。"
 }

@@ -6,7 +6,6 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { RouteAnchor } from './components/RouteLinks';
 import { Provider } from './components/ui/provider';
 import i18n from './i18n';
-import { paths } from './paths';
 import { createAppRouter, routes, toBasename } from './router';
 
 // Pages and chrome need auth and API context; stand-ins show which route matched and with which params.
@@ -129,12 +128,6 @@ describe('basename', () => {
     expect(router.state.location.search).toBe('?tab=items');
     expect(router.state.matches.at(-1)?.params).toEqual({ id: '9' });
     router.dispose();
-  });
-});
-
-describe('paths', () => {
-  it('builds the new-variant URL', () => {
-    expect(paths.newVariant('a b')).toBe('/parts/new?variantOf=a%20b');
   });
 });
 

@@ -22,6 +22,7 @@ import { useDraftText } from '../hooks/useDraftText';
 import { paths } from '../paths';
 import { categoryPath } from '../features/parts/categories';
 import { CategoryPicker } from '../features/parts/CategoryPicker';
+import { PartCreateDialog } from '../features/parts/PartCreateDialog';
 import { PartFlags, StatusBadge } from '../features/catalog/display';
 import {
   activeFilterCount,
@@ -109,7 +110,7 @@ function DraftField({ label, value, onCommit, placeholder, invalid, errorText }:
 }
 
 /** The part search (/parts): every filter, the sort and the search text live in the URL query string. */
-export function PartsPage() {
+export function PartsPage({ creating = false, templatePart = null }: { creating?: boolean; templatePart?: Part | null }) {
   const { t } = useTranslation('parts');
   const canEdit = useCanWrite('partbook');
   const [search, setSearch] = useSearchParams();
@@ -231,6 +232,9 @@ export function PartsPage() {
           onRowClick={(p, e) => (e.metaKey || e.ctrlKey ? window.open(paths.part(p.id), '_blank') : void navigate(paths.part(p.id)))}
           empty={<EmptyState icon={<LuPackage />} title={t('empty')} />}
         />
+      )}
+      {creating && (
+        <PartCreateDialog templatePart={templatePart} onClose={() => void navigate(paths.parts)} onCreated={(part) => void navigate(paths.part(part.id))} />
       )}
       <CursorPager
         page={cursors.length + 1} hasNext={nextCursor !== null} loading={list.isFetching}
