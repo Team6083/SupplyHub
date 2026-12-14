@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeAll, describe, expect, it } from 'vitest';
-import i18n from '../../i18n';
-import { apiError, renderWithApi } from '../../test/fakeApi';
+import i18n from '../i18n';
+import { apiError, renderWithApi } from '../test/fakeApi';
 import { PartPage } from './PartPage';
 
 beforeAll(() => i18n.changeLanguage('en'));
@@ -120,7 +120,7 @@ describe('PartPage', () => {
       [`DELETE /parts/p1/parameters/${TPL}`]: () => apiError(412, 'version_conflict'),
     });
     await screen.findByRole('heading', { name: 'M3 screw', level: 1 });
-    fireEvent.click(screen.getAllByRole('button', { name: /row actions|actions/i })[0]!);
+    fireEvent.click((await screen.findAllByRole('button', { name: /row actions|actions/i }))[0]!);
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Clear value' }));
     await screen.findByText('This was changed by someone else.');
     current = { ...withLength(8, '11'), name: 'M3 cheese screw' };
@@ -157,6 +157,26 @@ describe('PartPage', () => {
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     fireEvent.click(within(section()).getByRole('button', { name: 'Load latest' }));
     await waitFor(() => expect(within(section()).queryByText('This was changed by someone else.')).toBeNull());
+  });
+
+  it('shows the no-access page when the part itself is denied', async () => {
+    page({ 'GET /parts/p1': apiError(403, 'forbidden') });
+    expect(await screen.findByText('No access to the part catalog')).toBeTruthy();
+  });
+
+  it('hides the catalog sections but keeps the page when the backend\'s /me says 403', async () => {
+    page({ 'GET /parts/p1': base, 'GET /me': apiError(403, 'missing_role') });
+    await screen.findByRole('heading', { name: 'M3 screw', level: 1 });
+    await waitFor(() => expect(screen.queryByText('Parameters')).toBeNull());
+    expect(screen.queryByText('Manufacturer parts')).toBeNull();
+    expect(screen.queryByText('No access to the part catalog')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+  });
+
+  it('shows an error with a retry in the sections when /me fails otherwise, while the part still shows', async () => {
+    page({ 'GET /parts/p1': base, 'GET /me': apiError(503, 'upstream_unavailable') });
+    await screen.findByRole('heading', { name: 'M3 screw', level: 1 });
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
   it('shows no write actions to a plain user', async () => {

@@ -19,7 +19,7 @@ function stub(name: string) {
 }
 vi.mock('./components/AppFrame', () => ({ AppFrame: ({ children }: { children: ReactNode }) => children }));
 vi.mock('./auth/PartbookGate', () => ({ PartbookGate: ({ children }: { children: ReactNode }) => children }));
-vi.mock('./features/partbook/PartsPage', async () => {
+vi.mock('./pages/PartsPage', async () => {
   const { RouteAnchor: Anchor } = await import('./components/RouteLinks');
   const { paths: p } = await import('./paths');
   const { useLocation: loc } = await import('react-router');
@@ -32,11 +32,11 @@ vi.mock('./features/partbook/PartsPage', async () => {
     ),
   };
 });
-vi.mock('./features/partbook/PartPage', () => ({ PartPage: stub('part') }));
-vi.mock('./features/partbook/PartNewPage', () => ({ PartNewPage: stub('part-new') }));
-vi.mock('./features/partbook/CompaniesPage', () => ({ CompaniesPage: stub('companies') }));
-vi.mock('./features/partbook/CompanyPage', () => ({ CompanyPage: stub('company') }));
-vi.mock('./features/partbook/CompanyNewPage', () => ({ CompanyNewPage: stub('company-new') }));
+vi.mock('./pages/PartPage', () => ({ PartPage: stub('part') }));
+vi.mock('./pages/PartNewPage', () => ({ PartNewPage: stub('part-new') }));
+vi.mock('./pages/CompaniesPage', () => ({ CompaniesPage: stub('companies') }));
+vi.mock('./pages/CompanyPage', () => ({ CompanyPage: stub('company') }));
+vi.mock('./pages/CompanyNewPage', () => ({ CompanyNewPage: stub('company-new') }));
 
 beforeAll(() => {
   void i18n.changeLanguage('en');

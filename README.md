@@ -10,7 +10,7 @@ In this version it shows the **part catalog**, owned by [partbook](https://githu
 |---|---|---|
 | partbook | `apis.partbook` | Parts, categories, parameter templates, units, companies, manufacturer parts, supplier parts |
 
-Each backend is gated on its own `GET /me`: a user without a role for it sees a "no access" page for that section while the rest of the app works. Write actions are shown to maintainers only; the server stays the authority.
+Users see parts and companies, not backends. Each backend's access comes from its own `GET /me`: a section of a page whose backend denies the user hides itself, and a page whose main data is denied shows a "no access" page, while the rest of the app works. Write actions are shown to maintainers only; the server stays the authority. Code layout and the design rules are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Setup
 

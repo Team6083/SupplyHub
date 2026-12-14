@@ -1,8 +1,8 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeAll, describe, expect, it } from 'vitest';
-import i18n from '../../i18n';
-import { renderWithApi } from '../../test/fakeApi';
+import i18n from '../i18n';
+import { renderWithApi } from '../test/fakeApi';
 import { CompaniesPage } from './CompaniesPage';
 
 beforeAll(() => i18n.changeLanguage('en'));

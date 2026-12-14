@@ -24,15 +24,27 @@ To bump a pin:
 2. Open a pull request that changes only the SHA (plus the code the new contract needs).
 3. Let CI's typecheck show what broke, and fix it. Run the e2e tests (label `e2e`).
 
+## Design rules
+
+SupplyHub is one designed app, not several backends side by side. Backends are an implementation detail.
+
+- **The UI never names a backend system.** Users see objects and tasks (parts, companies, purchase orders, stock). No visible string, error message or page may say "partbook", "procurement-hub" or "the inventory system". The only exception is the build list in the footer, which uses neutral names ("Catalog API").
+- **One main page per object.** A part has one page, a company has one page. What each backend knows about the object is a section on that page: the part page shows catalog data and later stock and purchasing history; the company page shows company data and later vendor settings and orders. A new backend adds sections to existing pages before it adds pages.
+- **Access is per section.** A section whose backend answers 403 (`missing_role` or `forbidden` from that backend's `GET /me`) hides itself and the rest of the page still shows (`BackendSection`). Only when the page's *primary* data is denied (the part itself on the part page, the company itself on the company page, the main list on a list page) does the whole page show the no-access page. Another `/me` failure shows an error with a retry in the affected section, or the page when it is primary. Write actions in a section appear only when that section's backend says the user may write (`useCanWrite`).
+- **Navigation is grouped by task, not by system** ("Catalog" today; later "Purchasing", "Stock"). An entry is hidden only when the backend of that entry's primary data answered 403.
+- **Objects link to each other across backends** (a purchase item links to its part, stock links to its part). That needs the backends to reference the same ids, so adding a backend includes checking which ids it shares with the others and how they resolve to pages.
+- **Code layout.** `src/api/<service>/` holds that backend's client only (generated client, mutator, mutations). `src/features/<domain>/` holds domain logic and the sections, forms and hooks of one domain (`parts`, `companies`; `catalog` for the shared display helpers and reference data). A feature may use several backends. `src/pages/` holds thin route pages that compose feature sections; no folder under `features` is named after a backend. Per-backend access hooks live in `src/auth/useAccess.ts`, one entry per backend.
+
 ## Adding a backend
 
 1. **Config key**: add the service under `apis` in `src/configSchema.ts` (the schema is strict), `config.example.json`, `e2e/config.json`, and the docs. `scripts/csp.mjs` already opens `connect-src` for every `apis.*` origin.
 2. **OpenAPI pin**: add `config.<service>Openapi` to `package.json` and a row (config key and repository) to the table in `scripts/fetch-openapi.mjs`; add a `gen:api:<service>` step to `gen:api`, and the generated paths to `.gitignore` and `eslint.config.js` ignores if they are new.
 3. **orval target**: add a project to `orval.config.mjs` with its own output directory `src/api/<service>/generated/`, its own mutator, and a URL/query-key prefix `/<service>` (`baseUrl`), so query keys of different backends never collide in the shared cache.
 4. **Client and mutator**: add `src/api/<service>/client.ts` and `mutator.ts` (copy partbook's): the client uses `config.apis.<service>.baseUrl` over the shared token and 401 renewal (`src/api/client.ts`), the mutator sends through it. Register the client in `src/App.tsx` and `src/api/context.tsx`.
-5. **`/me` gate**: add a `use<Service>Access` hook from the backend's own `GET /me` (200 available, 403 `missing_role`/`forbidden` denied, other errors an error state with retry) and wrap the section's routes in a gate like `src/auth/PartbookGate.tsx`.
-6. **Navigation group**: add a group to `navGroups` in `src/components/AppFrame.tsx`; hide it only when its backend returned 403.
-7. Add tests for the schema, the client and the gate, and e2e coverage with the backend in `e2e/docker-compose.yml`.
+5. **Access**: add the backend's hook (from its own `GET /me`: 200 available and whether writes are allowed, 403 `missing_role`/`forbidden` denied, other errors an error state with retry) as one entry of `ACCESS_HOOKS` in `src/auth/useAccess.ts` (and of `useAllBackendAccess`). Wrap the sections that show its data in `BackendSection`; see the design rules above for when a whole page is denied.
+6. **Navigation**: add entries (with their `service`) to the task groups in `NAV` in `src/components/AppFrame.tsx`; a new group only when it is a new task area.
+7. **Pages and sections**: put the domain logic and sections in `src/features/<domain>/` and compose them in the object's existing page in `src/pages/`.
+8. Add tests for the schema, the client and the gate, and e2e coverage with the backend in `e2e/docker-compose.yml`.
 
 ## Routes
 
@@ -40,7 +52,7 @@ Paths are named after objects, at the top level, without a system prefix. When t
 
 - **Companies are the main screen for vendors.** partbook owns who a company is. When procurement screens arrive, procurement-hub's vendors only get an admin screen under `/admin/vendors` for purchasing-only fields and special actions. Do not create a `/vendors` page.
 - The paths procurement-hub uses today (`/batches`, `/purchasing`, `/vendor-orders`, `/receiving`, `/deliveries`, `/admin/...`) are **reserved** for its screens, so old procurement-hub URLs can later redirect to the same path. Do not use them for other things.
-- Navigation groups links by area ("Parts", later "Purchasing", "Inventory").
+- Navigation groups links by task ("Catalog", later "Purchasing", "Stock"), see the design rules.
 - List filters, sort and search text live in the URL query string, so a search can be shared and the Back button works.
 
 ## Paged lists

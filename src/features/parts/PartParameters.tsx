@@ -5,13 +5,14 @@ import { useTranslation } from 'react-i18next';
 import { LuEraser, LuPencil } from 'react-icons/lu';
 import { fieldIssues, fieldIssueText } from '../../api/errors';
 import type { ParameterTemplate, Part } from '../../api/partbook/generated/model';
+import { useCanWrite } from '../../auth/useAccess';
 import { partKey, useClearPartParameter, useSetPartParameter } from '../../api/partbook/mutations';
 import { useLoadLatest } from '../../api/useLoadLatest';
 import { isVersionConflict, unlockConflict, useConflictLocked } from '../../api/versioned';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { ParameterInput } from './ParameterInput';
 import type { ParamInput } from './partForm';
-import { templateName, useCategoryTemplates, useTemplates, useUnits } from './reference';
+import { templateName, useCategoryTemplates, useTemplates, useUnits } from '../catalog/reference';
 
 interface Row {
   templateId: string;
@@ -37,7 +38,7 @@ function rowsOf(part: Part, categoryRows: ReturnType<typeof useCategoryTemplates
 }
 
 /** The part's parameters: effective values (own or inherited from the template part); maintainers set and clear own values. */
-export function PartParameters({ part, canWrite, reload, onEditingChange }: { part: Part; canWrite: boolean; reload: () => Promise<Part | undefined>; onEditingChange?: (editing: boolean) => void }) {
+export function PartParameters({ part, reload, onEditingChange }: { part: Part; reload: () => Promise<Part | undefined>; onEditingChange?: (editing: boolean) => void }) {
   const { t } = useTranslation('parts');
   const { rows: categoryRows } = useCategoryTemplates(part.categoryId);
   const { byId } = useTemplates();
@@ -47,6 +48,7 @@ export function PartParameters({ part, canWrite, reload, onEditingChange }: { pa
     setEditingState(id);
     onEditingChange?.(id !== null);
   };
+  const canWrite = useCanWrite('partbook');
   const clear = useClearPartParameter(part.id);
   const locked = useConflictLocked(partKey(part.id));
 

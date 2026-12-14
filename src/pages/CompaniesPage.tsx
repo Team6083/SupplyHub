@@ -4,20 +4,21 @@ import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuBuilding, LuPlus } from 'react-icons/lu';
 import { useSearchParams } from 'react-router';
-import { PAGE_SIZE, readCursors, withCursors } from '../../api/cursorPager';
-import { useListCompanies } from '../../api/partbook/generated/endpoints';
-import type { Company, ListCompaniesParams } from '../../api/partbook/generated/model';
-import { usePartbookAccess } from '../../auth/useAccess';
-import { AliasList } from '../../components/AliasList';
-import { CursorPager } from '../../components/CursorPager';
-import { ErrorAlert } from '../../components/ErrorAlert';
-import { FilterSelect } from '../../components/FilterSelect';
-import { ListSkeleton } from '../../components/PageStates';
-import { RouteAnchor, RouteButton } from '../../components/RouteLinks';
-import { useDraftText } from '../../hooks/useDraftText';
-import { paths } from '../../paths';
-import { CompanyRoles } from './CompanyRoles';
-import { ExternalUrl } from './display';
+import { PAGE_SIZE, readCursors, withCursors } from '../api/cursorPager';
+import { useListCompanies } from '../api/partbook/generated/endpoints';
+import type { Company, ListCompaniesParams } from '../api/partbook/generated/model';
+import { isNoAccess, useCanWrite } from '../auth/useAccess';
+import { NoCatalogAccess } from '../features/catalog/NoCatalogAccess';
+import { AliasList } from '../components/AliasList';
+import { CursorPager } from '../components/CursorPager';
+import { ErrorAlert } from '../components/ErrorAlert';
+import { FilterSelect } from '../components/FilterSelect';
+import { ListSkeleton } from '../components/PageStates';
+import { RouteAnchor, RouteButton } from '../components/RouteLinks';
+import { useDraftText } from '../hooks/useDraftText';
+import { paths } from '../paths';
+import { CompanyRoles } from '../features/companies/CompanyRoles';
+import { ExternalUrl } from '../features/catalog/display';
 
 type CompanyType = '' | 'manufacturer' | 'supplier';
 
@@ -27,8 +28,7 @@ const typeFilter = (type: CompanyType): ListCompaniesParams =>
 /** The company list (/companies): search and type filter live in the URL query string. */
 export function CompaniesPage() {
   const { t } = useTranslation('companies');
-  const access = usePartbookAccess();
-  const canEdit = access.status === 'granted' && access.canWrite;
+  const canEdit = useCanWrite('partbook');
   const [search, setSearch] = useSearchParams();
   const q = search.get('q') ?? '';
   const type: CompanyType = search.get('type') === 'manufacturer' ? 'manufacturer' : search.get('type') === 'supplier' ? 'supplier' : '';
@@ -69,6 +69,9 @@ export function CompaniesPage() {
     { key: 'currency', header: t('currency'), cell: (c) => c.defaultCurrency },
     { key: 'website', header: t('website'), priority: 'secondary', cell: (c) => (c.website ? <ExternalUrl url={c.website} label={t('openWebsiteOf', { name: c.name })} /> : null) },
   ];
+
+  // The list is this page's primary data: when it is denied, the whole page is the no-access page.
+  if (isNoAccess(list.error)) return <NoCatalogAccess />;
 
   return (
     <Stack gap="6">

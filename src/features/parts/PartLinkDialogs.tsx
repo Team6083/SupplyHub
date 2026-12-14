@@ -15,12 +15,12 @@ import { AppDialog, DialogFooter } from '../../components/ui/dialog';
 import { FormField } from '../../components/ui/field';
 import { useFieldError, useServerFieldErrors } from '../../components/ui/form';
 import { SelectField } from '../../components/ui/select';
-import { CompanyPicker } from './CompanyPicker';
+import { CompanyPicker } from '../companies/CompanyPicker';
 import {
   manufacturerPartCreateBody, manufacturerPartField, manufacturerPartPatchBody, manufacturerPartSchema, manufacturerPartValues,
   supplierPartCreateBody, supplierPartField, supplierPartPatchBody, supplierPartSchema, supplierPartValues,
 } from './partLinkForms';
-import { compatibleUnits, useUnits } from './reference';
+import { compatibleUnits, useUnits } from '../catalog/reference';
 
 interface DialogProps<Row> {
   open: boolean;

@@ -3,7 +3,7 @@ import { openAs } from './support/app';
 import { openWithToken, partbookAs, seedCatalog } from './support/api';
 import { runId } from './support/env';
 
-// Flow 4: a plain user sees no write actions; a user with no partbook role sees the no-access page.
+// Flow 4: a plain user sees no write actions; a user with no catalog role sees the no-access page.
 test('a plain user sees no write actions', async ({ browser, playwright }) => {
   const id = runId();
   const request = await playwright.request.newContext();
@@ -35,7 +35,7 @@ test('a plain user sees no write actions', async ({ browser, playwright }) => {
   await context.close();
 });
 
-test('a user with no partbook role sees the no-access page while the rest of the app loads', async ({ browser }) => {
+test('a user with no catalog role sees the no-access page where the primary data is denied, while the rest of the app loads', async ({ browser }) => {
   const { context, page } = await openAs(browser, 'nora', '/parts');
   await expect(page.getByRole('heading', { name: 'No access to the part catalog' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'New part' })).toHaveCount(0);

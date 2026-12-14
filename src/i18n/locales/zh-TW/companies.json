@@ -31,7 +31,7 @@
   "supplierParts": "供應商零件",
   "noManufacturerParts": "沒有製造商零件。",
   "noSupplierParts": "沒有供應商零件。",
-  "syncNote": "procurement-hub 的採購功能會把供應商公司複製成廠商並定期同步，因此這裡的變更會在下次同步後出現在那邊。",
+  "syncNote": "採購功能會把供應商公司複製成廠商並定期同步，因此這裡的變更會在下次同步後出現在那邊。",
   "createdToast": "已新增公司。",
   "savedToast": "已儲存公司。"
 }

@@ -31,7 +31,7 @@
   "supplierParts": "Supplier parts",
   "noManufacturerParts": "No manufacturer parts.",
   "noSupplierParts": "No supplier parts.",
-  "syncNote": "Purchasing in procurement-hub copies supplier companies as vendors and syncs them periodically, so changes here appear there after the next sync.",
+  "syncNote": "Purchasing copies supplier companies as vendors and syncs them periodically, so changes here appear there after the next sync.",
   "createdToast": "Company added.",
   "savedToast": "Company saved."
 }

@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useListCompanies } from '../../api/partbook/generated/endpoints';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
-import { useCompanyLookup } from './reference';
+import { useCompanyLookup } from '../catalog/reference';
 
 interface Props {
   label: string;

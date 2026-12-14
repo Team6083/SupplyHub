@@ -1,8 +1,8 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeAll, describe, expect, it } from 'vitest';
-import i18n from '../../i18n';
-import { apiError, renderWithApi } from '../../test/fakeApi';
+import i18n from '../i18n';
+import { apiError, renderWithApi } from '../test/fakeApi';
 import { PartsPage } from './PartsPage';
 
 beforeAll(() => i18n.changeLanguage('en'));
@@ -115,6 +115,11 @@ describe('PartsPage', () => {
     });
     fireEvent.click(await screen.findByRole('button', { name: /Filter/ }));
     expect(await screen.findAllByText('This value is not valid.')).not.toHaveLength(0);
+  });
+
+  it('shows the no-access page when the list is denied', async () => {
+    page('/parts', { 'GET /parts': apiError(403, 'missing_role') });
+    expect(await screen.findByText('No access to the part catalog')).toBeTruthy();
   });
 
   it('offers New part to maintainers only', async () => {

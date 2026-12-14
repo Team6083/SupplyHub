@@ -1,8 +1,8 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeAll, describe, expect, it } from 'vitest';
-import i18n from '../../i18n';
-import { apiError, renderWithApi } from '../../test/fakeApi';
+import i18n from '../i18n';
+import { apiError, renderWithApi } from '../test/fakeApi';
 import { CompanyPage } from './CompanyPage';
 
 beforeAll(() => i18n.changeLanguage('en'));
@@ -30,10 +30,10 @@ function typeCurrency(input: HTMLElement, text: string) {
 }
 
 describe('CompanyPage', () => {
-  it('shows the company with the procurement-hub sync note, and no edit button for a plain user', async () => {
+  it('shows the company with the purchasing sync note, and no edit button for a plain user', async () => {
     page({ 'GET /companies/c1': company() }, { sub: 's', name: 'P', isMaintainer: false, isAdmin: false });
     expect(await screen.findByRole('heading', { name: 'Acme', level: 1 })).toBeTruthy();
-    expect(screen.getByText(/procurement-hub/)).toBeTruthy();
+    expect(screen.getByText(/Purchasing copies supplier companies/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
   });
 

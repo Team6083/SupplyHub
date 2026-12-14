@@ -5,19 +5,21 @@ import { useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
-import { fieldIssueText } from '../../api/errors';
-import { useCreatePart } from '../../api/partbook/mutations';
-import type { ParameterValueInput, Part } from '../../api/partbook/generated/model';
-import { ErrorAlert } from '../../components/ErrorAlert';
-import { LoadError, PageSkeleton } from '../../components/PageStates';
-import { useServerFieldErrors } from '../../components/ui/form';
-import { paths } from '../../paths';
-import { ParameterInput } from './ParameterInput';
-import { PartFields } from './PartFields';
-import { createBody, parameterBodies, parameterOfField, partField, partSchema, partValues, type ParamInput, type PartValues } from './partForm';
-import { RequireMaintainer } from './RequireMaintainer';
-import { useCategoryTemplates, useUnits } from './reference';
-import { usePartLookup } from './reference';
+import { fieldIssueText } from '../api/errors';
+import { useCreatePart } from '../api/partbook/mutations';
+import type { ParameterValueInput, Part } from '../api/partbook/generated/model';
+import { ErrorAlert } from '../components/ErrorAlert';
+import { PageSkeleton } from '../components/PageStates';
+import { NoCatalogAccess } from '../features/catalog/NoCatalogAccess';
+import { LoadError } from './NotFound';
+import { useServerFieldErrors } from '../components/ui/form';
+import { paths } from '../paths';
+import { ParameterInput } from '../features/parts/ParameterInput';
+import { PartFields } from '../features/parts/PartFields';
+import { createBody, parameterBodies, parameterOfField, partField, partSchema, partValues, type ParamInput, type PartValues } from '../features/parts/partForm';
+import { RequireMaintainer } from '../features/catalog/RequireMaintainer';
+import { useCategoryTemplates, useUnits } from '../features/catalog/reference';
+import { usePartLookup } from '../features/catalog/reference';
 
 const EMPTY: ParamInput = { value: '', unit: '' };
 
@@ -33,7 +35,7 @@ export function PartNewPage() {
   const variantOf = search.get('variantOf') ?? '';
   const template = usePartLookup(variantOf || undefined);
   if (variantOf && template.isPending) return <PageSkeleton />;
-  if (variantOf && (template.error || !template.data)) return <LoadError error={template.error} />;
+  if (variantOf && (template.error || !template.data)) return <LoadError error={template.error} noAccess={<NoCatalogAccess />} />;
   return (
     <RequireMaintainer backTo={paths.parts}>
       <NewPart templatePart={template.data} />

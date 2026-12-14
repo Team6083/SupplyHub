@@ -6,7 +6,7 @@
     "parts": "Parts",
     "companies": "Companies",
     "groups": {
-      "parts": "Parts"
+      "catalog": "Catalog"
     }
   },
   "language": {
@@ -50,7 +50,7 @@
   },
   "build": {
     "name": "App",
-    "partbook": "partbook"
+    "partbook": "Catalog API"
   },
   "pager": {
     "label": "Pages",

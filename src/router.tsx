@@ -4,15 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { Navigate, Outlet, createBrowserRouter, useRouteError, type RouteObject } from 'react-router';
 import { AppFrame } from './components/AppFrame';
 import { ErrorAlert } from './components/ErrorAlert';
-import { NotFound } from './components/PageStates';
 import { BASE_PATH } from './config';
-import { PartbookGate } from './auth/PartbookGate';
-import { CompaniesPage } from './features/partbook/CompaniesPage';
-import { CompanyNewPage } from './features/partbook/CompanyNewPage';
-import { CompanyPage } from './features/partbook/CompanyPage';
-import { PartNewPage } from './features/partbook/PartNewPage';
-import { PartPage } from './features/partbook/PartPage';
-import { PartsPage } from './features/partbook/PartsPage';
+import { CompaniesPage } from './pages/CompaniesPage';
+import { CompanyNewPage } from './pages/CompanyNewPage';
+import { CompanyPage } from './pages/CompanyPage';
+import { NotFound } from './pages/NotFound';
+import { PartNewPage } from './pages/PartNewPage';
+import { PartPage } from './pages/PartPage';
+import { PartsPage } from './pages/PartsPage';
 import { paths } from './paths';
 
 function Layout() {
@@ -20,15 +19,6 @@ function Layout() {
     <AppFrame>
       <Outlet />
     </AppFrame>
-  );
-}
-
-/** The part catalog section: its pages wait for partbook's GET /me (see PartbookGate). */
-function PartbookSection() {
-  return (
-    <PartbookGate>
-      <Outlet />
-    </PartbookGate>
   );
 }
 
@@ -51,18 +41,13 @@ export const routes: RouteObject[] = [
         errorElement: <RouteError />,
         children: [
           { path: '/', element: <Navigate to={paths.parts} replace /> },
-          {
-            element: <PartbookSection />,
-            children: [
-              { path: '/parts', element: <PartsPage /> },
-              // /parts/new is matched before /parts/:id
-              { path: '/parts/new', element: <PartNewPage /> },
-              { path: '/parts/:id', element: <PartPage /> },
-              { path: '/companies', element: <CompaniesPage /> },
-              { path: '/companies/new', element: <CompanyNewPage /> },
-              { path: '/companies/:id', element: <CompanyPage /> },
-            ],
-          },
+          { path: '/parts', element: <PartsPage /> },
+          // /parts/new is matched before /parts/:id
+          { path: '/parts/new', element: <PartNewPage /> },
+          { path: '/parts/:id', element: <PartPage /> },
+          { path: '/companies', element: <CompaniesPage /> },
+          { path: '/companies/new', element: <CompanyNewPage /> },
+          { path: '/companies/:id', element: <CompanyPage /> },
           { path: '/auth/callback', element: <Callback /> },
           { path: '*', element: <NotFound /> },
         ],
