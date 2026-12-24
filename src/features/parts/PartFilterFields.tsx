@@ -36,17 +36,19 @@ export function splitFilterErrors(t: TFunction, error: unknown): { byTemplate: R
   return { byTemplate, rest };
 }
 
-function ParameterFilterField({ template, filter, onChange, error }: { template: ParameterTemplate; filter: ParamFilter; onChange: (f: ParamFilter) => void; error?: string }) {
+/** A change to the filters; as a function, from the filters it is applied to. */
+export type FilterPatch = Partial<PartFilters> | ((f: PartFilters) => Partial<PartFilters>);
+
+function ParameterFilterField({ template, filter, onChange, error }: { template: ParameterTemplate; filter: ParamFilter; onChange: (patch: ParamFilter) => void; error?: string }) {
   const { t } = useTranslation('parts');
-  const set = (patch: Partial<ParamFilter>) => onChange({ ...filter, ...patch });
   if (template.type === 'number') {
     const unit = template.unit ? ` (${template.unit})` : '';
     return (
       <Stack gap="1">
         <HStack align="start" gap="2" wrap="wrap">
-          <DraftField label={`${template.name}${unit}`} value={filter.eq ?? ''} onCommit={(v) => set({ eq: v })} placeholder={t('filters.numberExample')} invalid={!!error} />
-          <DraftField label={t('filters.min', { name: template.name })} value={filter.min ?? ''} onCommit={(v) => set({ min: v })} invalid={!!error} />
-          <DraftField label={t('filters.max', { name: template.name })} value={filter.max ?? ''} onCommit={(v) => set({ max: v })} invalid={!!error} />
+          <DraftField label={`${template.name}${unit}`} value={filter.eq ?? ''} onCommit={(v) => onChange({ eq: v })} placeholder={t('filters.numberExample')} invalid={!!error} />
+          <DraftField label={t('filters.min', { name: template.name })} value={filter.min ?? ''} onCommit={(v) => onChange({ min: v })} invalid={!!error} />
+          <DraftField label={t('filters.max', { name: template.name })} value={filter.max ?? ''} onCommit={(v) => onChange({ max: v })} invalid={!!error} />
         </HStack>
         {error && <Text role="alert" color="fg.error" textStyle="sm">{error}</Text>}
       </Stack>
@@ -58,13 +60,13 @@ function ParameterFilterField({ template, filter, onChange, error }: { template:
       : [{ value: 'true', label: t('boolean.true') }, { value: 'false', label: t('boolean.false') }];
     return (
       <Stack gap="1">
-        <FilterSelect label={template.name} value={filter.eq ?? ''} onChange={(v) => set({ eq: v })} options={options} allLabel={t('filters.any')} />
+        <FilterSelect label={template.name} value={filter.eq ?? ''} onChange={(v) => onChange({ eq: v })} options={options} allLabel={t('filters.any')} />
         {error && <Text role="alert" color="fg.error" textStyle="sm">{error}</Text>}
       </Stack>
     );
   }
   return (
-    <DraftField label={template.name} value={filter.eq ?? ''} onCommit={(v) => set({ eq: v })} errorText={error} />
+    <DraftField label={template.name} value={filter.eq ?? ''} onCommit={(v) => onChange({ eq: v })} errorText={error} />
   );
 }
 
@@ -84,7 +86,7 @@ export function PartFilterFields({ filters, templates, errors, set }: {
   templates: readonly CategoryTemplate[];
   /** Field errors of the search, by template id. */
   errors: Record<string, string>;
-  set: (patch: Partial<PartFilters>) => void;
+  set: (patch: FilterPatch) => void;
 }) {
   const { t } = useTranslation('parts');
   return (
@@ -115,7 +117,7 @@ export function PartFilterFields({ filters, templates, errors, set }: {
           {templates.map(({ template }) => (
             <ParameterFilterField
               key={template.id} template={template} filter={filters.params[template.id] ?? {}} error={errors[template.id]}
-              onChange={(f) => set({ params: { ...filters.params, [template.id]: f } })}
+              onChange={(patch) => set((f) => ({ params: { ...f.params, [template.id]: { ...f.params[template.id], ...patch } } }))}
             />
           ))}
         </Stack>

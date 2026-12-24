@@ -434,6 +434,15 @@ describe('PartsPage category sidebar', () => {
 });
 
 describe('PartsPage applied filters', () => {
+  it('keeps both of two filters that are typed at nearly the same time', async () => {
+    page(`/parts?categoryId=${SUB}&param.${TPL}.min=1 mm`, { 'GET /parts': { items: [], nextCursor: null } });
+    fireEvent.click(await screen.findByRole('button', { name: /Filter/ }));
+    fireEvent.change(await screen.findByLabelText('Length at least'), { target: { value: '10 mm' } });
+    fireEvent.change(screen.getByLabelText('Length at most'), { target: { value: '20 mm' } });
+    await waitFor(() => expect(where()).toContain('.max='));
+    expect(new URLSearchParams(where()!.split('?')[1]).get(`param.${TPL}.min`)).toBe('10 mm');
+  });
+
   const none = { 'GET /parts': { items: [], nextCursor: null } };
 
   it('shows nothing without applied filters, the category included', async () => {

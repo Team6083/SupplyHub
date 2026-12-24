@@ -1,6 +1,6 @@
 import { Flex, HStack, Stack, Text } from '@chakra-ui/react';
 import { DataTable, EmptyState, FilterBar, TitleBar, type DataColumn } from '@team6083/ui';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuPackage, LuPlus, LuTriangleAlert } from 'react-icons/lu';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -22,7 +22,7 @@ import { CategoryBreadcrumb } from '../features/parts/CategoryBreadcrumb';
 import { CategoryDrawer, CategorySidebar } from '../features/parts/CategoryNav';
 import { CategoryRail } from '../features/parts/CategoryRail';
 import { useCategoryPin } from '../features/parts/useCategoryPin';
-import { PartFilterFields, splitFilterErrors } from '../features/parts/PartFilterFields';
+import { PartFilterFields, splitFilterErrors, type FilterPatch } from '../features/parts/PartFilterFields';
 import { PartNumberMatches, usePartNumberMatches } from '../features/parts/PartNumberMatches';
 import { PartCreateDialog } from '../features/parts/PartCreateDialog';
 import { PartFlags, StatusBadge } from '../features/catalog/display';
@@ -51,13 +51,19 @@ export function PartsPage({ creating = false, templatePart = null }: { creating?
   const { pinned, pin, unpin, openerRef, unpinRef } = useCategoryPin();
   const { rows: templates } = useCategoryTemplates(filters.categoryId || undefined);
 
+  // Two boxes can commit before the page has rendered the first change: each change starts from the last one applied.
+  const latest = useRef(filters);
+  useLayoutEffect(() => { latest.current = filters; }, [filters]);
   const apply = useCallback(
-    (next: PartFilters, replace = false) => setSearch(toSearchParams(next), { replace }),
+    (next: PartFilters, replace = false) => {
+      latest.current = next;
+      setSearch(toSearchParams(next), { replace });
+    },
     [setSearch],
   );
-  const commitText = useCallback((q: string) => apply({ ...parseFilters(search), q }, true), [apply, search]);
+  const commitText = useCallback((q: string) => apply({ ...latest.current, q }, true), [apply]);
   const [text, setText] = useDraftText(filters.q, commitText);
-  const set = (patch: Partial<PartFilters>) => apply({ ...filters, ...patch });
+  const set = (patch: FilterPatch) => apply({ ...latest.current, ...(typeof patch === 'function' ? patch(latest.current) : patch) });
 
   // The page is in the URL with the filters: one cursor per page after the first. Changing a filter or the sort
   // rewrites the URL from the filters alone, which is the first page again.
