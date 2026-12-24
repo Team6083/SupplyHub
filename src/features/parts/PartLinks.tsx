@@ -13,7 +13,7 @@ import { useCanWrite } from '../../auth/useAccess';
 import { ShowInactiveSwitch } from '../catalog/ShowInactiveSwitch';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { ListSkeleton } from '../../components/PageStates';
-import { CompanyLink, ExternalUrl, StatusBadge } from '../catalog/display';
+import { CompanyLink, SiteLink, StatusBadge } from '../catalog/display';
 import { isManaged, ManagedBadge } from '../catalog/ManagedBadge';
 import { useCompanyLookup } from '../catalog/reference';
 import { ManufacturerPartDialog, SupplierPartDialog } from './PartLinkDialogs';
@@ -47,7 +47,7 @@ export function ManufacturerPartsSection({ part }: { part: Part }) {
   const columns: DataColumn<ManufacturerPart>[] = [
     { key: 'company', header: t('manufacturer'), priority: 'primary', cell: (m) => <HStack gap="2" wrap="wrap"><CompanyLink id={m.companyId} /><StatusBadge status={m.status} /><ManagedBadge record={m} link /></HStack> },
     { key: 'mpn', header: t('mpn'), cell: (m) => m.mpn },
-    { key: 'url', header: t('url'), priority: 'secondary', cell: (m) => (m.url ? <ExternalUrl url={m.url} label={t('openUrl')} /> : null) },
+    { key: 'url', header: t('url'), priority: 'secondary', cell: (m) => (m.url ? <SiteLink url={m.url} label={t('openUrl')} /> : null) },
   ];
   // A managed row is changed at its source; adding a supplier part for it creates a record of ours.
   const actions = (m: ManufacturerPart): RowAction[] => {
@@ -115,7 +115,7 @@ export function SupplierPartsSection({ part }: { part: Part }) {
     { key: 'sku', header: t('sku'), cell: (s) => s.sku },
     { key: 'pack', header: t('pack'), cell: (s) => `${s.packQuantity} ${s.packUnit ?? part.unit ?? t('pieces')}` },
     { key: 'mpn', header: t('manufacturerPart'), priority: 'secondary', cell: (s) => mpn(s.manufacturerPartId) },
-    { key: 'url', header: t('url'), priority: 'secondary', cell: (s) => (s.url ? <ExternalUrl url={s.url} label={t('openUrl')} /> : null) },
+    { key: 'url', header: t('url'), priority: 'secondary', cell: (s) => (s.url ? <SiteLink url={s.url} label={t('openUrl')} /> : null) },
   ];
   const actions = (s: SupplierPart): RowAction[] => isManaged(s) ? [] : [
     { value: 'edit', icon: <LuPencil />, label: t('common:actions.edit'), disabled: lockedKeys.has(supplierPartKey(s.id)), onSelect: () => { write.reset(); setDialog({ id: s.id }); } },

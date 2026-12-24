@@ -1,8 +1,9 @@
-import { Badge, HStack, IconButton } from '@chakra-ui/react';
+import { Badge, HStack, IconButton, Link as ChakraLink } from '@chakra-ui/react';
 import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuExternalLink } from 'react-icons/lu';
 import type { Part, PartStatus } from '../../api/partbook/generated/model';
+import { ClampedText } from '../../components/ClampedText';
 import { RouteAnchor } from '../../components/RouteLinks';
 import { safeHttpUrl } from '../../lib/safeHttpUrl';
 import { paths } from '../../paths';
@@ -13,6 +14,15 @@ export function StatusBadge({ status }: { status: PartStatus }) {
   const { t } = useTranslation();
   return status === 'active' ? null : <Badge variant="outline">{t('status.inactive')}</Badge>;
 }
+
+/**
+ * For a page's TitleBar with badges after the title: they are centred on its capitals, not on its line, whose middle is
+ * higher or lower depending on the font. The margin gives the line its height back; a browser without `text-box`
+ * centres on the line.
+ */
+export const levelBadges = {
+  '@supports (text-box: trim-both cap alphabetic)': { '& h1': { textBox: 'trim-both cap alphabetic', marginBlock: '0.28em' } },
+};
 
 /** The flags of a part as grey badges: roles of the part, not statuses. Purchaseable is the normal state: only its absence is marked. */
 export function PartFlags({ part }: { part: Pick<Part, 'isTemplate' | 'variantOfId' | 'isVirtual' | 'isPurchaseable' | 'isAssembly'> }) {
@@ -57,6 +67,18 @@ export function ExternalUrl({ url, label }: { url: string | null; label: string 
         <a href={href} target="_blank" rel="noopener noreferrer"><LuExternalLink /></a>
       </IconButton>
     </HStack>
+  );
+}
+
+/** An outside page in a table row: only its site shows, as shop addresses are long; the whole address is the tooltip. */
+export function SiteLink({ url, label }: { url: string; label: string }) {
+  const href = safeHttpUrl(url);
+  if (!href) return <ClampedText text={url} lines={1} />;
+  const site = new URL(href).host.replace(/^www\./, '');
+  return (
+    <ChakraLink href={href} target="_blank" rel="noopener noreferrer" title={url} aria-label={`${site}: ${label}`} overflowWrap="anywhere">
+      {site}<LuExternalLink />
+    </ChakraLink>
   );
 }
 

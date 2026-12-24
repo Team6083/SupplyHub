@@ -12,7 +12,7 @@ import { useCanWrite } from '../../auth/useAccess';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { AppDialog, DialogFooter } from '../../components/ui/dialog';
 import { paths } from '../../paths';
-import { PartFlags, PartLink, StatusBadge } from '../catalog/display';
+import { PartFlags, PartLink, StatusBadge, levelBadges } from '../catalog/display';
 import { isManaged, ManagedBadge } from '../catalog/ManagedBadge';
 import { useCategories } from '../catalog/reference';
 import { categoryPath } from './categories';
@@ -49,7 +49,7 @@ export function PartSummary({ part, reload, parameterEditorOpen }: Props) {
   return (
     <>
       <TitleBar
-        level={1} title={part.name} after={<HStack gap="2" wrap="wrap"><StatusBadge status={part.status} /><ManagedBadge record={part} link /><PartFlags part={part} /></HStack>}
+        css={levelBadges} level={1} title={part.name} after={<HStack gap="2" wrap="wrap"><StatusBadge status={part.status} /><ManagedBadge record={part} link /><PartFlags part={part} /></HStack>}
         description={part.description}
         end={canWrite && (!managed || part.isTemplate) && (
           <HStack gap="2">

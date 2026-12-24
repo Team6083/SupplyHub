@@ -8,7 +8,7 @@ import type { ManufacturerPart, SupplierPart } from '../../api/partbook/generate
 import { CursorPager } from '../../components/CursorPager';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { PageSkeleton } from '../../components/PageStates';
-import { ExternalUrl, PartLink, StatusBadge } from '../catalog/display';
+import { PartLink, SiteLink, StatusBadge } from '../catalog/display';
 
 /** The parts a company makes (its manufacturer parts), paged. */
 export function CompanyManufacturerParts({ companyId }: { companyId: string }) {
@@ -20,7 +20,7 @@ export function CompanyManufacturerParts({ companyId }: { companyId: string }) {
   const columns: DataColumn<ManufacturerPart>[] = [
     { key: 'part', header: t('part'), priority: 'primary', cell: (m) => <HStack gap="2" wrap="wrap"><PartLink id={m.partId} /><StatusBadge status={m.status} /></HStack> },
     { key: 'mpn', header: t('mpn'), cell: (m) => m.mpn },
-    { key: 'url', header: t('url'), priority: 'secondary', cell: (m) => (m.url ? <ExternalUrl url={m.url} label={t('openUrl')} /> : null) },
+    { key: 'url', header: t('url'), priority: 'secondary', cell: (m) => (m.url ? <SiteLink url={m.url} label={t('openUrl')} /> : null) },
   ];
   return (
     <Stack gap="3">
@@ -46,7 +46,7 @@ export function CompanySupplierParts({ companyId }: { companyId: string }) {
     { key: 'part', header: t('part'), priority: 'primary', cell: (s) => <HStack gap="2" wrap="wrap"><PartLink id={s.partId} /><StatusBadge status={s.status} /></HStack> },
     { key: 'sku', header: t('sku'), cell: (s) => s.sku },
     { key: 'pack', header: t('pack'), cell: (s) => `${s.packQuantity}${s.packUnit ? ` ${s.packUnit}` : ''}` },
-    { key: 'url', header: t('url'), priority: 'secondary', cell: (s) => (s.url ? <ExternalUrl url={s.url} label={t('openUrl')} /> : null) },
+    { key: 'url', header: t('url'), priority: 'secondary', cell: (s) => (s.url ? <SiteLink url={s.url} label={t('openUrl')} /> : null) },
   ];
   return (
     <Stack gap="3">

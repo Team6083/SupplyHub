@@ -6,7 +6,7 @@ import { LuPencil } from 'react-icons/lu';
 import type { Company } from '../../api/partbook/generated/model';
 import { useCanWrite } from '../../auth/useAccess';
 import { AliasList } from '../../components/AliasList';
-import { ExternalUrl } from '../catalog/display';
+import { ExternalUrl, levelBadges } from '../catalog/display';
 import { isManaged, ManagedBadge } from '../catalog/ManagedBadge';
 import { CompanyDialog } from './CompanyForm';
 import { CompanyRoles } from './CompanyRoles';
@@ -19,7 +19,7 @@ export function CompanySummary({ company: c, reload }: { company: Company; reloa
   return (
     <>
       <TitleBar
-        level={1} title={c.name} after={<HStack gap="2" wrap="wrap"><CompanyRoles company={c} /><ManagedBadge record={c} link /></HStack>}
+        css={levelBadges} level={1} title={c.name} after={<HStack gap="2" wrap="wrap"><CompanyRoles company={c} /><ManagedBadge record={c} link /></HStack>}
         description={c.description}
         end={canEdit && !isManaged(c) && <Button size="sm" variant="outline" onClick={() => setEditing(true)}><LuPencil />{t('common:actions.edit')}</Button>}
       />
