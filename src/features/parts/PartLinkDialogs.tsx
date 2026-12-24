@@ -1,13 +1,13 @@
-import { Dialog, Input, Stack, Textarea } from '@chakra-ui/react';
+import { Button, Checkbox, Dialog, Input, Stack, Text, Textarea } from '@chakra-ui/react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { toaster } from '@team6083/ui';
-import { useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { ApiError, toaster } from '@team6083/ui';
+import { useEffect, useRef, useState } from 'react';
+import { Controller, useForm, useWatch, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@chakra-ui/react';
 import { manufacturerPartKey, supplierPartKey, useCreateManufacturerPart, useCreateSupplierPart, useManufacturerPartWrite, useSupplierPartWrite } from '../../api/partbook/mutations';
 import { useListPartManufacturerParts } from '../../api/partbook/generated/endpoints';
 import type { ManufacturerPart, Part, SupplierPart } from '../../api/partbook/generated/model';
+import { errorMessage } from '../../api/errors';
 import { useLoadLatest } from '../../api/useLoadLatest';
 import { unlockConflict } from '../../api/versioned';
 import { ErrorAlert } from '../../components/ErrorAlert';
@@ -17,14 +17,13 @@ import { useFieldError, useServerFieldErrors } from '../../components/ui/form';
 import { SelectField } from '../../components/ui/select';
 import { CompanyPicker } from '../companies/CompanyPicker';
 import {
-  manufacturerPartCreateBody, manufacturerPartField, manufacturerPartPatchBody, manufacturerPartSchema, manufacturerPartValues,
-  supplierPartCreateBody, supplierPartField, supplierPartPatchBody, supplierPartSchema, supplierPartValues, type SupplierPartValues,
+  manufacturerPartCreateBody, manufacturerPartField, manufacturerPartPatchBody, manufacturerPartSchema, manufacturerPartValues, pairedSupplierPartField,
+  supplierPartCreateBody, supplierPartField, supplierPartPatchBody, supplierPartSchema, supplierPartValues, type ManufacturerPartValues, type SupplierPartValues,
 } from './partLinkForms';
-import { compatibleUnits, useUnits } from '../catalog/reference';
+import { useCompanyLookup } from '../catalog/reference';
+import { SupplierPartFields } from './SupplierPartFields';
 
 interface DialogProps<Row> {
-  /** Called with the new row after it has been created (add only). */
-  onCreated?: (row: Row) => void;
   open: boolean;
   onClose: () => void;
   part: Part;
@@ -43,7 +42,25 @@ export function ManufacturerPartDialog(props: DialogProps<ManufacturerPart>) {
   );
 }
 
-function ManufacturerPartForm({ onClose, part, row, reloadRow, onCreated }: DialogProps<ManufacturerPart>) {
+/**
+ * A 409 duplicate or a unit error about the paired supplier part names its fields too (a 400 invalid_request is handled
+ * by useServerFieldErrors).
+ */
+function usePairedConflictErrors(form: UseFormReturn<ManufacturerPartValues>, supplier: UseFormReturn<SupplierPartValues>, error: unknown, sku: string) {
+  const { t } = useTranslation();
+  useEffect(() => {
+    if (!(error instanceof ApiError) || error.code === 'invalid_request' || !Array.isArray(error.details.fields)) return;
+    const names = (error.details.fields as { field: string }[]).map((f) => f.field);
+    if (!names.some(pairedSupplierPartField)) return;
+    for (const name of names) {
+      const field = pairedSupplierPartField(name);
+      if (field) supplier.setError(field, { type: 'server', message: error.code === 'duplicate' ? t('errors:duplicateField.sku', { value: sku }) : errorMessage(t, error) });
+      else if (name === 'companyId') form.setError('companyId', { type: 'server', message: t('errors:fieldCodes.duplicate') });
+    }
+  }, [error, sku, form, supplier, t]);
+}
+
+function ManufacturerPartForm({ onClose, part, row, reloadRow }: DialogProps<ManufacturerPart>) {
   const { t } = useTranslation('parts');
   const create = useCreateManufacturerPart(part.id);
   const write = useManufacturerPartWrite();
@@ -64,16 +81,48 @@ function ManufacturerPartForm({ onClose, part, row, reloadRow, onCreated }: Dial
   );
   const err = form.formState.errors;
 
-  const submit = form.handleSubmit((v) => {
-    const done = { onSuccess: () => { toaster.success({ title: t('savedToast') }); onClose(); } };
-    if (base) {
-      const patch = manufacturerPartPatchBody(base, v);
-      if (Object.keys(patch).length === 0) return onClose();
-      write.mutate({ row: base, patch }, done);
-    } else create.mutate(manufacturerPartCreateBody(v), { onSuccess: (created) => { toaster.success({ title: t('savedToast') }); onClose(); onCreated?.(created); } });
-  });
+  // Adding only: a company that is also a supplier can get the supplier part in the same request. It has a form of its
+  // own, which is validated only while the box is on.
+  const [companyId, mpn, url] = useWatch({ control: form.control, name: ['companyId', 'mpn', 'url'] });
+  const company = useCompanyLookup(row ? undefined : companyId);
+  const canAddSupplier = !row && company.data?.isSupplier === true;
+  const [addSupplier, setAddSupplier] = useState(false);
+  const withSupplier = canAddSupplier && addSupplier;
+  // Saving waits for the company while the box is on: until it is known, the supplier part would be left out unnoticed.
+  const undecided = !row && addSupplier && company.isLoading;
+  const supplier = useForm({ resolver: zodResolver(supplierPartSchema), defaultValues: supplierPartValues(null) });
+  // SKU and link follow the MPN and link above until they are typed into.
+  const edited = useRef({ sku: false, url: false });
+  const { setValue, getFieldState } = supplier;
+  useEffect(() => {
+    if (!edited.current.sku) setValue('sku', mpn, { shouldValidate: getFieldState('sku').invalid });
+  }, [mpn, setValue, getFieldState]);
+  useEffect(() => {
+    if (!edited.current.url) setValue('url', url, { shouldValidate: getFieldState('url').invalid });
+  }, [url, setValue, getFieldState]);
+  useServerFieldErrors(supplier, create.error, pairedSupplierPartField);
+  usePairedConflictErrors(form, supplier, create.error, create.variables?.supplierPart?.sku ?? '');
+  const otherIssues = create.variables?.supplierPart ? rest.filter((i) => !pairedSupplierPartField(i.field)) : rest;
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    let paired: SupplierPartValues | undefined;
+    // First, so that focus goes to an invalid field above rather than below.
+    if (withSupplier) {
+      supplier.setValue('companyId', companyId);
+      await supplier.handleSubmit((s) => { paired = s; })();
+    }
+    await form.handleSubmit((v) => {
+      const done = { onSuccess: () => { toaster.success({ title: t('savedToast') }); onClose(); } };
+      if (base) {
+        const patch = manufacturerPartPatchBody(base, v);
+        if (Object.keys(patch).length === 0) return onClose();
+        write.mutate({ row: base, patch }, done);
+      } else if (!withSupplier || paired) create.mutate(manufacturerPartCreateBody(v, paired), done);
+    })();
+  };
   return (
-    <form onSubmit={submit} noValidate>
+    <form onSubmit={(e) => void submit(e)} noValidate>
       <Dialog.Body>
         <Stack gap="3">
           <Controller control={form.control} name="companyId" render={({ field }) => (
@@ -82,10 +131,23 @@ function ManufacturerPartForm({ onClose, part, row, reloadRow, onCreated }: Dial
           <FormField label={t('mpn')} required errorText={fieldError(err.mpn)}><Input maxLength={100} {...form.register('mpn')} /></FormField>
           <FormField label={t('url')} errorText={fieldError(err.url)}><Input inputMode="url" {...form.register('url')} /></FormField>
           <FormField label={t('description')} errorText={fieldError(err.description)}><Textarea autoresize rows={2} maxLength={2000} {...form.register('description')} /></FormField>
-          <ErrorAlert error={mutation.error} locked={locked} issues={rest} onLoadLatest={row ? () => void loadLatest() : undefined} loadingLatest={loading} />
+          {canAddSupplier && (
+            <Checkbox.Root size="sm" checked={addSupplier} onCheckedChange={(e) => setAddSupplier(e.checked === true)}>
+              <Checkbox.HiddenInput />
+              <Checkbox.Control />
+              <Checkbox.Label>{t('alsoAddSupplierPart')}</Checkbox.Label>
+            </Checkbox.Root>
+          )}
+          {withSupplier && (
+            <Stack gap="3" role="group" aria-label={t('supplierPart')} borderWidth="1px" rounded="md" p="3">
+              <Text textStyle="sm" fontWeight="semibold">{t('supplierPart')}</Text>
+              <SupplierPartFields form={supplier} part={part} onEdit={(name) => { edited.current[name] = true; }} />
+            </Stack>
+          )}
+          <ErrorAlert error={mutation.error} locked={locked} issues={otherIssues} onLoadLatest={row ? () => void loadLatest() : undefined} loadingLatest={loading} />
         </Stack>
       </Dialog.Body>
-      <DialogFooter><Button size="sm" type="submit" loading={mutation.isPending} disabled={locked}>{t('common:actions.save')}</Button></DialogFooter>
+      <DialogFooter><Button size="sm" type="submit" loading={mutation.isPending} disabled={locked || undecided}>{t('common:actions.save')}</Button></DialogFooter>
     </form>
   );
 }
@@ -104,7 +166,6 @@ function SupplierPartForm({ onClose, part, row, reloadRow, prefill }: DialogProp
   const create = useCreateSupplierPart(part.id);
   const write = useSupplierPartWrite();
   const mutation = row ? write : create;
-  const { units } = useUnits();
   const mparts = useListPartManufacturerParts(part.id, { status: 'all' });
   const form = useForm({ resolver: zodResolver(supplierPartSchema), defaultValues: supplierPartValues(row, prefill) });
   const fieldError = useFieldError();
@@ -120,7 +181,6 @@ function SupplierPartForm({ onClose, part, row, reloadRow, prefill }: DialogProp
     mutation.reset,
   );
   const err = form.formState.errors;
-  const packUnits = compatibleUnits(units, part.unit);
 
   const submit = form.handleSubmit((v) => {
     const done = { onSuccess: () => { toaster.success({ title: t('savedToast') }); onClose(); } };
@@ -137,20 +197,12 @@ function SupplierPartForm({ onClose, part, row, reloadRow, prefill }: DialogProp
           <Controller control={form.control} name="companyId" render={({ field }) => (
             <CompanyPicker label={t('supplier')} role="supplier" required value={field.value} onChange={field.onChange} errorText={fieldError(err.companyId)} />
           )} />
-          <FormField label={t('sku')} helperText={t('skuOrUrlHelp')} errorText={fieldError(err.sku)}><Input maxLength={100} {...form.register('sku')} /></FormField>
-          <FormField label={t('url')} errorText={fieldError(err.url)}><Input inputMode="url" {...form.register('url')} /></FormField>
-          <Stack direction={{ base: 'column', sm: 'row' }} gap="3">
-            <FormField label={t('packQuantity')} required errorText={fieldError(err.packQuantity)}><Input {...form.register('packQuantity')} /></FormField>
-            <Controller control={form.control} name="packUnit" render={({ field }) => (
-              <SelectField label={t('packUnit')} value={field.value} onChange={field.onChange} errorText={fieldError(err.packUnit)}
-                placeholder={part.unit ?? t('pieces')} options={packUnits.map((u) => ({ value: u.symbol, label: u.symbol }))} />
+          <SupplierPartFields form={form} part={part}>
+            <Controller control={form.control} name="manufacturerPartId" render={({ field }) => (
+              <SelectField label={t('manufacturerPart')} value={field.value} onChange={field.onChange} errorText={fieldError(err.manufacturerPartId)}
+                placeholder={t('noManufacturerPart')} options={(mparts.data?.items ?? []).map((m) => ({ value: m.id, label: m.mpn }))} />
             )} />
-          </Stack>
-          <Controller control={form.control} name="manufacturerPartId" render={({ field }) => (
-            <SelectField label={t('manufacturerPart')} value={field.value} onChange={field.onChange} errorText={fieldError(err.manufacturerPartId)}
-              placeholder={t('noManufacturerPart')} options={(mparts.data?.items ?? []).map((m) => ({ value: m.id, label: m.mpn }))} />
-          )} />
-          <FormField label={t('description')} errorText={fieldError(err.description)}><Textarea autoresize rows={2} maxLength={2000} {...form.register('description')} /></FormField>
+          </SupplierPartFields>
           <ErrorAlert error={mutation.error} locked={locked} issues={rest} onLoadLatest={row ? () => void loadLatest() : undefined} loadingLatest={loading} />
         </Stack>
       </Dialog.Body>

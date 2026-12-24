@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ManufacturerPart, SupplierPart } from '../../api/partbook/generated/model';
 import {
-  manufacturerPartCreateBody, manufacturerPartField, manufacturerPartPatchBody, manufacturerPartSchema, manufacturerPartValues,
+  manufacturerPartCreateBody, manufacturerPartField, manufacturerPartPatchBody, manufacturerPartSchema, manufacturerPartValues, pairedSupplierPartField,
   supplierPartCreateBody, supplierPartField, supplierPartPrefill, supplierPartPatchBody, supplierPartSchema, supplierPartValues,
 } from './partLinkForms';
 
@@ -17,6 +17,14 @@ describe('manufacturer part', () => {
   it('patches only what changed and clears with null', () => {
     expect(manufacturerPartPatchBody(mpart, manufacturerPartValues(mpart))).toEqual({});
     expect(manufacturerPartPatchBody(mpart, { ...manufacturerPartValues(mpart), mpn: 'X-2', url: '' })).toEqual({ mpn: 'X-2', url: null });
+  });
+  it('takes the supplier part along, without its company and manufacturer part', () => {
+    const supplier = { ...supplierPartValues(null), companyId: 'c1', sku: ' X-1 ' };
+    expect(manufacturerPartCreateBody({ ...manufacturerPartValues(null), companyId: 'c1', mpn: 'X-1' }, supplier)).toEqual({
+      companyId: 'c1', mpn: 'X-1', url: null, supplierPart: { sku: 'X-1', url: null, packQuantity: '1', packUnit: null },
+    });
+    expect(pairedSupplierPartField('supplierPart.packUnit')).toBe('packUnit');
+    expect(pairedSupplierPartField('sku')).toBeUndefined();
   });
   it('validates the url and requires company and mpn', () => {
     const ok = (v: object) => manufacturerPartSchema.safeParse({ ...manufacturerPartValues(null), companyId: 'c', mpn: 'm', ...v }).success;

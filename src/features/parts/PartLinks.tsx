@@ -1,10 +1,9 @@
 import { Button, HStack, Stack, Text } from '@chakra-ui/react';
 import { DataTable, EmptyState, TitleBar, toaster, type DataColumn, type RowAction } from '@team6083/ui';
-import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuFactory, LuPencil, LuPlus, LuPower, LuPowerOff, LuStore } from 'react-icons/lu';
-import { getGetCompanyQueryOptions, useListPartManufacturerParts, useListPartSupplierParts } from '../../api/partbook/generated/endpoints';
+import { useListPartManufacturerParts, useListPartSupplierParts } from '../../api/partbook/generated/endpoints';
 import type { ManufacturerPart, Part, SupplierPart } from '../../api/partbook/generated/model';
 import { manufacturerPartKey, supplierPartKey, useManufacturerPartWrite, useSupplierPartWrite } from '../../api/partbook/mutations';
 import { ALL_STATUSES } from '../../api/partbook/cache';
@@ -37,7 +36,6 @@ export function ManufacturerPartsSection({ part }: { part: Part }) {
   const write = useManufacturerPartWrite();
   const lockedKeys = useConflictLockedKeys();
   const [showInactive, setShowInactive] = useState(false);
-  const qc = useQueryClient();
   const [dialog, setDialog] = useState<{ id: string | null } | null>(null);
   const [supplierFrom, setSupplierFrom] = useState<ManufacturerPart | null>(null);
   const all = list.data?.items ?? [];
@@ -82,12 +80,6 @@ export function ManufacturerPartsSection({ part }: { part: Part }) {
         <ManufacturerPartDialog
           open onClose={() => setDialog(null)} part={part} row={editing}
           reloadRow={async (id) => (await list.refetch()).data?.items.find((m) => m.id === id)}
-          onCreated={(created) => {
-            // A manufacturer that is also a supplier: offer the supplier part for the same number, unobtrusively.
-            void qc.fetchQuery({ ...getGetCompanyQueryOptions(created.companyId), staleTime: 60_000 }).then((c) => {
-              if (c.isSupplier) toaster.info({ title: t('offerSupplierPart', { mpn: created.mpn }), action: { label: t('addSupplierPart'), onClick: () => setSupplierFrom(created) } });
-            }).catch(() => undefined);
-          }}
         />
       )}
       {supplierFrom && <SupplierFromManufacturerDialog part={part} from={supplierFrom} onClose={() => setSupplierFrom(null)} />}

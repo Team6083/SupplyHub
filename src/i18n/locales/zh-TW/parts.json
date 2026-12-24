@@ -121,7 +121,8 @@
   },
   "categoryLockedNew": "變體沿用範本零件的分類。儲存後請在變體的頁面設定參數。",
   "addSupplierPartFrom": "以此新增供應商零件",
-  "offerSupplierPart": "已儲存 {{mpn}}。這家公司同時也是供應商。",
+  "alsoAddSupplierPart": "同時新增為供應商零件",
+  "supplierPart": "供應商零件",
   "unitValue": "單位：{{unit}}",
   "categories": {
     "title": "分類",

@@ -33,6 +33,7 @@ import type {
   ManufacturerPart,
   ManufacturerPartCreate,
   ManufacturerPartPatch,
+  ManufacturerPartWithSupplierPart,
   ParameterPut,
   Part,
   PartCreate,
@@ -163,12 +164,13 @@ function afterManufacturerPartWrite(qc: ReturnType<typeof useQueryClient>, m: Ma
   ]);
 }
 
-/** POST /parts/{id}/manufacturer-parts. */
+/** POST /parts/{id}/manufacturer-parts; with `supplierPart` in the body, the response holds the created one too. */
 export function useCreateManufacturerPart(partId: string) {
   const qc = useQueryClient();
-  return useGuardedMutation<ManufacturerPartCreate, ManufacturerPart>({
+  return useGuardedMutation<ManufacturerPartCreate, ManufacturerPartWithSupplierPart>({
     mutationFn: (body) => createManufacturerPart(partId, body),
-    onSuccess: (m) => afterManufacturerPartWrite(qc, m),
+    // The manufacturer part is cached as a GET returns it, without the supplier part.
+    onSuccess: ({ supplierPart, ...m }) => Promise.all([afterManufacturerPartWrite(qc, m), supplierPart && afterSupplierPartWrite(qc, supplierPart)]),
   });
 }
 

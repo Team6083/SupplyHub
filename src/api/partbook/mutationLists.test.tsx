@@ -18,9 +18,9 @@ const lists = {
 };
 
 /** Runs one write with the three lists cached, and tells which of them it marked stale. */
-async function staleAfter<T>(useWrite: () => { mutateAsync: (vars: T) => Promise<unknown> }, vars: T) {
+async function staleAfter<T>(useWrite: () => { mutateAsync: (vars: T) => Promise<unknown> }, vars: T, created: object = mpart) {
   const api = fakeApi({
-    'POST /parts/p1/manufacturer-parts': mpart,
+    'POST /parts/p1/manufacturer-parts': created,
     'PATCH /manufacturer-parts/m1': mpart,
     'PATCH /supplier-parts/s1': spart,
     'PATCH /companies/c1': { id: 'c1', name: 'Acme Ltd', version: 2 },
@@ -41,6 +41,11 @@ describe('lists a write makes stale', () => {
   it('a new or changed manufacturer part: the parts list and the lists by company', async () => {
     expect(await staleAfter(() => useCreateManufacturerPart('p1'), { companyId: 'c1', mpn: 'X-1' })).toEqual(['parts', 'mparts']);
     expect(await staleAfter(useManufacturerPartWrite, { row: mpart, patch: { mpn: 'X-2' } })).toEqual(['parts', 'mparts']);
+  });
+
+  it('a manufacturer part created with its supplier part: the lists of both', async () => {
+    expect(await staleAfter(() => useCreateManufacturerPart('p1'), { companyId: 'c1', mpn: 'X-1', supplierPart: { sku: 'S-1' } }, { ...mpart, supplierPart: spart }))
+      .toEqual(['parts', 'mparts', 'sparts']);
   });
 
   it('a changed supplier part: the parts search (by SKU) and the lists by company', async () => {

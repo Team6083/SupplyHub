@@ -60,15 +60,15 @@ test('a maintainer creates a company and a part and links them', async ({ browse
   await mdialog.getByRole('combobox', { name: /^Manufacturer\s*\*?$/ }).fill(`Acme Fasteners ${id}`);
   await page.getByRole('option', { name: company }).click();
   await mdialog.getByLabel('MPN').fill(`HB-${id}`);
+  // The company is also a supplier: the supplier part for the same number can be created along with it.
+  await mdialog.getByText('Also add it as a supplier part').click();
+  const paired = mdialog.getByRole('group', { name: 'Supplier part' });
+  await expect(paired.getByLabel('SKU')).toHaveValue(`HB-${id}`);
+  await paired.getByLabel('Pack quantity').fill('50');
   await mdialog.getByRole('button', { name: 'Save' }).click();
   await expect(mdialog).toBeHidden();
-  // The company is also a supplier: a toast offers the supplier part for the same number, prefilled.
-  await page.getByRole('button', { name: 'Add supplier part', exact: true }).last().click();
-  const pre = page.getByRole('dialog', { name: 'Add supplier part' });
-  await expect(pre.getByLabel('SKU')).toHaveValue(`HB-${id}`);
-  await expect(pre.getByRole('combobox', { name: /^Supplier/ })).toHaveValue(company);
-  await pre.getByRole('button', { name: 'Save' }).click();
-  await expect(pre).toBeHidden();
+  const pairedRow = page.getByRole('region', { name: 'Supplier parts' }).getByRole('row', { name: new RegExp(`HB-${id}`) });
+  await expect(pairedRow).toContainText('50');
   const mrow = page.getByRole('region', { name: 'Manufacturer parts' }).getByRole('row', { name: new RegExp(`HB-${id}`) });
   await expect(mrow).toBeVisible();
   await expect(mrow.getByRole('link', { name: company })).toHaveAttribute('href', /\/companies\/[0-9a-f]{24}$/);

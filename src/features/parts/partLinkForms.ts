@@ -3,6 +3,7 @@ import type {
   ManufacturerPart,
   ManufacturerPartCreate,
   ManufacturerPartPatch,
+  PairedSupplierPartCreate,
   SupplierPart,
   SupplierPartCreate,
   SupplierPartPatch,
@@ -27,8 +28,10 @@ export function manufacturerPartValues(m: ManufacturerPart | null): Manufacturer
   return { companyId: m?.companyId ?? '', mpn: m?.mpn ?? '', url: m?.url ?? '', description: m?.description ?? '' };
 }
 
-export function manufacturerPartCreateBody(v: ManufacturerPartValues): ManufacturerPartCreate {
+/** With `supplier`, the supplier part of the same company is created along with it. */
+export function manufacturerPartCreateBody(v: ManufacturerPartValues, supplier?: SupplierPartValues): ManufacturerPartCreate {
   return {
+    ...(supplier ? { supplierPart: pairedSupplierPartBody(supplier) } : {}),
     companyId: v.companyId,
     mpn: v.mpn.trim(),
     url: v.url.trim() || null,
@@ -110,6 +113,20 @@ export function supplierPartCreateBody(v: SupplierPartValues): SupplierPartCreat
     packUnit: v.packUnit || null,
     ...(v.description.trim() ? { description: v.description.trim() } : {}),
   };
+}
+
+/** The `supplierPart` of a manufacturer part create: its company and manufacturer part are the outer object's. */
+function pairedSupplierPartBody(v: SupplierPartValues): PairedSupplierPartCreate {
+  const body: Partial<SupplierPartCreate> = supplierPartCreateBody(v);
+  delete body.companyId;
+  delete body.manufacturerPartId;
+  return body;
+}
+
+/** The supplier part field of an error path `supplierPart.<field>`. */
+export function pairedSupplierPartField(field: string): keyof SupplierPartValues | undefined {
+  const own = field.startsWith('supplierPart.') ? supplierPartField(field.slice('supplierPart.'.length)) : undefined;
+  return own === 'companyId' || own === 'manufacturerPartId' ? undefined : own;
 }
 
 export function supplierPartPatchBody(s: SupplierPart, v: SupplierPartValues): SupplierPartPatch {

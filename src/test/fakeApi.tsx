@@ -49,7 +49,7 @@ export function fakeApi(routes: Routes) {
       return new Response(JSON.stringify({ error: { code: 'not_found', message: key } }), { status: 404, headers: { 'Content-Type': 'application/json' } });
     }
     const r = routes[key];
-    const data = typeof r === 'function' ? (r as Handler)(body, url, headers) : r;
+    const data = await (typeof r === 'function' ? (r as Handler)(body, url, headers) : r); // a handler may answer later
     const status = (data as { [STATUS]?: number } | undefined)?.[STATUS] ?? 200;
     const version = (data as { version?: number } | undefined)?.version;
     return new Response(JSON.stringify(data), {

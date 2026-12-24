@@ -122,7 +122,8 @@
   },
   "categoryLockedNew": "A variant keeps its template part's category. Set its parameters on its page after saving.",
   "addSupplierPartFrom": "Add supplier part from this",
-  "offerSupplierPart": "{{mpn}} saved. Its company is also a supplier.",
+  "alsoAddSupplierPart": "Also add it as a supplier part",
+  "supplierPart": "Supplier part",
   "unitValue": "Unit: {{unit}}",
   "categories": {
     "title": "Categories",

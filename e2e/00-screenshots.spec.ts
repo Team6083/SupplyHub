@@ -163,6 +163,20 @@ for (const viewport of ['desktop', 'phone'] as const) {
     await expect(page.getByRole('link', { name: 'M3 x 16 machine screw' })).toBeVisible();
     await shot(page, 'part');
 
+    // A manufacturer part with its supplier part (not saved). The dialog's body scrolls: the top and the end.
+    await page.getByRole('button', { name: 'Add manufacturer part' }).click();
+    const adding = page.getByRole('dialog', { name: 'Add manufacturer part' });
+    await adding.getByRole('combobox', { name: /^Manufacturer/ }).fill('Acme');
+    await page.getByRole('option', { name: 'Acme Fasteners' }).click();
+    await adding.getByLabel('MPN').fill('AF-M3-CSK');
+    await adding.getByLabel('Link').fill('https://acme.example.org/parts/af-m3-csk');
+    await adding.getByText('Also add it as a supplier part').click();
+    await expect(adding.getByRole('group', { name: 'Supplier part' }).getByLabel('SKU')).toHaveValue('AF-M3-CSK');
+    await shot(page, 'manufacturer-part-with-supplier');
+    await adding.getByRole('group', { name: 'Supplier part' }).getByLabel('Description').scrollIntoViewIfNeeded();
+    await shot(page, 'manufacturer-part-with-supplier-end');
+    await adding.getByRole('button', { name: 'Cancel' }).click();
+
     // A supplier part prefilled from a manufacturer part.
     await page.getByRole('region', { name: 'Manufacturer parts' }).getByRole('button', { name: 'More actions' }).first().click();
     await page.getByRole('menuitem', { name: 'Add supplier part from this' }).click();
