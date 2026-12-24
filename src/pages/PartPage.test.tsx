@@ -41,9 +41,13 @@ function page(routes: Record<string, unknown>) {
 }
 
 describe('PartPage', () => {
-  it.each([[false, 1], [true, 0]])('marks a missing required parameter unless the part is a template (isTemplate %s)', async (isTemplate, count) => {
+  // A required parameter without a value in both cases: only what the server reports decides the mark.
+  it.each([
+    ['reported on a template part', true, [{ templateId: TPL }], 1],
+    ['not reported', false, [], 0],
+  ])('marks a missing required parameter from missingParameters (%s)', async (_, isTemplate, missingParameters, count) => {
     page({
-      'GET /parts/p1': { ...base, isTemplate, missingParameters: [{ templateId: TPL }] },
+      'GET /parts/p1': { ...base, isTemplate, missingParameters },
       'GET /parts/p1/variants': { items: [], nextCursor: null },
       [`GET /categories/${CAT}/parameters`]: { items: [{ templateId: TPL, required: true }] },
     });

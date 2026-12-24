@@ -51,9 +51,9 @@ function page(initial: string, routes: Record<string, unknown>) {
 const where = () => screen.getByTestId('where').textContent;
 
 describe('PartsPage', () => {
-  it('warns about missing required parameters, but not on a template part', async () => {
+  it('warns about the missing required parameters the server reports', async () => {
     const missingParameters = [{ templateId: TPL }];
-    page('/parts', { 'GET /parts': { items: [{ ...part('p1', 'M3 screw'), missingParameters }, { ...part('p2', 'Screw template'), isTemplate: true, missingParameters }], nextCursor: null } });
+    page('/parts', { 'GET /parts': { items: [{ ...part('p1', 'M3 screw'), missingParameters }, { ...part('p2', 'Screw template'), isTemplate: true }], nextCursor: null } });
     const row = async (name: string) => within((await screen.findByRole('link', { name })).closest('tr')!);
     expect((await row('M3 screw')).getByRole('img', { name: '1 required parameter missing' })).toBeTruthy();
     expect((await row('Screw template')).queryByRole('img', { name: /missing/ })).toBeNull();

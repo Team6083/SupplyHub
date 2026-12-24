@@ -26,7 +26,6 @@ import { PartFilterFields, splitFilterErrors, type FilterPatch } from '../featur
 import { PartCreateDialog } from '../features/parts/PartCreateDialog';
 import { PartFlags, StatusBadge } from '../features/catalog/display';
 import { PartManufacturers } from '../features/parts/PartManufacturers';
-import { missingParameterIds } from '../features/parts/missingParameters';
 import { ManagedBadge } from '../features/catalog/ManagedBadge';
 import {
   activeFilterCount,
@@ -96,8 +95,8 @@ export function PartsPage({ creating = false, templatePart = null }: { creating?
         <Stack gap="1" align="start">
           <HStack gap="2" rowGap="1" wrap="wrap">
             <RouteAnchor to={paths.part(p.id)}>{p.name}</RouteAnchor>
-            {missingParameterIds(p).length > 0 && (
-              <Text as="span" role="img" color="fg.warning" title={t('missingRequired', { count: missingParameterIds(p).length })} aria-label={t('missingRequired', { count: missingParameterIds(p).length })}><LuTriangleAlert /></Text>
+            {p.missingParameters.length > 0 && (
+              <Text as="span" role="img" color="fg.warning" title={t('missingRequired', { count: p.missingParameters.length })} aria-label={t('missingRequired', { count: p.missingParameters.length })}><LuTriangleAlert /></Text>
             )}
             <StatusBadge status={p.status} /><PartFlags part={p} /><ManagedBadge record={p} />
             {p.unit !== null && <Text as="span" textStyle="xs" color="fg.muted">{t('unitValue', { unit: p.unit })}</Text>}

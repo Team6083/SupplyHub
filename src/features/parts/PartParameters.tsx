@@ -11,7 +11,6 @@ import { useLoadLatest } from '../../api/useLoadLatest';
 import { isVersionConflict, unlockConflict, useConflictLocked } from '../../api/versioned';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { isManaged } from '../catalog/ManagedBadge';
-import { missingParameterIds } from './missingParameters';
 import { ParameterInput } from './ParameterInput';
 import type { ParamInput } from './partForm';
 import { templateName, useCategoryTemplates, useTemplates, useUnits } from '../catalog/reference';
@@ -28,7 +27,7 @@ interface Row {
 /** One row per template the part shows: the category's templates (also those without a value) and any other value. */
 function rowsOf(part: Part, categoryRows: ReturnType<typeof useCategoryTemplates>['rows'], byId: Map<string, ParameterTemplate>): Row[] {
   const eff = new Map(part.effectiveParameters.map((e) => [e.templateId, e]));
-  const missing = new Set(missingParameterIds(part));
+  const missing = new Set(part.missingParameters.map((m) => m.templateId));
   const rows: Row[] = categoryRows.map(({ template }) => {
     const e = eff.get(template.id);
     return { templateId: template.id, template, value: e?.value ?? null, unit: e?.unit ?? null, source: e?.source ?? null, missing: missing.has(template.id) };
