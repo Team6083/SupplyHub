@@ -115,7 +115,7 @@
   "flagsLegend": "屬性",
   "flagDescriptions": {
     "isTemplate": "其他零件可以是它的變體。",
-    "isVirtual": "不是實體物品，用來歸類或描述其他零件。",
+    "isVirtual": "不是實體物品，例如軟體授權或外包服務，不計庫存。",
     "isPurchaseable": "可以向供應商採購。",
     "isAssembly": "由其他零件組成。"
   },

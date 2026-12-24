@@ -116,7 +116,7 @@
   "flagsLegend": "Properties",
   "flagDescriptions": {
     "isTemplate": "Other parts can be variants of this one.",
-    "isVirtual": "Not a physical item: it groups or describes other parts.",
+    "isVirtual": "Not a physical item, such as a software license or a service. It is not kept in stock.",
     "isPurchaseable": "Can be bought from a supplier.",
     "isAssembly": "Is made of other parts."
   },
