@@ -1,13 +1,26 @@
-import { Box, Button, CloseButton, Drawer, Flex, Portal } from '@chakra-ui/react';
-import { useState } from 'react';
+import { Box, Button, CloseButton, Drawer, Flex, HStack, IconButton, Portal, Text } from '@chakra-ui/react';
+import { useState, type ReactNode, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LuFolderTree } from 'react-icons/lu';
+import { LuFolderTree, LuPanelLeftClose } from 'react-icons/lu';
 import { CategoryTree, type CategoryNavProps } from './CategoryTree';
 
-/** The category tree beside the results, from the `lg` breakpoint up; it stays on screen and scrolls by itself. Its height leaves room for the footer, which would otherwise push it off the top at the end of the page. */
-export function CategorySidebar(props: CategoryNavProps) {
+/** The title over the tree on a wide screen, with the button that docks or undocks it. */
+export function CategoryHeader({ label, icon, onClick, ref }: { label: string; icon: ReactNode; onClick: () => void; ref?: Ref<HTMLButtonElement> }) {
+  const { t } = useTranslation('parts');
   return (
-    <Flex hideBelow="lg" direction="column" w="56" flexShrink={0} position="sticky" top="4" maxH="calc(100dvh - 7rem)">
+    <HStack justify="space-between" flexShrink={0} ps="0.5">
+      <Text textStyle="sm" fontWeight="semibold">{t('categories.title')}</Text>
+      <IconButton ref={ref} size="xs" variant="ghost" aria-label={label} title={label} onClick={onClick}>{icon}</IconButton>
+    </HStack>
+  );
+}
+
+/** The category tree beside the results, from the `lg` breakpoint up, while pinned; it stays on screen and scrolls by itself. Its height leaves room for the footer, which would otherwise push it off the top at the end of the page. */
+export function CategorySidebar({ unpinRef, onUnpin, ...props }: CategoryNavProps & { unpinRef: Ref<HTMLButtonElement>; onUnpin: () => void }) {
+  const { t } = useTranslation('parts');
+  return (
+    <Flex hideBelow="lg" direction="column" gap="2" w="56" flexShrink={0} position="sticky" top="4" maxH="calc(100dvh - 7rem)">
+      <CategoryHeader ref={unpinRef} label={t('categories.unpin')} icon={<LuPanelLeftClose />} onClick={onUnpin} />
       <CategoryTree {...props} />
     </Flex>
   );

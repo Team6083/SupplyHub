@@ -132,7 +132,9 @@
     "title": "分類",
     "search": "搜尋分類",
     "subcategories": "{{name}} 的子分類",
-    "path": "分類路徑"
+    "path": "分類路徑",
+    "pin": "固定分類側欄",
+    "unpin": "收合分類側欄"
   },
   "chips": {
     "list": "已套用的篩選條件",

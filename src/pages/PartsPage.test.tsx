@@ -1,6 +1,6 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
 import { apiError, meAnswer, renderWithApi } from '../test/fakeApi';
 import { PartsPage } from './PartsPage';
@@ -256,6 +256,180 @@ describe('PartsPage category navigation', () => {
     fireEvent.click(await within(dialog).findByRole('link', { name: 'Hardware' }));
     await waitFor(() => expect(where()).toBe(`/parts?categoryId=${CAT}`));
     await waitFor(() => expect(dialog.getAttribute('data-state')).toBe('closed'));
+  });
+});
+
+describe('PartsPage category sidebar', () => {
+  const none = { 'GET /parts': { items: [], nextCursor: null } };
+  const KEY = 'sh.categorySidebar';
+  const unpin = () => screen.queryByRole('button', { name: 'Collapse category sidebar' });
+  const pin = () => screen.queryByRole('button', { name: 'Pin category sidebar' });
+  // The rail's button says whether the panel is open. jsdom has no layout, so the drawer's button (below `lg`, and
+  // without `aria-controls`) is there too.
+  const rail = () => screen.getAllByRole('button', { name: 'Categories', hidden: true }).find((b) => b.hasAttribute('aria-controls'))!;
+  const isOpen = () => rail().getAttribute('aria-expanded') === 'true';
+  const panel = () => document.getElementById(rail().getAttribute('aria-controls')!)!;
+  const mouse = { pointerType: 'mouse' };
+  const enter = (el: Element) => fireEvent.pointerOver(el, mouse);
+  const leave = (el: Element) => fireEvent.pointerOut(el, mouse);
+  const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+  /** An unpinned page with its categories loaded; the timers are fake from here on. */
+  async function unpinned() {
+    window.localStorage.setItem(KEY, 'unpinned');
+    page('/parts', none);
+    await screen.findByText('No parts found.');
+    await within(panel()).findByRole('link', { name: 'Hardware', hidden: true });
+    vi.useFakeTimers();
+  }
+
+  beforeEach(() => window.localStorage.clear());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('is pinned by default, without taking the focus', async () => {
+    page('/parts', none);
+    await screen.findByText('No parts found.');
+    expect(unpin()).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Categories' })).toBeTruthy();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('collapses to a closed rail, is remembered over a remount, and docks again from the panel', async () => {
+    const first = page('/parts', none);
+    await screen.findByText('No parts found.');
+    fireEvent.click(unpin()!);
+    expect(unpin()).toBeNull();
+    expect(isOpen()).toBe(false);
+    expect(document.activeElement).toBe(rail());
+    expect(window.localStorage.getItem(KEY)).toBe('unpinned');
+    first.unmount();
+
+    page('/parts', none);
+    await screen.findByText('No parts found.');
+    expect(unpin()).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Categories' })).toBeNull();
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.click(rail());
+    fireEvent.click(pin()!);
+    expect(document.activeElement).toBe(unpin());
+    expect(window.localStorage.getItem(KEY)).toBe('pinned');
+  });
+
+  it('opens and closes on hover, each after a delay', async () => {
+    await unpinned();
+    const margin = screen.getByTestId('category-rail-margin');
+    enter(margin);
+    wait(50);
+    leave(margin);
+    wait(500);
+    expect(isOpen()).toBe(false); // passing over it
+
+    enter(margin);
+    wait(119);
+    expect(isOpen()).toBe(false);
+    wait(1);
+    expect(isOpen()).toBe(true);
+
+    leave(panel());
+    wait(299);
+    enter(panel());
+    wait(500);
+    expect(isOpen()).toBe(true); // came back in time
+    leave(panel());
+    wait(300);
+    expect(isOpen()).toBe(false);
+  });
+
+  it('stays open while the keyboard focus is in it; Escape and leaving it close it', async () => {
+    await unpinned();
+    enter(rail());
+    wait(200);
+    const search = within(panel()).getByRole('searchbox');
+    act(() => search.focus());
+    leave(panel());
+    wait(1000);
+    expect(isOpen()).toBe(true);
+
+    fireEvent.keyDown(search, { key: 'Escape' });
+    expect(isOpen()).toBe(false);
+    expect(document.activeElement).toBe(rail());
+    // The focus left on the rail's button does not hold it open afterwards.
+    enter(rail());
+    wait(200);
+    leave(rail());
+    wait(300);
+    expect(isOpen()).toBe(false);
+
+    fireEvent.click(rail());
+    act(() => within(panel()).getByRole('searchbox').focus());
+    act(() => screen.getByRole('button', { name: 'Back' }).focus());
+    expect(isOpen()).toBe(false);
+  });
+
+  it('opens and closes by its button, by a tap too, and by a press outside', async () => {
+    await unpinned();
+    const tap = () => {
+      fireEvent.pointerOver(rail(), { pointerType: 'touch' });
+      fireEvent.pointerDown(rail(), { pointerType: 'touch' });
+      fireEvent.pointerOut(rail(), { pointerType: 'touch' });
+      fireEvent.click(rail());
+    };
+    tap();
+    wait(1000);
+    expect(isOpen()).toBe(true);
+    tap();
+    wait(1000);
+    expect(isOpen()).toBe(false);
+    tap();
+    fireEvent.pointerDown(document.body);
+    expect(isOpen()).toBe(false);
+
+    // A click on the rail that hovering has just opened keeps it; the next one closes it, and it stays closed.
+    enter(rail());
+    wait(200);
+    fireEvent.click(rail());
+    expect(isOpen()).toBe(true);
+    fireEvent.click(rail());
+    enter(rail());
+    wait(500);
+    expect(isOpen()).toBe(false);
+  });
+
+  it('closes once a category is chosen, and hovering opens it again only after the pointer has left', async () => {
+    await unpinned();
+    enter(rail());
+    wait(200);
+    fireEvent.click(within(panel()).getByRole('link', { name: 'Hardware' }));
+    expect(isOpen()).toBe(false);
+    expect(where()).toBe(`/parts?categoryId=${CAT}`);
+    enter(rail());
+    wait(500);
+    expect(isOpen()).toBe(false);
+    leave(rail());
+    enter(rail());
+    wait(200);
+    expect(isOpen()).toBe(true);
+  });
+
+  it('is pinned when the storage holds junk', async () => {
+    window.localStorage.setItem(KEY, '{"nonsense"');
+    page('/parts', none);
+    await screen.findByText('No parts found.');
+    expect(unpin()).toBeTruthy();
+  });
+
+  it('is pinned, and still collapses, when the storage is unavailable', async () => {
+    const fail = () => {
+      throw new Error('denied');
+    };
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(fail);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(fail);
+    page('/parts', none);
+    await screen.findByText('No parts found.');
+    fireEvent.click(unpin()!);
+    expect(unpin()).toBeNull();
   });
 });
 

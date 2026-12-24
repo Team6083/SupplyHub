@@ -184,6 +184,22 @@ for (const viewport of ['desktop', 'phone'] as const) {
     await shot(page, 'company-edit');
     await page.keyboard.press('Escape');
 
+    // The category tree taken off the page, on a desktop only; pinned again for the shots that follow.
+    if (viewport === 'desktop') {
+      await page.goto('/parts');
+      await ready(page, 'Parts');
+      await page.getByRole('button', { name: 'Collapse category sidebar' }).click();
+      await expect(page.getByRole('link', { name: 'Breadboard' })).toBeVisible();
+      // At rest: no tooltip-like focus or hover on the rail.
+      await page.getByRole('button', { name: 'Categories', exact: true }).blur();
+      await page.mouse.move(1200, 700);
+      await shot(page, 'parts-sidebar-collapsed');
+      await page.getByRole('button', { name: 'Categories', exact: true }).hover();
+      await expect(page.getByRole('navigation', { name: 'Categories' }).getByRole('link', { name: 'Fasteners' })).toBeVisible();
+      await shot(page, 'parts-sidebar-panel');
+      await page.getByRole('button', { name: 'Pin category sidebar' }).click();
+    }
+
     await page.goto('/nothing-here');
     await ready(page, 'Page not found');
     await shot(page, 'not-found');

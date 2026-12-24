@@ -133,7 +133,9 @@
     "title": "Categories",
     "search": "Find a category",
     "subcategories": "Subcategories of {{name}}",
-    "path": "Category path"
+    "path": "Category path",
+    "pin": "Pin category sidebar",
+    "unpin": "Collapse category sidebar"
   },
   "chips": {
     "list": "Applied filters",

@@ -20,6 +20,8 @@ import { AppliedFilterChips } from '../features/parts/AppliedFilterChips';
 import { categoryPath } from '../features/parts/categories';
 import { CategoryBreadcrumb } from '../features/parts/CategoryBreadcrumb';
 import { CategoryDrawer, CategorySidebar } from '../features/parts/CategoryNav';
+import { CategoryRail } from '../features/parts/CategoryRail';
+import { useCategoryPin } from '../features/parts/useCategoryPin';
 import { PartFilterFields, splitFilterErrors } from '../features/parts/PartFilterFields';
 import { PartNumberMatches, usePartNumberMatches } from '../features/parts/PartNumberMatches';
 import { PartCreateDialog } from '../features/parts/PartCreateDialog';
@@ -46,6 +48,7 @@ export function PartsPage({ creating = false, templatePart = null }: { creating?
   const [search, setSearch] = useSearchParams();
   const filters = useMemo(() => parseFilters(search), [search]);
   const { categories } = useCategories();
+  const { pinned, pin, unpin, openerRef, unpinRef } = useCategoryPin();
   const { rows: templates } = useCategoryTemplates(filters.categoryId || undefined);
 
   const apply = useCallback(
@@ -113,7 +116,9 @@ export function PartsPage({ creating = false, templatePart = null }: { creating?
         <RouteButton size="sm" to={paths.newPart} aria-label={t('newPart')}><LuPlus /><Text as="span" hideBelow="md">{t('newPart')}</Text></RouteButton>
       )} />
       <Flex gap="6" align="flex-start">
-        <CategorySidebar selected={filters.categoryId} to={categoryTo} />
+        {pinned
+          ? <CategorySidebar selected={filters.categoryId} to={categoryTo} unpinRef={unpinRef} onUnpin={unpin} />
+          : <CategoryRail selected={filters.categoryId} to={categoryTo} openerRef={openerRef} onPin={pin} />}
         <Stack gap="4" flex="1" minW="0">
           <Stack gap="2">
             <FilterBar

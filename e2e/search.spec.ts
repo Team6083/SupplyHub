@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { openAs } from './support/app';
+import { expectSignedIn, openAs } from './support/app';
 import { openWithToken, partbookAs, seedCatalog } from './support/api';
-import { runId } from './support/env';
+import { runId, storageStatePath } from './support/env';
 
 // Flow 1: sign in, search parts by name and by a number parameter with a unit; the URL holds the filters.
 test('searching parts by name and by a number parameter with a unit keeps the filters in the URL', async ({ browser, playwright }) => {
@@ -91,5 +91,93 @@ test('a long part list has a pager, and the page is in the URL', async ({ browse
   await page.getByRole('button', { name: 'Previous page' }).click();
   await expect(page.getByRole('link', { name: `Pager ${id} 00` })).toBeVisible();
   await expect(page).not.toHaveURL(/cursor=/);
+  await context.close();
+});
+
+// The category tree can be taken off the page, to a rail that opens on hover; this browser remembers it.
+test('the unpinned category sidebar stays unpinned after a reload, opens over the results, and pins again', async ({ browser, playwright }) => {
+  const id = runId();
+  const request = await playwright.request.newContext();
+  const seed = await openWithToken(browser, 'maya');
+  const catalog = await seedCatalog(partbookAs(request, seed.token), id);
+  await seed.context.close();
+
+  const { context, page } = await openAs(browser, 'peter', '/parts');
+  const tree = page.getByRole('navigation', { name: 'Categories' });
+  const rail = page.getByRole('button', { name: 'Categories', exact: true });
+  const unpin = page.getByRole('button', { name: 'Collapse category sidebar' });
+  const pin = page.getByRole('button', { name: 'Pin category sidebar' });
+  const search = page.getByPlaceholder('Search names, or a complete MPN or SKU');
+  await expect(tree).toBeVisible();
+  await expect(rail).toBeHidden();
+
+  await unpin.click();
+  await expect(rail).toBeFocused();
+  await expect(tree).toBeHidden();
+
+  await page.reload();
+  await expect(rail).toBeVisible();
+  await expect(tree).toBeHidden();
+  const before = await search.boundingBox();
+
+  // The blank margin left of the rail counts as near.
+  const box = (await rail.boundingBox())!;
+  await page.mouse.move(box.x / 2, box.y + 100);
+  await expect(tree).toBeVisible();
+  expect(await search.boundingBox()).toEqual(before);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  // From the rail into the panel without closing on the way.
+  await page.mouse.move(box.x + box.width / 2, box.y + 100);
+  await tree.getByRole('link', { name: catalog.categoryName }).hover();
+  await page.waitForTimeout(500);
+  await tree.getByRole('link', { name: catalog.categoryName }).click();
+  await expect(page).toHaveURL(new RegExp(`categoryId=${catalog.categoryId}`));
+  await expect(tree).toBeHidden();
+
+  // The keyboard: opening, typing while the mouse is away, and Escape.
+  await rail.press('Enter');
+  await expect(rail).toHaveAttribute('aria-expanded', 'true');
+  await tree.getByRole('searchbox').focus();
+  await tree.hover();
+  await page.mouse.move(1200, 600);
+  await page.waitForTimeout(500);
+  await expect(tree).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(tree).toBeHidden();
+  await expect(rail).toBeFocused();
+
+  // Leaving closes it.
+  await rail.hover();
+  await expect(tree).toBeVisible();
+  await page.mouse.move(1200, 600);
+  await expect(tree).toBeHidden();
+
+  // A mouse click on an expander does not hold it open.
+  await rail.hover();
+  await tree.getByRole('button').first().hover();
+  await pin.click();
+  await expect(tree).toBeVisible();
+  await expect(unpin).toBeFocused();
+  await expect(rail).toBeHidden();
+  await context.close();
+});
+
+// A tablet as wide as a desktop has no hover: the rail's button opens and closes the panel.
+test('the unpinned category sidebar works by touch', async ({ browser }) => {
+  const context = await browser.newContext({ storageState: storageStatePath('peter'), hasTouch: true, isMobile: true, viewport: { width: 1280, height: 800 } });
+  await context.addInitScript(() => window.localStorage.setItem('sh.categorySidebar', 'unpinned'));
+  const page = await context.newPage();
+  await page.goto('/parts');
+  await expectSignedIn(page, 'peter');
+  const tree = page.getByRole('navigation', { name: 'Categories' });
+  const rail = page.getByRole('button', { name: 'Categories', exact: true });
+  await rail.tap();
+  await page.waitForTimeout(500);
+  await expect(tree).toBeVisible();
+  await rail.tap();
+  await expect(tree).toBeHidden();
+  await rail.tap();
+  await page.getByRole('heading', { name: 'Parts', level: 1 }).tap();
+  await expect(tree).toBeHidden();
   await context.close();
 });
