@@ -47,7 +47,7 @@
   },
   "build": {
     "name": "App",
-    "partbook": "目錄 API"
+    "partbook": "partbook API"
   },
   "pager": {
     "label": "分頁",

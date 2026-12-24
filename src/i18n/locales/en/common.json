@@ -47,7 +47,7 @@
   },
   "build": {
     "name": "App",
-    "partbook": "Catalog API"
+    "partbook": "partbook API"
   },
   "pager": {
     "label": "Pages",
