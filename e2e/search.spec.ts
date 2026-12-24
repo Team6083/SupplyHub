@@ -30,10 +30,10 @@ test('searching parts by name and by a number parameter with a unit keeps the fi
   await expect(page.getByRole('link', { name: `M3 x 12 ${id}` })).toBeVisible();
   await expect(page.getByRole('link', { name: `M5 x 25 ${id}` })).toBeVisible();
 
-  // By a number parameter: choose the category, then a minimum with a unit (1/2 in is 12.7 mm).
+  // By a number parameter: choose the category in the tree, then a minimum with a unit (1/2 in is 12.7 mm).
+  await page.getByRole('navigation', { name: 'Categories' }).getByRole('link', { name: catalog.categoryName }).click();
+  await expect(page).toHaveURL(new RegExp(`categoryId=${catalog.categoryId}`));
   await page.getByRole('button', { name: /Filter/ }).click();
-  await page.getByRole('combobox', { name: 'Category' }).fill(catalog.categoryName);
-  await page.getByRole('option', { name: catalog.categoryName }).click();
   await page.getByLabel(`Length ${id} at least`).fill('1/2 in');
   await expect(page).toHaveURL(new RegExp(`categoryId=${catalog.categoryId}`));
   await expect(page).toHaveURL(new RegExp(`param\\.${catalog.lengthTemplateId}\\.min=1%2F2\\+in`));
@@ -54,6 +54,12 @@ test('searching parts by name and by a number parameter with a unit keeps the fi
   await page.getByLabel(`Length ${id} at most`).fill('20 mm');
   await expect(page.getByRole('link', { name: `M3 x 12 ${id}` })).toBeVisible();
   await expect(page.getByRole('link', { name: `M5 x 25 ${id}` })).toHaveCount(0);
+
+  // Each applied filter is a chip; removing one keeps the others.
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: `Remove filter: Length ${id} ≤ 20 mm` }).click();
+  await expect(page.getByRole('link', { name: `M5 x 25 ${id}` })).toBeVisible();
+  await expect(page.getByText(`Length ${id} ≥ 10 mm`)).toBeVisible();
   await context.close();
 });
 

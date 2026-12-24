@@ -8,7 +8,7 @@
     "template": "Template",
     "variant": "Variant",
     "virtual": "Virtual",
-    "purchaseable": "Purchaseable",
+    "notPurchaseable": "Not purchaseable",
     "assembly": "Assembly"
   },
   "statusLabel": "Status",
@@ -127,5 +127,20 @@
     "sku": "SKU {{value}}"
   },
   "addSupplierPartFrom": "Add supplier part from this",
-  "offerSupplierPart": "{{mpn}} saved. Its company is also a supplier."
+  "offerSupplierPart": "{{mpn}} saved. Its company is also a supplier.",
+  "unitValue": "Unit: {{unit}}",
+  "categories": {
+    "title": "Categories",
+    "search": "Find a category",
+    "subcategories": "Subcategories of {{name}}",
+    "path": "Category path"
+  },
+  "chips": {
+    "list": "Applied filters",
+    "remove": "Remove filter: {{filter}}",
+    "value": "{{label}}: {{value}}",
+    "min": "{{name}} ≥ {{value}}",
+    "max": "{{name}} ≤ {{value}}",
+    "withoutSubcategories": "Without subcategories"
+  }
 }

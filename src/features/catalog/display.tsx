@@ -14,19 +14,21 @@ export function StatusBadge({ status }: { status: PartStatus }) {
   return status === 'active' ? null : <Badge variant="outline">{t('status.inactive')}</Badge>;
 }
 
-/** The flags of a part as grey badges: roles of the part, not statuses. */
+/** The flags of a part as grey badges: roles of the part, not statuses. Purchaseable is the normal state: only its absence is marked. */
 export function PartFlags({ part }: { part: Pick<Part, 'isTemplate' | 'variantOfId' | 'isVirtual' | 'isPurchaseable' | 'isAssembly'> }) {
   const { t } = useTranslation('parts');
   const flags: [boolean, string][] = [
     [part.isTemplate, 'template'],
     [part.variantOfId !== null, 'variant'],
     [part.isVirtual, 'virtual'],
-    [part.isPurchaseable, 'purchaseable'],
+    [!part.isPurchaseable, 'notPurchaseable'],
     [part.isAssembly, 'assembly'],
   ];
+  const shown = flags.filter(([on]) => on);
+  if (shown.length === 0) return null;
   return (
     <HStack gap="1" wrap="wrap">
-      {flags.filter(([on]) => on).map(([, key]) => <Badge key={key}>{t(`flags.${key}`)}</Badge>)}
+      {shown.map(([, key]) => <Badge key={key}>{t(`flags.${key}`)}</Badge>)}
     </HStack>
   );
 }

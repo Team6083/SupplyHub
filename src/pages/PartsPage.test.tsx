@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
 import { apiError, meAnswer, renderWithApi } from '../test/fakeApi';
@@ -30,7 +30,13 @@ const reference = {
 
 function Where() {
   const l = useLocation();
-  return <p data-testid="where">{l.pathname + l.search}</p>;
+  const navigate = useNavigate();
+  return (
+    <>
+      <p data-testid="where">{l.pathname + l.search}</p>
+      <button type="button" onClick={() => void navigate(-1)}>Back</button>
+    </>
+  );
 }
 
 function page(initial: string, routes: Record<string, unknown>) {
@@ -178,5 +184,125 @@ describe('PartsPage externally managed parts', () => {
     expect(screen.getAllByText('Managed in git')).toHaveLength(1);
     expect(screen.queryByRole('link', { name: 'Managed in git' })).toBeNull();
     expect(calls.some((c) => c.path.startsWith('/external-sources'))).toBe(false);
+  });
+});
+
+describe('PartsPage category navigation', () => {
+  const none = { 'GET /parts': { items: [], nextCursor: null } };
+  const tree = async () => within(await screen.findByRole('navigation', { name: 'Categories' }));
+
+  it('selects a category: parameter filters and the page go, other filters stay, and Back returns', async () => {
+    const { calls } = page(`/parts?categoryId=${SUB}&status=all&param.${TPL}.min=2&sort=param.${TPL}&cursor=c1`, none);
+    const nav = await tree();
+    fireEvent.click(await nav.findByRole('link', { name: 'Hardware' }));
+    await waitFor(() => expect(where()).toBe(`/parts?categoryId=${CAT}&status=all`));
+    await waitFor(() => expect(calls.some((c) => c.path === '/parts' && c.query.get('categoryId') === CAT && !c.query.has('cursor'))).toBe(true));
+    expect(nav.getByRole('link', { name: 'Hardware' }).getAttribute('aria-current')).toBe('page');
+    fireEvent.click(nav.getByRole('link', { name: 'All categories' }));
+    await waitFor(() => expect(where()).toBe('/parts?status=all'));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(where()).toBe(`/parts?categoryId=${CAT}&status=all`));
+  });
+
+  it('starts collapsed, and expanding does not select', async () => {
+    page('/parts', none);
+    const nav = await tree();
+    const toggle = await nav.findByRole('button', { name: 'Subcategories of Hardware' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(nav.queryByRole('link', { name: 'Screws' })).toBeNull();
+    fireEvent.click(toggle);
+    expect(nav.getByRole('link', { name: 'Screws' })).toBeTruthy();
+    expect(where()).toBe('/parts');
+  });
+
+  it('opens the ancestors of the category in a shared link, and shows its path', async () => {
+    page(`/parts?categoryId=${SUB}`, none);
+    const nav = await tree();
+    expect((await nav.findByRole('link', { name: 'Screws' })).getAttribute('aria-current')).toBe('page');
+    const toggle = nav.getByRole('button', { name: 'Subcategories of Hardware' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(toggle);
+    expect(nav.queryByRole('link', { name: 'Screws' })).toBeNull();
+    const path = within(screen.getByRole('navigation', { name: 'Category path' }));
+    fireEvent.click(path.getByRole('link', { name: 'Hardware' }));
+    await waitFor(() => expect(where()).toBe(`/parts?categoryId=${CAT}`));
+  });
+
+  it('narrows the tree by name', async () => {
+    page('/parts', none);
+    const nav = await tree();
+    await nav.findByRole('link', { name: 'Hardware' });
+    const box = nav.getByRole('searchbox', { name: 'Find a category' });
+    fireEvent.change(box, { target: { value: 'scr' } });
+    expect(nav.getByRole('link', { name: 'Screws' })).toBeTruthy();
+    expect(nav.getByRole('link', { name: 'Hardware' })).toBeTruthy();
+    fireEvent.change(box, { target: { value: 'zzz' } });
+    expect(nav.getByText('No matches')).toBeTruthy();
+    expect(nav.queryByRole('link', { name: 'Hardware' })).toBeNull();
+  });
+
+  it('keeps the list when the categories fail', async () => {
+    page('/parts', { 'GET /categories': apiError(500, 'internal'), 'GET /parts': { items: [part('p1', 'M3 screw')], nextCursor: null } });
+    expect(await screen.findByRole('link', { name: 'M3 screw' })).toBeTruthy();
+    expect(await (await tree()).findByRole('alert')).toBeTruthy();
+  });
+
+  it('closes the drawer once a category is chosen', async () => {
+    page('/parts', none);
+    await screen.findByText('No parts found.');
+    // The button is for narrow windows: the test window counts as wide.
+    fireEvent.click(screen.getByRole('button', { name: 'Categories', hidden: true }));
+    const dialog = await screen.findByRole('dialog', { name: 'Categories' });
+    fireEvent.click(await within(dialog).findByRole('link', { name: 'Hardware' }));
+    await waitFor(() => expect(where()).toBe(`/parts?categoryId=${CAT}`));
+    await waitFor(() => expect(dialog.getAttribute('data-state')).toBe('closed'));
+  });
+});
+
+describe('PartsPage applied filters', () => {
+  const none = { 'GET /parts': { items: [], nextCursor: null } };
+
+  it('shows nothing without applied filters, the category included', async () => {
+    page(`/parts?categoryId=${SUB}`, none);
+    await screen.findByText('No parts found.');
+    expect(screen.queryByRole('group', { name: 'Applied filters' })).toBeNull();
+  });
+
+  it('removes one filter at a time, and Clear keeps the text and the category', async () => {
+    page(`/parts?q=m3&categoryId=${SUB}&includeSubcategories=false&trackingMode=serialized&param.${TPL}.min=10 mm&param.${TPL}.max=20`, {
+      ...none, 'GET /manufacturer-parts': { items: [], nextCursor: null }, 'GET /supplier-parts': { items: [], nextCursor: null },
+    });
+    const chips = async () => within(await screen.findByRole('group', { name: 'Applied filters' }));
+    await (await chips()).findByText('Length ≥ 10 mm');
+    expect((await chips()).getByText('Length ≤ 20')).toBeTruthy();
+    expect((await chips()).getByText('Without subcategories')).toBeTruthy();
+    fireEvent.click((await chips()).getByRole('button', { name: 'Remove filter: Length ≥ 10 mm' }));
+    await waitFor(() => expect(where()).toBe(`/parts?q=m3&categoryId=${SUB}&includeSubcategories=false&trackingMode=serialized&param.${TPL}.max=20`));
+    fireEvent.click((await chips()).getByRole('button', { name: 'Remove filter: Tracking: Serialized' }));
+    await waitFor(() => expect(where()).toBe(`/parts?q=m3&categoryId=${SUB}&includeSubcategories=false&param.${TPL}.max=20`));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => expect(where()).toBe(`/parts?q=m3&categoryId=${SUB}`));
+  });
+});
+
+describe('PartsPage rows', () => {
+  it.each([
+    ['all categories', '/parts', true],
+    ['a category with subcategories', `/parts?categoryId=${CAT}`, true],
+    ['one without them', `/parts?categoryId=${SUB}`, false],
+    ['subcategories left out', `/parts?categoryId=${CAT}&includeSubcategories=false`, false],
+  ])('has a category column only when it can differ: %s', async (_, url, shown) => {
+    page(url, { 'GET /parts': { items: [part('p1', 'M3 screw')], nextCursor: null } });
+    await screen.findByRole('link', { name: 'M3 screw' });
+    await waitFor(() => expect(screen.queryAllByRole('columnheader', { name: 'Category' })).toHaveLength(shown ? 1 : 0));
+  });
+
+  it('marks only parts that cannot be bought, and names a unit only when the part has one', async () => {
+    page('/parts', { 'GET /parts': { items: [part('p1', 'M3 screw'), { ...part('p2', 'Cable'), isPurchaseable: false, unit: 'm' }], nextCursor: null } });
+    const row = async (name: string) => within((await screen.findByRole('link', { name })).closest('tr')!);
+    expect((await row('Cable')).getByText('Not purchaseable')).toBeTruthy();
+    expect((await row('Cable')).getByText('Unit: m')).toBeTruthy();
+    expect((await row('M3 screw')).queryByText(/urchaseable|Unit|pieces/)).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Unit' })).toBeNull();
   });
 });

@@ -133,11 +133,11 @@ export function toListParams(f: PartFilters): PartsQuery {
   return q;
 }
 
-/** How many filters (not the search text or the sort) are set, for the filter button's badge. */
+/** How many filters (not the search text, the category or the sort) are set, for the filter button's badge. */
 export function activeFilterCount(f: PartFilters): number {
   const paramCount = Object.values(f.params).reduce((n, p) => n + [p.eq, p.min, p.max].filter((v) => v?.trim()).length, 0);
   return (
-    [f.categoryId, f.isTemplate, f.isVirtual, f.isPurchaseable, f.trackingMode, f.missingParameters].filter(Boolean).length +
+    [f.isTemplate, f.isVirtual, f.isPurchaseable, f.trackingMode, f.missingParameters].filter(Boolean).length +
     (f.status !== 'active' ? 1 : 0) +
     (f.categoryId && !f.includeSubcategories ? 1 : 0) +
     paramCount

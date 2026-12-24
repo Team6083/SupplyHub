@@ -3,7 +3,7 @@ import { openAs } from './support/app';
 import { openWithToken, partbookAs, seedCatalog } from './support/api';
 import { runId } from './support/env';
 
-// Phone viewport (Pixel 7): navigation through the menu, the filter popover, and no horizontal page scrolling.
+// Phone viewport (Pixel 7): navigation through the menu, the category drawer, and no horizontal page scrolling.
 test('a maintainer searches and adds a company on a phone', async ({ browser, playwright }) => {
   const id = runId();
   const request = await playwright.request.newContext();
@@ -15,6 +15,14 @@ test('a maintainer searches and adds a company on a phone', async ({ browser, pl
 
   const { context, page } = await openAs(browser, 'maya', '/parts');
   await page.getByPlaceholder('Search names, or a complete MPN or SKU').fill(`Rivet ${id}`);
+  await expect(page.getByRole('link', { name: `Rivet ${id}` })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  // The category tree is a drawer, closed once a category is chosen.
+  await page.getByRole('button', { name: 'Categories', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Categories' }).getByRole('link', { name: catalog.categoryName }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(`categoryId=${catalog.categoryId}`));
   await expect(page.getByRole('link', { name: `Rivet ${id}` })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 

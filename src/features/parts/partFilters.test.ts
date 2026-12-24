@@ -104,8 +104,10 @@ describe('withCategory and activeFilterCount', () => {
     expect(withCategory(f, T2)).toMatchObject({ categoryId: T2, sort: 'name', params: {} });
     expect(withCategory({ ...f, sort: '-updatedAt' }, T2).sort).toBe('-updatedAt');
   });
-  it('counts the filters, not the text or the sort', () => {
+  it('counts the filters, not the text, the category or the sort', () => {
     expect(activeFilterCount({ ...emptyFilters, q: 'x', sort: '-updatedAt' })).toBe(0);
-    expect(activeFilterCount({ ...emptyFilters, categoryId: T1, status: 'all', params: { [T1]: { min: '1', max: '2' } } })).toBe(4);
+    expect(activeFilterCount({ ...emptyFilters, categoryId: T1, status: 'all', params: { [T1]: { min: '1', max: '2' } } })).toBe(3);
+    expect(activeFilterCount({ ...emptyFilters, categoryId: T1 })).toBe(0);
+    expect(activeFilterCount({ ...emptyFilters, categoryId: T1, includeSubcategories: false })).toBe(1);
   });
 });

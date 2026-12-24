@@ -70,6 +70,7 @@ async function seed(browser: Browser): Promise<Seed> {
   await part('10 kΩ resistor, 0603', resistors, { description: 'Thick film, 1 %, 0.1 W.', parameters: [{ templateId: resistance, value: '10000', unit: 'Ω' }] });
   await part('100 nF ceramic capacitor', capacitors, { description: 'X7R, 50 V.' });
   await part('Breadboard', electronics);
+  await part('Hookup wire, 22 AWG', electronics, { description: 'Stranded, cut to length from the workshop spool; no longer ordered from a supplier.', unit: 'm', isPurchaseable: false });
 
   const company = async (name: string, over: Record<string, unknown>) => (await ensure(api, '/companies', '/companies', { name, ...over } as never)).id;
   const acme = await company('Acme Fasteners', { isManufacturer: true, isSupplier: true, aliases: ['ACME', 'Acme Inc.'], website: 'https://acme.example.org', defaultCurrency: 'USD', description: 'Fasteners and hardware.' });
@@ -115,14 +116,25 @@ for (const viewport of ['desktop', 'phone'] as const) {
 
     await page.getByRole('button', { name: /Filter/ }).click();
     await shot(page, 'parts-filter');
-    await page.getByRole('combobox', { name: 'Category' }).click();
-    await page.getByRole('combobox', { name: 'Category' }).fill('screw');
-    await expect(page.getByRole('option', { name: 'Fasteners / Screws / Machine screws' })).toBeVisible();
-    await shot(page, 'parts-category-picker');
-    await page.getByRole('option', { name: 'Fasteners / Screws / Machine screws' }).click();
     await page.keyboard.press('Escape');
+
+    // The category tree: beside the list on a desktop, in a drawer on a phone.
+    if (viewport === 'phone') await page.getByRole('button', { name: 'Categories', exact: true }).click();
+    const tree = page.getByRole('navigation', { name: 'Categories' });
+    await tree.getByRole('searchbox').fill('screw');
+    await expect(tree.getByRole('link', { name: 'Machine screws' })).toBeVisible();
+    await shot(page, viewport === 'phone' ? 'parts-category-drawer' : 'parts-category-search');
+    await tree.getByRole('link', { name: 'Machine screws' }).click();
     await expect(page.getByRole('link', { name: 'M3 x 6 machine screw' })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await shot(page, 'parts-by-category');
+
+    // Applied filters as chips.
+    await page.goto(`${page.url()}&status=all&isPurchaseable=true&trackingMode=quantity`);
+    await ready(page, 'Parts');
+    await expect(page.getByRole('group', { name: 'Applied filters' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'M3 x 6 machine screw' })).toBeVisible();
+    await shot(page, 'parts-chips');
 
     await page.goto('/parts?q=AF-M3-PAN');
     await ready(page, 'Parts');
