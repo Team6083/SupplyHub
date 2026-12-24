@@ -10,6 +10,7 @@ import { partKey, useClearPartParameter, useSetPartParameter } from '../../api/p
 import { useLoadLatest } from '../../api/useLoadLatest';
 import { isVersionConflict, unlockConflict, useConflictLocked } from '../../api/versioned';
 import { ErrorAlert } from '../../components/ErrorAlert';
+import { isManaged } from '../catalog/ManagedBadge';
 import { ParameterInput } from './ParameterInput';
 import type { ParamInput } from './partForm';
 import { templateName, useCategoryTemplates, useTemplates, useUnits } from '../catalog/reference';
@@ -72,7 +73,7 @@ export function PartParameters({ part, reload, onEditingChange }: { part: Part; 
           <DataTable
             aria-label={t('parameters')} rows={rows} columns={columns} getRowId={(r) => r.templateId}
             empty={<EmptyState size="sm" icon={<LuListChecks />} title={t('noParameters')} />}
-            rowActions={canWrite ? (r) => [
+            rowActions={canWrite && !isManaged(part) ? (r) => [
               { value: 'set', icon: <LuPencil />, disabled: locked, label: r.source === 'own' ? t('common:actions.edit') : t('setValue'), onSelect: () => { clear.reset(); setEditing(r.templateId); } },
               ...(r.source === 'own' ? [{
                 value: 'clear', icon: <LuEraser />, danger: true, disabled: locked, label: t('clearValue'),

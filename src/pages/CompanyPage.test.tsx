@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeAll, describe, expect, it } from 'vitest';
 import i18n from '../i18n';
-import { apiError, renderWithApi } from '../test/fakeApi';
+import { apiError, meAnswer, noAccessAnswer, renderWithApi } from '../test/fakeApi';
 import { CompanyPage } from './CompanyPage';
 
 beforeAll(() => i18n.changeLanguage('en'));
@@ -14,7 +14,7 @@ const company = (over = {}) => ({
 });
 const part = (id: string, name: string) => ({ id, name, version: 1, status: 'active' });
 
-function page(routes: Record<string, unknown>, me = { sub: 's', name: 'Mia', isMaintainer: true, isAdmin: false }) {
+function page(routes: Record<string, unknown>, me = meAnswer({ isMaintainer: true })) {
   return renderWithApi(
     <MemoryRouter initialEntries={['/companies/c1']}>
       <Routes><Route path="/companies/:id" element={<CompanyPage />} /></Routes>
@@ -31,10 +31,46 @@ function typeCurrency(input: HTMLElement, text: string) {
 
 describe('CompanyPage', () => {
   it('shows the company with the purchasing sync note, and no edit button for a plain user', async () => {
-    page({ 'GET /companies/c1': company() }, { sub: 's', name: 'P', isMaintainer: false, isAdmin: false });
+    page({ 'GET /companies/c1': company() }, meAnswer());
     expect(await screen.findByRole('heading', { name: 'Acme', level: 1 })).toBeTruthy();
     expect(screen.getByText(/Purchasing copies supplier companies/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+  });
+
+  it('hides the part sections and the edit button when /me says allowed: false', async () => {
+    const { qc } = page({ 'GET /companies/c1': company() }, noAccessAnswer());
+    expect(await screen.findByRole('heading', { name: 'Acme', level: 1 })).toBeTruthy();
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
+    expect(screen.queryByRole('heading', { name: 'Manufacturer parts' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+  });
+
+  it('offers no edit of a managed company and links to its file', async () => {
+    page({
+      'GET /companies/c1': company({ managedBy: { source: 'lib', key: 'acme', path: 'companies/Acme & Co?.yaml' } }),
+      'GET /external-sources/lib': { name: 'lib', url: 'https://git.example.org/lib/blob/main', version: 1 },
+    });
+    const link = await screen.findByRole('link', { name: 'Managed in git' });
+    expect(link.getAttribute('href')).toBe('https://git.example.org/lib/blob/main/companies/Acme%20%26%20Co%3F.yaml');
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+  });
+
+  it('shows the plain mark when the source has no URL', async () => {
+    const { calls, qc } = page({
+      'GET /companies/c1': company({ managedBy: { source: 'lib', key: 'acme', path: 'companies/acme.yaml' } }),
+      'GET /external-sources/lib': { name: 'lib', url: null, version: 1 },
+    });
+    expect(await screen.findByTitle('companies/acme.yaml')).toBeTruthy();
+    await waitFor(() => expect(calls.some((c) => c.path === '/external-sources/lib')).toBe(true));
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
+    expect(screen.queryByRole('link', { name: 'Managed in git' })).toBeNull();
+  });
+
+  it.each([['null', null], ['missing (the older API)', undefined]])('treats a company with managedBy %s as ours', async (_, managedBy) => {
+    const { calls } = page({ 'GET /companies/c1': company({ managedBy }) });
+    expect(await screen.findByRole('button', { name: 'Edit' })).toBeTruthy();
+    expect(screen.queryByText('Managed in git')).toBeNull();
+    expect(calls.some((c) => c.path.startsWith('/external-sources'))).toBe(false);
   });
 
   it('lists its parts with the part name linked, fetching each distinct part once', async () => {

@@ -10,13 +10,34 @@
     "invalid_variant": "This is not allowed for template parts and variants: a variant keeps its template part's category, a part cannot be both a template and a variant, and a template part with variants cannot stop being a template or change category.",
     "duplicate": "This value is already in use.",
     "duplicate_value": "“{{value}}” is already in use.",
-    "in_use": "This change is refused because other records still depend on it."
+    "in_use": "This change is refused because other records still depend on it.",
+    "blocked_by_dependency": "This change is refused because other data still depends on it.",
+    "managed_externally": "This is managed by an external source (a git repository) and cannot be changed here.",
+    "too_many_removals": "Too many items would be removed at once."
   },
   "inUse": {
     "supplierParts_one": "{{count}} supplier part depends on it.",
     "supplierParts_other": "{{count}} supplier parts depend on it.",
     "manufacturerParts_one": "{{count}} manufacturer part depends on it.",
     "manufacturerParts_other": "{{count}} manufacturer parts depend on it."
+  },
+  "blockers": {
+    "category_one": "{{count}} category depends on it",
+    "category_other": "{{count}} categories depend on it",
+    "parameter_template_one": "{{count}} parameter template depends on it",
+    "parameter_template_other": "{{count}} parameter templates depend on it",
+    "part_one": "{{count}} part depends on it",
+    "part_other": "{{count}} parts depend on it",
+    "company_one": "{{count}} company depends on it",
+    "company_other": "{{count}} companies depend on it",
+    "manufacturer_part_one": "{{count}} manufacturer part depends on it",
+    "manufacturer_part_other": "{{count}} manufacturer parts depend on it",
+    "supplier_part_one": "{{count}} supplier part depends on it",
+    "supplier_part_other": "{{count}} supplier parts depend on it",
+    "listed": "{{sentence}}: {{labels}}.",
+    "truncated": "{{sentence}}: {{labels}}, …",
+    "unlisted": "{{sentence}}.",
+    "separator": ", "
   },
   "duplicateField": {
     "name": "A company or alias named “{{value}}” already exists.",
@@ -30,6 +51,9 @@
     "too_long": "This value is too long.",
     "surrounding_whitespace": "Remove the spaces at the start and end.",
     "not_found": "This does not exist.",
-    "duplicate": "This value is already in use."
+    "duplicate": "This value is already in use.",
+    "too_short": "This value is too short.",
+    "out_of_range": "This number is outside the allowed range.",
+    "unknown_field": "There is no such field."
   }
 }

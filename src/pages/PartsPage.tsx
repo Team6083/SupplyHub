@@ -25,6 +25,7 @@ import { CategoryPicker } from '../features/parts/CategoryPicker';
 import { PartNumberMatches, usePartNumberMatches } from '../features/parts/PartNumberMatches';
 import { PartCreateDialog } from '../features/parts/PartCreateDialog';
 import { PartFlags, StatusBadge } from '../features/catalog/display';
+import { ManagedBadge } from '../features/catalog/ManagedBadge';
 import {
   activeFilterCount,
   DEFAULT_SORT,
@@ -159,7 +160,7 @@ export function PartsPage({ creating = false, templatePart = null }: { creating?
             )}
           </HStack>
           {p.description && <ClampedText text={p.description} lines={2} textStyle="sm" color="fg.muted" />}
-          <PartFlags part={p} />
+          <HStack gap="1" wrap="wrap"><PartFlags part={p} /><ManagedBadge record={p} /></HStack>
         </Stack>
       ),
     },

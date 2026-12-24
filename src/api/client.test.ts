@@ -37,6 +37,13 @@ describe('api client', () => {
     expect(err).toMatchObject({ status: 409, code: 'in_use', message: 'm', details: { affectedSupplierParts: 2 } });
   });
 
+  it('keeps the blockers of a blocked_by_dependency', async () => {
+    const details = { blockers: [{ objectType: 'supplier_part', count: 7, sample: [{ id: '65f0c1a2b3c4d5e6f7a8b9c0', label: '311-10K' }] }] };
+    const { client } = setup([json(409, { error: { code: 'blocked_by_dependency', message: 'm', details } })]);
+    const err = await sendJson(client, '/x', {}).catch((e: unknown) => e);
+    expect(err).toMatchObject({ status: 409, code: 'blocked_by_dependency', details });
+  });
+
   it('renews once on 401 and retries with the new token', async () => {
     const { client, renew, fetchImpl, onAuthFailure } = setup([unauthenticated(), json(200, { ok: true })]);
     await expect(sendJson(client, '/x', {})).resolves.toEqual({ ok: true });

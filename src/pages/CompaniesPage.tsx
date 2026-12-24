@@ -1,4 +1,4 @@
-import { Stack, Text } from '@chakra-ui/react';
+import { HStack, Stack, Text } from '@chakra-ui/react';
 import { DataTable, EmptyState, FilterBar, TitleBar, type DataColumn } from '@team6083/ui';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -20,6 +20,7 @@ import { paths } from '../paths';
 import { CompanyDialog } from '../features/companies/CompanyForm';
 import { CompanyRoles } from '../features/companies/CompanyRoles';
 import { ExternalUrl } from '../features/catalog/display';
+import { ManagedBadge } from '../features/catalog/ManagedBadge';
 
 type CompanyType = '' | 'manufacturer' | 'supplier';
 
@@ -64,7 +65,7 @@ export function CompaniesPage({ creating = false }: { creating?: boolean }) {
   const columns: DataColumn<Company>[] = [
     {
       key: 'name', header: t('name'), priority: 'primary',
-      cell: (c) => <RouteAnchor to={paths.company(c.id)}>{c.name}</RouteAnchor>,
+      cell: (c) => <HStack gap="2" wrap="wrap"><RouteAnchor to={paths.company(c.id)}>{c.name}</RouteAnchor><ManagedBadge record={c} /></HStack>,
     },
     { key: 'aliases', header: t('aliases'), priority: 'secondary', cell: (c) => <AliasList aliases={c.aliases} /> },
     { key: 'type', header: t('type'), cell: (c) => <CompanyRoles company={c} /> },

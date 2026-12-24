@@ -8,7 +8,7 @@ import { useBackendAccess } from './useAccess';
 
 /**
  * A section of a page that shows one backend's data. It renders only when that backend's GET /me allows the user:
- * on 403 it hides itself (the rest of the page still shows), on another failure it shows the error with a retry.
+ * when denied it hides itself (the rest of the page still shows), on a failure it shows the error with a retry.
  * The page's primary data is not wrapped in this: when that is denied the whole page shows "no access" instead.
  */
 export function BackendSection({ service, children }: { service: ServiceName; children: ReactNode }) {

@@ -13,6 +13,7 @@ import { ErrorAlert } from '../../components/ErrorAlert';
 import { AppDialog, DialogFooter } from '../../components/ui/dialog';
 import { paths } from '../../paths';
 import { PartFlags, PartLink, StatusBadge } from '../catalog/display';
+import { isManaged, ManagedBadge } from '../catalog/ManagedBadge';
 import { useCategories } from '../catalog/reference';
 import { categoryPath } from './categories';
 import { PartCreateDialog } from './PartCreateDialog';
@@ -38,6 +39,8 @@ export function PartSummary({ part, reload, parameterEditorOpen }: Props) {
   const status = usePartStatus(part.id);
   const statusLatest = useLoadLatest(partKey(part.id), reload, () => undefined, status.reset);
   const active = part.status === 'active';
+  // A managed part is changed at its source; a new variant of it is a record of its own, managed here.
+  const managed = isManaged(part);
 
   const toggle = () => status.mutate({ version: part.version, action: active ? 'deactivate' : 'activate' }, {
     onSuccess: () => { setConfirming(false); toaster.success({ title: t(active ? 'deactivatedToast' : 'activatedToast') }); },
@@ -46,26 +49,28 @@ export function PartSummary({ part, reload, parameterEditorOpen }: Props) {
   return (
     <>
       <TitleBar
-        level={1} title={part.name} after={<HStack gap="2" wrap="wrap"><StatusBadge status={part.status} /><PartFlags part={part} /></HStack>}
+        level={1} title={part.name} after={<HStack gap="2" wrap="wrap"><StatusBadge status={part.status} /><ManagedBadge record={part} link /><PartFlags part={part} /></HStack>}
         description={part.description}
-        end={canWrite && (
+        end={canWrite && (!managed || part.isTemplate) && (
           <HStack gap="2">
             {part.isTemplate && <Button size="sm" variant="outline" onClick={() => setCreatingVariant(true)} aria-label={t('newVariant')}><LuGitBranch /><Text as="span" hideBelow="md">{t('newVariant')}</Text></Button>}
-            <Button size="sm" onClick={() => setEditing(true)} aria-label={t('common:actions.edit')}><LuPencil /><Text as="span" hideBelow="md">{t('common:actions.edit')}</Text></Button>
-            <Menu.Root positioning={{ placement: 'bottom-end' }}>
-              <Menu.Trigger asChild>
-                <IconButton size="sm" variant="outline" aria-label={t('common:actions.more')}><LuEllipsis /></IconButton>
-              </Menu.Trigger>
-              <Portal>
-                <Menu.Positioner>
-                  <Menu.Content>
-                    <Menu.Item value="status" colorPalette={active ? 'red' : undefined} onSelect={() => { status.reset(); setConfirming(true); }}>
-                      {active ? <LuPowerOff /> : <LuPower />}{t(active ? 'common:actions.deactivate' : 'common:actions.activate')}
-                    </Menu.Item>
-                  </Menu.Content>
-                </Menu.Positioner>
-              </Portal>
-            </Menu.Root>
+            {!managed && <>
+              <Button size="sm" onClick={() => setEditing(true)} aria-label={t('common:actions.edit')}><LuPencil /><Text as="span" hideBelow="md">{t('common:actions.edit')}</Text></Button>
+              <Menu.Root positioning={{ placement: 'bottom-end' }}>
+                <Menu.Trigger asChild>
+                  <IconButton size="sm" variant="outline" aria-label={t('common:actions.more')}><LuEllipsis /></IconButton>
+                </Menu.Trigger>
+                <Portal>
+                  <Menu.Positioner>
+                    <Menu.Content>
+                      <Menu.Item value="status" colorPalette={active ? 'red' : undefined} onSelect={() => { status.reset(); setConfirming(true); }}>
+                        {active ? <LuPowerOff /> : <LuPower />}{t(active ? 'common:actions.deactivate' : 'common:actions.activate')}
+                      </Menu.Item>
+                    </Menu.Content>
+                  </Menu.Positioner>
+                </Portal>
+              </Menu.Root>
+            </>}
           </HStack>
         )}
       />

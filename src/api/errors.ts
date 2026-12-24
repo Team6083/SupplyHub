@@ -1,8 +1,31 @@
 import { apiErrorMessage, ApiError, resolveUiLocale } from '@team6083/ui';
 import i18next, { type TFunction } from 'i18next';
+import { AuditObjectType } from './partbook/generated/model';
 import { isVersionConflict } from './versioned';
 
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+
+const BLOCKER_TYPES: ReadonlySet<unknown> = new Set(Object.values(AuditObjectType));
+
+/**
+ * One sentence per entry of `details.blockers` of a 409 blocked_by_dependency: the total and the labels of the sample
+ * (never ids). Malformed entries and unknown object types are left out.
+ */
+function blockerSentences(t: TFunction, blockers: unknown): string[] {
+  if (!Array.isArray(blockers)) return [];
+  return blockers.flatMap((b: unknown): string[] => {
+    const { objectType, count, sample } = (b ?? {}) as Record<string, unknown>;
+    const total = num(count);
+    if (!BLOCKER_TYPES.has(objectType) || total === undefined || !Number.isInteger(total) || total < 1) return [];
+    const labels = (Array.isArray(sample) ? sample : []).slice(0, 5).flatMap((s: unknown): string[] => {
+      const label = (s as { label?: unknown } | null)?.label;
+      return typeof label === 'string' && label.trim() ? [label] : [];
+    });
+    const sentence = t(`errors:blockers.${objectType as AuditObjectType}`, { count: total });
+    if (labels.length === 0) return [t('errors:blockers.unlisted', { sentence })];
+    return [t(`errors:blockers.${total > labels.length ? 'truncated' : 'listed'}`, { sentence, labels: labels.join(t('errors:blockers.separator')) })];
+  });
+}
 
 /** The collision a 409 duplicate names: the first of `details.fields` (the field in conflict), as a translation key part. */
 function duplicateField(details: Record<string, unknown>): string | undefined {
@@ -12,8 +35,8 @@ function duplicateField(details: Record<string, unknown>): string | undefined {
 }
 
 /**
- * Localized text for an error. Domain codes the UI package does not know (invalid_variant, in_use with its counts,
- * duplicate with its field, unit and value codes) have texts in errors.json; the standard codes, network failures and
+ * Localized text for an error. Domain codes the UI package does not know (invalid_variant, blocked_by_dependency with
+ * what blocks, duplicate with its field, unit and value codes) have texts in errors.json; the standard codes, network failures and
  * unknown codes use the package's texts (`standard` is `useApiErrorMessage()`). 428 if_match_required is a bug of
  * this app and gets the generic message.
  */
@@ -24,6 +47,9 @@ export function errorMessage(t: TFunction, err: unknown, standard: (e: unknown) 
   const d = err.details;
   const value = typeof d.value === 'string' ? d.value : undefined;
   switch (err.code) {
+    case 'blocked_by_dependency':
+      return [t('errors:codes.blocked_by_dependency'), ...blockerSentences(t, d.blockers)].join(' ');
+    // The older API's spelling of blocked_by_dependency, kept while it may still be deployed.
     case 'in_use': {
       // The counts of what stops the change: supplier parts (a unit change) or manufacturer/supplier parts (a lost role).
       const parts = [

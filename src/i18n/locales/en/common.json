@@ -56,5 +56,6 @@
     "next": "Next page",
     "page": "Page {{page}}"
   },
+  "managedInGit": "Managed in git",
   "noMatches": "No matches"
 }

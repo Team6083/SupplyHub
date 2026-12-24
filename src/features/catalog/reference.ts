@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import {
   useGetCategoryParameters,
   useGetCompany,
+  useGetExternalSource,
   useGetPart,
   useListCategories,
   useListParameterTemplates,
@@ -23,6 +24,11 @@ export const useUnits = () => {
   const q = useListUnits({ query: REFERENCE });
   return { ...q, units: useMemo(() => q.data?.items ?? [], [q.data]) };
 };
+
+/** The external source that manages a record (for the URL of its files); off without a name. */
+export const useExternalSource = (name: string | undefined) =>
+  // The generated client does not encode path parameters.
+  useGetExternalSource(encodeURIComponent(name ?? ''), { query: { ...REFERENCE, enabled: !!name } });
 
 /** All parameter templates, with a lookup by id. */
 export const useTemplates = () => {

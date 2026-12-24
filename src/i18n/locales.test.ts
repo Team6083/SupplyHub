@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError, apiErrorMessage } from '@team6083/ui';
-import { ErrorBodyCode, FieldErrorCode } from '../api/partbook/generated/model';
+import { AuditObjectType, ErrorBodyCode, FieldErrorCode } from '../api/partbook/generated/model';
 import { resources } from './index';
 
 function keys(obj: unknown, prefix = ''): string[] {
@@ -67,8 +67,15 @@ describe('partbook error codes', () => {
       expect(Object.values(FieldErrorCode).filter((c) => !fields.includes(c))).toEqual([]);
     }
   });
+  it('has a text for every object type that can block a change', () => {
+    const types = Object.values(AuditObjectType).sort();
+    for (const lng of Object.values(resources)) {
+      expect(types.filter((k) => !baseKeys(lng.errors.blockers).includes(k))).toEqual([]);
+    }
+  });
   it('keeps the shared codes generic (not specific to one object)', () => {
     expect(resources.en.errors.codes.duplicate).not.toMatch(/company/i);
     expect(resources.en.errors.codes.in_use).not.toMatch(/company/i);
+    expect(resources.en.errors.codes.blocked_by_dependency).not.toMatch(/company/i);
   });
 });

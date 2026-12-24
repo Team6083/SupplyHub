@@ -41,7 +41,7 @@ Add an **Audience** mapper to the dedicated scope of `supplyhub-web` (*Client sc
 
 Create partbook's client roles on `partbook-api` (for example `user`, `maintainer`, `admin`) and assign each role the token should carry to the **dedicated scope** of `supplyhub-web` (*Scope -> Assign role*). With Full scope allowed off, a role that is not assigned there never appears in the token. Then grant the roles to users or groups.
 
-partbook reads them with its role settings, for example `ALLOWED_ROLES=partbook-api:user`, `MAINTAINER_ROLES=partbook-api:maintainer`, `ADMIN_ROLES=partbook-api:admin` (the `client:role` notation). A user without any of these roles gets `403 missing_role`, and SupplyHub shows "No access to the part catalog" for the part catalog section while the rest of the app keeps working. Maintainers and admins can change data; everyone else with access can read.
+partbook reads them with its role settings, for example `ALLOWED_ROLES=partbook-api:user`, `MAINTAINER_ROLES=partbook-api:maintainer`, `ADMIN_ROLES=partbook-api:admin` (the `client:role` notation). For a user without any of these roles `GET /me` answers `allowed: false` (older partbook versions: `403 missing_role`) and every other endpoint `403 missing_role`; SupplyHub shows "No access to the part catalog" for the part catalog section while the rest of the app keeps working. Maintainers and admins can change data; everyone else with access can read.
 
 ## 4. Token lifetimes
 
@@ -58,4 +58,4 @@ The browser calls each backend directly, so each backend's CORS setting must lis
 
 - Sign in; the account menu in the header shows your name.
 - In the browser's network tab, calls to partbook carry `Authorization: Bearer ...`. Decode the token: `aud` contains `partbook-api`, and `resource_access.partbook-api.roles` lists the roles you expect.
-- A 401 on every call means the audience or issuer does not match partbook's `OIDC_AUDIENCE` / `OIDC_ISSUER`; a 403 `missing_role` means the role is not in the token (check section 3).
+- A 401 on every call means the audience or issuer does not match partbook's `OIDC_AUDIENCE` / `OIDC_ISSUER`; `allowed: false` from `GET /me` or a 403 `missing_role` means the role is not in the token (check section 3).

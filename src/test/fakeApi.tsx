@@ -12,6 +12,15 @@ export type Routes = Record<string, Handler | unknown>;
 
 const STATUS = Symbol('status');
 
+/** A GET /me answer of an allowed user; the roles follow the flags. */
+export function meAnswer({ isMaintainer = false, isAdmin = false, ...over }: Record<string, unknown> = {}) {
+  const roles = ['user', ...(isMaintainer ? ['maintainer'] : []), ...(isAdmin ? ['admin'] : [])];
+  return { sub: 's', name: 'Mia', email: 'mia@example.org', roles, allowed: true, isMaintainer, isAdmin, ...over };
+}
+
+/** The answer for a user without access (the older API answers 403 missing_role instead). */
+export const noAccessAnswer = (over: Record<string, unknown> = {}) => meAnswer({ email: null, roles: [], allowed: false, ...over });
+
 /** A route result that answers with an API error envelope. */
 export function apiError(status: number, code: string, details?: Record<string, unknown>) {
   return { [STATUS]: status, error: { code, message: code, details } };
