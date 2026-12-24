@@ -144,5 +144,39 @@
     "min": "{{name}} ≥ {{value}}",
     "max": "{{name}} ≤ {{value}}",
     "withoutSubcategories": "Without subcategories"
+  },
+  "suggest": {
+    "button": "Suggest a change",
+    "intro": "This part is managed in git, and the form is filled from its file there. Nothing is saved here: you take the change to git.",
+    "notLive": "The file has changes that are not live yet. The form shows the file.",
+    "unreadable": "The file could not be read. It may have moved, or the repository may be private.",
+    "openFile": "Open the file",
+    "wrongKey": "The file at this path belongs to another record. It may have been changed in git recently.",
+    "appNotLoaded": "This part of the app could not be loaded. Reload the page and try again.",
+    "categoryNote": "Only categories of the same git source can be chosen.",
+    "parametersNote": "Only parameters of the same git source can be filled in. Leave one empty for no own value.",
+    "unknownTemplate": "Not in the app yet.",
+    "review": "Review change",
+    "back": "Back",
+    "changes": "Changes to the file",
+    "noChanges": "Nothing was changed, so there is nothing to take to git.",
+    "notSaved": "Nothing has been saved here. The change shows up only after it has been merged in git.",
+    "download": "Download patch",
+    "copyPatch": "Copy patch",
+    "howTo": "At the root of your clone of the repository, with the downloaded file there, run this command. Then commit on a branch and open a pull request.",
+    "copyCommand": "Copy command",
+    "subfolder": "If the source is a folder inside the repository, add --directory=<folder> after “git apply”.",
+    "manualTitle": "No local clone? Copy the new content to GitHub",
+    "manualWarning": "This replaces the whole file, so check the diff on GitHub before you propose it.",
+    "copyContent": "1. Copy new content",
+    "openGithub": "2. Open GitHub and replace everything",
+    "copied": "Copied.",
+    "copyFailed": "Copying did not work. Select the text below and copy it yourself.",
+    "fileErrors": {
+      "syntax": "The file is not valid YAML, so it cannot be edited here.",
+      "layout": "The file uses a layout that cannot be edited here, such as anchors or several documents.",
+      "field": "The file holds a value this form cannot read, so it cannot be edited here.",
+      "unsafe": "This change could not be written into the file safely. Edit the file in git instead."
+    }
   }
 }

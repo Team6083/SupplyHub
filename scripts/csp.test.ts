@@ -33,7 +33,7 @@ describe('buildCsp', () => {
         "default-src 'none'",
         "script-src 'self' https://static.cloudflareinsights.com",
         "style-src 'self' 'unsafe-inline'",
-        "connect-src 'self' https://partbook.example.org https://sso.example.org https://cloudflareinsights.com",
+        "connect-src 'self' https://partbook.example.org https://sso.example.org https://raw.githubusercontent.com https://cloudflareinsights.com",
         "img-src 'self' https:",
         "font-src 'self'",
         "frame-ancestors 'none'",
@@ -52,7 +52,7 @@ describe('buildCsp', () => {
   });
   it('dedupes identical origins', () => {
     const csp = buildCsp({ ...config, oidc: { ...config.oidc, authority: 'https://partbook.example.org/auth' } });
-    expect(csp).toContain("connect-src 'self' https://partbook.example.org https://cloudflareinsights.com;");
+    expect(csp).toContain("connect-src 'self' https://partbook.example.org https://raw.githubusercontent.com https://cloudflareinsights.com;");
   });
 });
 

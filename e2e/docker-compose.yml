@@ -69,6 +69,10 @@ services:
       ADMIN_ROLES: partbook-api:admin
       # The browser calls partbook directly from the SPA's origin.
       CORS_ALLOWED_ORIGINS: http://localhost:18173
+      # One external source, applied by the tests (e2e/support/source.ts). Its URL is never opened: the tests
+      # answer the requests for its files themselves.
+      EXTERNAL_SOURCES: sample=https://github.com/example-org/parts/blob/main
+      EXTERNAL_SOURCE_APPLY_ROLES: partbook-api:external-source-apply
     depends_on:
       mongo:
         condition: service_healthy

@@ -61,7 +61,7 @@ npx wrangler deploy -c wrangler.generated.jsonc
 
 ### Headers
 
-`dist/_headers` sets, for every path: a CSP starting from `default-src 'none'` with `connect-src` listing `'self'`, **every** `apis.*.baseUrl` origin, the OIDC authority's origin and Cloudflare Web Analytics; `style-src 'self' 'unsafe-inline'` (the UI library injects styles); `X-Content-Type-Options`, `Referrer-Policy` and `Permissions-Policy`. `/assets/*` is cached immutably for one year; `/`, `/index.html`, `/config.json` and `/version.json` are `Cache-Control: no-cache`. Check a deployment with `curl -I https://app.example.org/` and `curl -I https://app.example.org/config.json`.
+`dist/_headers` sets, for every path: a CSP starting from `default-src 'none'` with `connect-src` listing `'self'`, **every** `apis.*.baseUrl` origin, the OIDC authority's origin, `https://raw.githubusercontent.com` (the "Suggest a change" form of a part managed in a GitHub repository reads the part's file from there) and Cloudflare Web Analytics; `style-src 'self' 'unsafe-inline'` (the UI library injects styles); `X-Content-Type-Options`, `Referrer-Policy` and `Permissions-Policy`. `/assets/*` is cached immutably for one year; `/`, `/index.html`, `/config.json` and `/version.json` are `Cache-Control: no-cache`. Check a deployment with `curl -I https://app.example.org/` and `curl -I https://app.example.org/config.json`.
 
 ## Other build variables
 

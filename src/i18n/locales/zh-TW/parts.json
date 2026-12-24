@@ -143,5 +143,39 @@
     "min": "{{name}} ≥ {{value}}",
     "max": "{{name}} ≤ {{value}}",
     "withoutSubcategories": "不含子分類"
+  },
+  "suggest": {
+    "button": "提出修改",
+    "intro": "這個零件由 git 管理，表單內容來自 git 裡的檔案。這裡不會儲存任何東西，請自行把修改帶到 git。",
+    "notLive": "檔案裡有尚未生效的變更。表單顯示的是檔案內容。",
+    "unreadable": "無法讀取檔案。檔案可能已經移動，或是這個儲存庫不公開。",
+    "openFile": "開啟檔案",
+    "wrongKey": "這個路徑的檔案屬於另一筆資料，可能最近在 git 裡改過。",
+    "appNotLoaded": "無法載入這部分功能。請重新整理頁面後再試一次。",
+    "categoryNote": "只能選擇同一個 git 來源的分類。",
+    "parametersNote": "只能填寫同一個 git 來源的參數。留空代表沒有自己的值。",
+    "unknownTemplate": "系統裡還沒有這個參數。",
+    "review": "檢視修改",
+    "back": "返回",
+    "changes": "檔案的變更",
+    "noChanges": "沒有任何修改，不需要帶到 git。",
+    "notSaved": "這裡沒有儲存任何東西。修改要在 git 合併之後才會出現。",
+    "download": "下載 patch",
+    "copyPatch": "複製 patch",
+    "howTo": "把下載的檔案放到儲存庫本機副本的根目錄，在那裡執行這個指令，接著在分支上 commit 並開 pull request。",
+    "copyCommand": "複製指令",
+    "subfolder": "如果資料來源是儲存庫裡的某個資料夾，請在「git apply」後面加上 --directory=<資料夾>。",
+    "manualTitle": "沒有本機副本？把新內容複製到 GitHub",
+    "manualWarning": "這樣會取代整個檔案，提出前請先在 GitHub 上確認差異。",
+    "copyContent": "1. 複製新內容",
+    "openGithub": "2. 開啟 GitHub 並全部取代",
+    "copied": "已複製。",
+    "copyFailed": "無法複製。請選取下面的文字後自行複製。",
+    "fileErrors": {
+      "syntax": "這個檔案不是有效的 YAML，無法在這裡編輯。",
+      "layout": "這個檔案使用了這裡無法編輯的寫法，例如 anchor 或多份文件。",
+      "field": "這個檔案裡有表單讀不懂的值，無法在這裡編輯。",
+      "unsafe": "無法安全地把這個修改寫進檔案。請直接在 git 裡編輯。"
+    }
   }
 }

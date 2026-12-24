@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { FormField } from '../../components/ui/field';
 import { useFieldError } from '../../components/ui/form';
 import { SelectField } from '../../components/ui/select';
+import type { Category } from '../../api/partbook/generated/model';
 import { CategoryPicker } from './CategoryPicker';
 import { TRACKING_MODES, type PartValues } from './partForm';
 import { useCategories, useUnits } from '../catalog/reference';
@@ -15,14 +16,19 @@ interface Props {
   categoryLocked?: boolean;
   /** The helper text of the locked category field, when not the default one. */
   categoryHelp?: string;
+  /** The categories to choose from, when not all of them. */
+  categories?: readonly Category[];
+  /** Helper text of the category field while it can be changed. */
+  categoryNote?: string;
 }
 
 const FLAGS = ['isTemplate', 'isVirtual', 'isPurchaseable', 'isAssembly'] as const;
 
 /** The fields of a part itself (not its parameters), shared by creating and editing. */
-export function PartFields({ form, categoryLocked = false, categoryHelp }: Props) {
+export function PartFields({ form, categoryLocked = false, categoryHelp, categories: offered, categoryNote }: Props) {
   const { t } = useTranslation('parts');
-  const { categories } = useCategories();
+  const all = useCategories();
+  const categories = offered ?? all.categories;
   const { units } = useUnits();
   const fieldError = useFieldError();
   const err = form.formState.errors;
@@ -33,14 +39,16 @@ export function PartFields({ form, categoryLocked = false, categoryHelp }: Props
         <CategoryPicker
           label={t('category')} required categories={categories} value={field.value} onChange={field.onChange} onBlur={field.onBlur}
           disabled={categoryLocked} errorText={fieldError(err.categoryId)} placeholder={t('chooseCategory')}
-          helperText={categoryLocked ? (categoryHelp ?? t('categoryLocked')) : undefined}
+          helperText={categoryLocked ? (categoryHelp ?? t('categoryLocked')) : categoryNote}
         />
       )} />
       <SimpleGrid columns={{ base: 1, md: 2 }} gap="3">
         <Controller control={form.control as Control<PartValues>} name="unit" render={({ field }) => (
           <SelectField
             label={t('unit')} name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur}
-            errorText={fieldError(err.unit)} placeholder={t('pieces')} options={units.map((u) => ({ value: u.symbol, label: u.symbol }))}
+            errorText={fieldError(err.unit)} placeholder={t('pieces')}
+            // A unit written some other way (a source file may use an alias) stays chosen as it is.
+            options={[...new Set([...units.map((u) => u.symbol), ...(field.value ? [field.value] : [])])]}
           />
         )} />
         <Controller control={form.control as Control<PartValues>} name="trackingMode" render={({ field }) => (

@@ -24,6 +24,10 @@
         {
           "name": "admin",
           "description": "partbook admin (ADMIN_ROLES=partbook-api:admin)"
+        },
+        {
+          "name": "external-source-apply",
+          "description": "May apply external sources (EXTERNAL_SOURCE_APPLY_ROLES=partbook-api:external-source-apply)"
         }
       ]
     }
@@ -76,6 +80,32 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "parts-sync",
+      "name": "Sync job of the external source (test only)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "e2e-sync-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "protocolMappers": [
+        {
+          "name": "partbook-api audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "partbook-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
     }
   ],
   "clientScopeMappings": {
@@ -86,6 +116,12 @@
           "user",
           "maintainer",
           "admin"
+        ]
+      },
+      {
+        "client": "parts-sync",
+        "roles": [
+          "external-source-apply"
         ]
       }
     ]
@@ -145,6 +181,16 @@
           "temporary": false
         }
       ]
+    },
+    {
+      "username": "service-account-parts-sync",
+      "enabled": true,
+      "serviceAccountClientId": "parts-sync",
+      "clientRoles": {
+        "partbook-api": [
+          "external-source-apply"
+        ]
+      }
     }
   ]
 }

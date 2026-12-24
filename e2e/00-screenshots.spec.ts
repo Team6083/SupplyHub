@@ -2,6 +2,7 @@ import { devices, expect, test, type Browser, type Page } from '@playwright/test
 import { expectSignedIn } from './support/app';
 import { openWithToken, partbookAs } from './support/api';
 import { storageStatePath, type UserKey } from './support/env';
+import { applySource, serveSourceFile, SOURCE_PART_NAME } from './support/source';
 
 /*
  * Screenshots of every page and the main dialogs and pickers, desktop and phone, saved to e2e/screenshots/ (git-ignored)
@@ -199,6 +200,29 @@ for (const viewport of ['desktop', 'phone'] as const) {
       await shot(page, 'parts-sidebar-panel');
       await page.getByRole('button', { name: 'Pin category sidebar' }).click();
     }
+
+    // A part managed in git: the suggested change, as a form and as a diff.
+    const managedId = await applySource(await (await import('@playwright/test')).request.newContext());
+    await serveSourceFile(context);
+    await page.goto(`/parts/${managedId}`);
+    await ready(page, SOURCE_PART_NAME);
+    await expect(page.getByRole('button', { name: 'Suggest a change' })).toBeVisible();
+    await shot(page, 'part-managed');
+    await page.getByRole('button', { name: 'Suggest a change' }).click();
+    const suggest = page.getByRole('dialog', { name: 'Suggest a change' });
+    await expect(suggest.getByLabel('Width', { exact: true })).toHaveValue('20');
+    // The dialog's body scrolls: the top and the end of each step.
+    await shot(page, 'suggest-form');
+    await suggest.getByLabel('Width', { exact: true }).fill('25');
+    await suggest.getByLabel('Finish').scrollIntoViewIfNeeded();
+    await shot(page, 'suggest-form-parameters');
+    await suggest.getByLabel('Finish').selectOption('Anodised');
+    await suggest.getByRole('button', { name: 'Review change' }).click();
+    await expect(suggest.getByRole('region', { name: 'Changes to the file' })).toContainText('+    value: 25');
+    await shot(page, 'suggest-diff');
+    await suggest.getByRole('button', { name: '1. Copy new content' }).scrollIntoViewIfNeeded();
+    await shot(page, 'suggest-diff-end');
+    await page.keyboard.press('Escape');
 
     await page.goto('/nothing-here');
     await ready(page, 'Page not found');

@@ -18,6 +18,7 @@ import { useCategories } from '../catalog/reference';
 import { categoryPath } from './categories';
 import { PartCreateDialog } from './PartCreateDialog';
 import { PartEditDialog } from './PartEditForm';
+import { SuggestChange } from './SuggestChange';
 
 interface Props {
   part: Part;
@@ -51,9 +52,10 @@ export function PartSummary({ part, reload, parameterEditorOpen }: Props) {
       <TitleBar
         css={levelBadges} level={1} title={part.name} after={<HStack gap="2" wrap="wrap"><StatusBadge status={part.status} /><ManagedBadge record={part} link /><PartFlags part={part} /></HStack>}
         description={part.description}
-        end={canWrite && (!managed || part.isTemplate) && (
+        end={canWrite && (
           <HStack gap="2">
             {part.isTemplate && <Button size="sm" variant="outline" onClick={() => setCreatingVariant(true)} aria-label={t('newVariant')}><LuGitBranch /><Text as="span" hideBelow="md">{t('newVariant')}</Text></Button>}
+            {managed && <SuggestChange part={part} />}
             {!managed && <>
               <Button size="sm" onClick={() => setEditing(true)} aria-label={t('common:actions.edit')}><LuPencil /><Text as="span" hideBelow="md">{t('common:actions.edit')}</Text></Button>
               <Menu.Root positioning={{ placement: 'bottom-end' }}>

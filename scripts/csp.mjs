@@ -6,6 +6,9 @@
 const CF_INSIGHTS_SCRIPT = 'https://static.cloudflareinsights.com';
 const CF_INSIGHTS_CONNECT = 'https://cloudflareinsights.com';
 
+// Where the "Suggest a change" form of an externally managed part reads the part's file (public, sent without any token).
+const GITHUB_RAW = 'https://raw.githubusercontent.com';
+
 // Anything that reaches the CSP must be a plain https origin. url.origin alone is not enough:
 // the URL parser accepts ';', ',', '*' and "'" in a host, which would add directives, split the
 // header or create wildcard sources.
@@ -53,8 +56,8 @@ export function buildCsp(config) {
     // The UI library injects <style> elements at runtime (CSS-in-JS / CSS variables). A static
     // host cannot issue per-response nonces, so inline styles must be allowed.
     ['style-src', ["'self'", "'unsafe-inline'"]],
-    // config.json and version.json ('self'), every backend API, the OIDC discovery/token/userinfo endpoints, CF analytics.
-    ['connect-src', unique(["'self'", ...apis, authority, CF_INSIGHTS_CONNECT])],
+    // config.json and version.json ('self'), every backend API, the OIDC discovery/token/userinfo endpoints, source files, CF analytics.
+    ['connect-src', unique(["'self'", ...apis, authority, GITHUB_RAW, CF_INSIGHTS_CONNECT])],
     // A person's picture comes from the OIDC `picture` claim, whose host is up to the identity provider.
     ['img-src', ["'self'", 'https:']],
     ['font-src', ["'self'"]],

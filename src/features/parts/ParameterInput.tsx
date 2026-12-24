@@ -28,12 +28,15 @@ export function ParameterInput({ template, units, value, onChange, placeholder, 
   const { t } = useTranslation('parts');
   const name = label ?? template.name;
   const common = { required, errorText, disabled };
+  // A value from elsewhere (a source file) that is not among the options is offered too, so that it shows.
+  const withCurrent = <T extends string | { value: string; label: string }>(options: readonly T[], current: string) =>
+    !current || options.some((o) => (typeof o === 'string' ? o : o.value) === current) ? [...options] : [...options, current];
 
   if (template.type === 'choice') {
     return (
       <SelectField
         {...common} label={name} value={value.value} onChange={(v) => onChange({ ...value, value: v })}
-        placeholder={placeholder ?? ''} options={template.choices}
+        placeholder={placeholder ?? ''} options={withCurrent(template.choices, value.value)}
       />
     );
   }
@@ -41,7 +44,7 @@ export function ParameterInput({ template, units, value, onChange, placeholder, 
     return (
       <SelectField
         {...common} label={name} value={value.value} onChange={(v) => onChange({ ...value, value: v })}
-        placeholder={placeholder ?? ''} options={[{ value: 'true', label: t('boolean.true') }, { value: 'false', label: t('boolean.false') }]}
+        placeholder={placeholder ?? ''} options={withCurrent([{ value: 'true', label: t('boolean.true') }, { value: 'false', label: t('boolean.false') }], value.value)}
       />
     );
   }
@@ -60,7 +63,7 @@ export function ParameterInput({ template, units, value, onChange, placeholder, 
       {unitOptions.length > 0 && (
         <SelectField
           aria-label={t('unitOf', { name })} value={value.unit || template.unit || ''} onChange={(v) => onChange({ ...value, unit: v })}
-          disabled={disabled} options={unitOptions.map((u) => u.symbol)}
+          disabled={disabled} options={withCurrent(unitOptions.map((u) => u.symbol), value.unit)} w="28"
         />
       )}
     </HStack>
