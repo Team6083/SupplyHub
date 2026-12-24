@@ -1,4 +1,4 @@
-import { Button, Stack, Text } from '@chakra-ui/react';
+import { Button, HStack, Stack, Text } from '@chakra-ui/react';
 import { DataTable, EmptyState, TitleBar, toaster, type DataColumn, type RowAction } from '@team6083/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -14,6 +14,7 @@ import { ShowInactiveSwitch } from '../catalog/ShowInactiveSwitch';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { ListSkeleton } from '../../components/PageStates';
 import { CompanyLink, ExternalUrl, StatusBadge } from '../catalog/display';
+import { isManaged, ManagedBadge } from '../catalog/ManagedBadge';
 import { useCompanyLookup } from '../catalog/reference';
 import { ManufacturerPartDialog, SupplierPartDialog } from './PartLinkDialogs';
 import { supplierPartPrefill } from './partLinkForms';
@@ -47,15 +48,20 @@ export function ManufacturerPartsSection({ part }: { part: Part }) {
     { key: 'company', header: t('manufacturer'), priority: 'primary', cell: (m) => <CompanyLink id={m.companyId} /> },
     { key: 'mpn', header: t('mpn'), cell: (m) => m.mpn },
     { key: 'url', header: t('url'), priority: 'secondary', cell: (m) => (m.url ? <ExternalUrl url={m.url} label={t('openUrl')} /> : null) },
-    { key: 'status', header: t('statusLabel'), cell: (m) => <StatusBadge status={m.status} /> },
+    { key: 'status', header: t('statusLabel'), cell: (m) => <HStack gap="2" wrap="wrap"><StatusBadge status={m.status} /><ManagedBadge record={m} link /></HStack> },
   ];
-  const actions = (m: ManufacturerPart): RowAction[] => [
-    { value: 'edit', icon: <LuPencil />, label: t('common:actions.edit'), disabled: lockedKeys.has(manufacturerPartKey(m.id)), onSelect: () => { write.reset(); setDialog({ id: m.id }); } },
-    ...(m.status === 'active' ? [{ value: 'addSupplierPart', icon: <LuStore />, label: t('addSupplierPartFrom'), onSelect: () => setSupplierFrom(m) }] : []),
-    m.status === 'active'
-      ? { value: 'deactivate', icon: <LuPowerOff />, disabled: lockedKeys.has(manufacturerPartKey(m.id)), label: t('common:actions.deactivate'), onSelect: () => write.mutate({ row: m, action: 'deactivate' }, { onSuccess: () => toaster.success({ title: t('deactivatedToast') }) }) }
-      : { value: 'activate', icon: <LuPower />, disabled: lockedKeys.has(manufacturerPartKey(m.id)), label: t('common:actions.activate'), onSelect: () => write.mutate({ row: m, action: 'activate' }, { onSuccess: () => toaster.success({ title: t('activatedToast') }) }) },
-  ];
+  // A managed row is changed at its source; adding a supplier part for it creates a record of ours.
+  const actions = (m: ManufacturerPart): RowAction[] => {
+    const own = !isManaged(m);
+    const locked = lockedKeys.has(manufacturerPartKey(m.id));
+    return [
+      ...(own ? [{ value: 'edit', icon: <LuPencil />, label: t('common:actions.edit'), disabled: locked, onSelect: () => { write.reset(); setDialog({ id: m.id }); } }] : []),
+      ...(m.status === 'active' ? [{ value: 'addSupplierPart', icon: <LuStore />, label: t('addSupplierPartFrom'), onSelect: () => setSupplierFrom(m) }] : []),
+      ...(!own ? [] : [m.status === 'active'
+        ? { value: 'deactivate', icon: <LuPowerOff />, disabled: locked, label: t('common:actions.deactivate'), onSelect: () => write.mutate({ row: m, action: 'deactivate' }, { onSuccess: () => toaster.success({ title: t('deactivatedToast') }) }) }
+        : { value: 'activate', icon: <LuPower />, disabled: locked, label: t('common:actions.activate'), onSelect: () => write.mutate({ row: m, action: 'activate' }, { onSuccess: () => toaster.success({ title: t('activatedToast') }) }) }]),
+    ];
+  };
 
   return (
     <Stack gap="3" as="section" aria-label={t('manufacturerParts')}>
@@ -111,9 +117,9 @@ export function SupplierPartsSection({ part }: { part: Part }) {
     { key: 'pack', header: t('pack'), cell: (s) => `${s.packQuantity} ${s.packUnit ?? part.unit ?? t('pieces')}` },
     { key: 'mpn', header: t('manufacturerPart'), priority: 'secondary', cell: (s) => mpn(s.manufacturerPartId) },
     { key: 'url', header: t('url'), priority: 'secondary', cell: (s) => (s.url ? <ExternalUrl url={s.url} label={t('openUrl')} /> : null) },
-    { key: 'status', header: t('statusLabel'), cell: (s) => <StatusBadge status={s.status} /> },
+    { key: 'status', header: t('statusLabel'), cell: (s) => <HStack gap="2" wrap="wrap"><StatusBadge status={s.status} /><ManagedBadge record={s} link /></HStack> },
   ];
-  const actions = (s: SupplierPart): RowAction[] => [
+  const actions = (s: SupplierPart): RowAction[] => isManaged(s) ? [] : [
     { value: 'edit', icon: <LuPencil />, label: t('common:actions.edit'), disabled: lockedKeys.has(supplierPartKey(s.id)), onSelect: () => { write.reset(); setDialog({ id: s.id }); } },
     s.status === 'active'
       ? { value: 'deactivate', icon: <LuPowerOff />, disabled: lockedKeys.has(supplierPartKey(s.id)), label: t('common:actions.deactivate'), onSelect: () => write.mutate({ row: s, action: 'deactivate' }, { onSuccess: () => toaster.success({ title: t('deactivatedToast') }) }) }

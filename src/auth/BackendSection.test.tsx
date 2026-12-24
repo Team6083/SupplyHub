@@ -1,14 +1,13 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeAll, describe, expect, it } from 'vitest';
 import i18n from '../i18n';
-import { apiError, renderWithApi } from '../test/fakeApi';
+import { apiError, meAnswer as me, noAccessAnswer, renderWithApi } from '../test/fakeApi';
 import { BackendSection } from './BackendSection';
 import { isNoAccess, useBackendAccess, useCanWrite } from './useAccess';
 import { ApiError } from '@team6083/ui';
 
 beforeAll(() => i18n.changeLanguage('en'));
 
-const me = (over = {}) => ({ sub: 's', name: 'Mia', isMaintainer: false, isAdmin: false, ...over });
 const page = (routes: Record<string, unknown>) =>
   renderWithApi(<><p>page</p><BackendSection service="partbook"><p>section</p></BackendSection></>, routes);
 
@@ -23,6 +22,13 @@ describe('BackendSection', () => {
     await waitFor(() => expect(screen.queryByText('section')).toBeNull());
     expect(screen.getByText('page')).toBeTruthy();
     expect(screen.queryByText('No access to the part catalog')).toBeNull();
+  });
+
+  it('hides itself when /me says allowed: false', async () => {
+    const { qc } = page({ 'GET /me': noAccessAnswer() });
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
+    expect(screen.queryByText('section')).toBeNull();
+    expect(screen.getByText('page')).toBeTruthy();
   });
 
   it('shows an error with a retry for any other failure, and the section after a successful retry', async () => {
@@ -46,6 +52,14 @@ describe('useBackendAccess', () => {
     await waitFor(() => expect(screen.getByTestId('a').textContent).toBe('granted write=false/false'));
     unmount();
     renderWithApi(<Probe />, { 'GET /me': me({ isMaintainer: true }) });
+    await waitFor(() => expect(screen.getByTestId('a').textContent).toBe('granted write=true/true'));
+  });
+  it.each([false, true])('is denied on allowed: false, whatever isMaintainer (%s) says', async (isMaintainer) => {
+    renderWithApi(<Probe />, { 'GET /me': noAccessAnswer({ isMaintainer }) });
+    await waitFor(() => expect(screen.getByTestId('a').textContent).toBe('denied'));
+  });
+  it('grants an answer of the older API, which has no allowed, email or roles', async () => {
+    renderWithApi(<Probe />, { 'GET /me': { sub: 's', name: 'Mia', isMaintainer: true, isAdmin: false } });
     await waitFor(() => expect(screen.getByTestId('a').textContent).toBe('granted write=true/true'));
   });
   it('is denied on 403 and no write is offered', async () => {

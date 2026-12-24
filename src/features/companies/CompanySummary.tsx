@@ -1,4 +1,4 @@
-import { Button, Card, Text } from '@chakra-ui/react';
+import { Button, Card, HStack, Text } from '@chakra-ui/react';
 import { FactList, TitleBar } from '@team6083/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +7,7 @@ import type { Company } from '../../api/partbook/generated/model';
 import { useCanWrite } from '../../auth/useAccess';
 import { AliasList } from '../../components/AliasList';
 import { ExternalUrl } from '../catalog/display';
+import { isManaged, ManagedBadge } from '../catalog/ManagedBadge';
 import { CompanyDialog } from './CompanyForm';
 import { CompanyRoles } from './CompanyRoles';
 
@@ -18,9 +19,9 @@ export function CompanySummary({ company: c, reload }: { company: Company; reloa
   return (
     <>
       <TitleBar
-        level={1} title={c.name} after={<CompanyRoles company={c} />}
+        level={1} title={c.name} after={<HStack gap="2" wrap="wrap"><CompanyRoles company={c} /><ManagedBadge record={c} link /></HStack>}
         description={c.description}
-        end={canEdit && <Button size="sm" variant="outline" onClick={() => setEditing(true)}><LuPencil />{t('common:actions.edit')}</Button>}
+        end={canEdit && !isManaged(c) && <Button size="sm" variant="outline" onClick={() => setEditing(true)}><LuPencil />{t('common:actions.edit')}</Button>}
       />
       <Card.Root>
         <Card.Body>

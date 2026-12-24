@@ -8,8 +8,8 @@ const ME_STALE_MS = 5 * 60_000;
 /**
  * What one backend says about the signed-in user, from its own GET /me:
  * - granted: the backend can be used; write actions are offered only when it says the user may write;
- * - denied: the backend answered 403 (missing_role or forbidden): the user has no access to it, so the sections that
- *   show its data hide themselves and the rest of the app keeps working;
+ * - denied: its /me said `allowed: false` (an older version answers 403 missing_role or forbidden instead): the user
+ *   has no access to it, so the sections that show its data hide themselves and the rest of the app keeps working;
  * - error: any other failure (network, 5xx): the section shows the error with a retry.
  * The server stays the authority: a 403 on a write is shown as an error whatever this says.
  */
@@ -27,6 +27,8 @@ export function isNoAccess(err: unknown): boolean {
 /** Partbook: its GET /me; maintainers (admins count as maintainers) may write. */
 function usePartbookAccess(): BackendAccess {
   const q = useGetMe({ query: { staleTime: ME_STALE_MS } });
+  // Only an explicit false denies: the older API has no `allowed` and answers 403 instead.
+  if (q.data?.allowed === false) return { status: 'denied' };
   if (q.data) return { status: 'granted', canWrite: q.data.isMaintainer };
   if (q.error) return isNoAccess(q.error) ? { status: 'denied' } : { status: 'error', error: q.error, retry: () => void q.refetch() };
   return { status: 'pending' };

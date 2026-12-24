@@ -2,7 +2,8 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
-import { apiError, renderWithApi } from '../test/fakeApi';
+import { chooseMenuItem, openRowMenu, rowWith } from '../test/dataTable';
+import { apiError, meAnswer, noAccessAnswer, renderWithApi } from '../test/fakeApi';
 import { PartPage } from './PartPage';
 
 vi.mock('../auth/AuthGate', () => ({ useSession: () => ({ logout: () => undefined }) }));
@@ -21,7 +22,7 @@ const withLength = (version: number, value: string) => ({
 });
 
 const reference = {
-  'GET /me': { sub: 's', name: 'Mia', isMaintainer: true, isAdmin: false },
+  'GET /me': meAnswer({ isMaintainer: true }),
   'GET /categories': { items: [{ id: CAT, name: 'Screws', parentId: null, ancestorIds: [], version: 1, description: '', createdAt: at, updatedAt: at }] },
   [`GET /categories/${CAT}/parameters`]: { items: [{ templateId: TPL, required: false }] },
   'GET /parameter-templates': { items: [{ id: TPL, name: 'Length', type: 'number', unit: 'mm', choices: [], description: '', version: 1, createdAt: at, updatedAt: at }] },
@@ -176,6 +177,15 @@ describe('PartPage', () => {
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
   });
 
+  it('hides the catalog sections and the write actions when /me says allowed: false', async () => {
+    const { qc } = page({ 'GET /parts/p1': base, 'GET /me': noAccessAnswer() });
+    await screen.findByRole('heading', { name: 'M3 screw', level: 1 });
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
+    for (const name of ['Parameters', 'Manufacturer parts', 'Supplier parts']) expect(screen.queryByRole('region', { name })).toBeNull();
+    expect(screen.queryByText('No access to the part catalog')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+  });
+
   it('shows an error with a retry in the sections when /me fails otherwise, while the part still shows', async () => {
     page({ 'GET /parts/p1': base, 'GET /me': apiError(503, 'upstream_unavailable') });
     await screen.findByRole('heading', { name: 'M3 screw', level: 1 });
@@ -183,7 +193,7 @@ describe('PartPage', () => {
   });
 
   it('shows no write actions to a plain user', async () => {
-    page({ 'GET /parts/p1': base, 'GET /me': { sub: 's', name: 'P', isMaintainer: false, isAdmin: false } });
+    page({ 'GET /parts/p1': base, 'GET /me': meAnswer() });
     await screen.findByRole('heading', { name: 'M3 screw', level: 1 });
     for (const name of ['Edit', 'Deactivate', 'Add manufacturer part', 'Add supplier part']) expect(screen.queryByRole('button', { name })).toBeNull();
   });
@@ -191,5 +201,86 @@ describe('PartPage', () => {
   it('shows "not found" for an unknown part', async () => {
     page({ 'GET /parts/p1': apiError(404, 'not_found') });
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeTruthy();
+  });
+});
+
+describe('PartPage externally managed records', () => {
+  const managedBy = { source: 'my lib', key: 'm3', path: 'parts/M3 screw #1.yaml' };
+  const source = { 'GET /external-sources/my%20lib': { name: 'my lib', url: 'https://git.example.org/lib/blob/main', version: 1 } };
+  const m = (id: string, over = {}) => ({ id, version: 1, partId: 'p1', companyId: 'c1', mpn: id, url: null, description: '', status: 'active', ...over });
+  const s = (id: string, over = {}) => ({ id, version: 1, partId: 'p1', companyId: 'c1', manufacturerPartId: null, sku: id, url: null, packQuantity: '1', packUnit: null, description: '', status: 'active', ...over });
+  const company = { 'GET /companies/c1': { id: 'c1', version: 1, name: 'Acme', aliases: [], website: null, description: '', defaultCurrency: null, isSupplier: true, isManufacturer: true } };
+  const badges = () => screen.queryAllByText('Managed in git').map((e) => e.closest('[title]')!);
+
+  it('offers no edit, status or parameter change of a managed part, links to its file, and still adds parts of our own', async () => {
+    page({ 'GET /parts/p1': { ...withLength(7, '10'), managedBy }, ...source });
+    const link = await screen.findByRole('link', { name: 'Managed in git' });
+    expect(link.getAttribute('href')).toBe('https://git.example.org/lib/blob/main/parts/M3%20screw%20%231.yaml');
+    expect(link.getAttribute('title')).toBe(managedBy.path);
+    expect(await screen.findByText('10 mm')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Add manufacturer part' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add supplier part' })).toBeTruthy();
+  });
+
+  it('keeps "New variant" on a managed template part', async () => {
+    page({ 'GET /parts/p1': { ...base, isTemplate: true, managedBy }, 'GET /parts': { items: [], nextCursor: null }, ...source });
+    expect(await screen.findByRole('button', { name: 'New variant' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+  });
+
+  it('judges each manufacturer and supplier part on its own', async () => {
+    page({
+      'GET /parts/p1': { ...base, managedBy: null }, ...company, ...source,
+      'GET /parts/p1/manufacturer-parts': { items: [m('MPN-GIT', { managedBy }), m('MPN-OWN', { managedBy: null })] },
+      'GET /parts/p1/supplier-parts': { items: [s('SKU-GIT', { managedBy }), s('SKU-OWN')] },
+    });
+    await screen.findByText('SKU-OWN');
+    await screen.findByText('MPN-OWN');
+    await waitFor(() => expect(screen.getAllByRole('link', { name: 'Managed in git' })).toHaveLength(2));
+    expect(rowWith('MPN-GIT').textContent).toContain('Managed in git');
+    expect(rowWith('MPN-OWN').textContent).not.toContain('Managed in git');
+    // A managed supplier part has no action at all, so no menu button either.
+    expect(within(rowWith('SKU-GIT')).queryByRole('button', { name: 'More actions' })).toBeNull();
+    expect(await openRowMenu(rowWith('SKU-OWN'))).toEqual(['Edit', 'Deactivate']);
+    expect(await openRowMenu(rowWith('MPN-OWN'))).toEqual(['Edit', 'Add supplier part from this', 'Deactivate']);
+    expect(await openRowMenu(rowWith('MPN-GIT'))).toEqual(['Add supplier part from this']);
+    await chooseMenuItem('Add supplier part from this');
+    expect(await screen.findByRole('dialog', { name: /supplier part/i })).toBeTruthy();
+  });
+
+  it('has no row menu for an inactive managed manufacturer part', async () => {
+    page({ 'GET /parts/p1': base, ...company, ...source, 'GET /parts/p1/manufacturer-parts': { items: [m('MPN-GIT', { managedBy, status: 'inactive' })] } });
+    fireEvent.click(within(await screen.findByRole('region', { name: 'Manufacturer parts' })).getByRole('checkbox'));
+    await screen.findByText('MPN-GIT');
+    expect(within(rowWith('MPN-GIT')).queryByRole('button', { name: 'More actions' })).toBeNull();
+  });
+
+  it.each([
+    ['has no URL', { 'GET /external-sources/my%20lib': { name: 'my lib', url: null, version: 1 } }],
+    ['is not found', {}],
+    ['fails', { 'GET /external-sources/my%20lib': apiError(503, 'upstream_unavailable') }],
+  ])('shows the plain mark, with no error, when the source %s', async (_, routes) => {
+    const { calls, qc } = page({ 'GET /parts/p1': { ...base, managedBy }, ...routes });
+    await screen.findByRole('heading', { name: 'M3 screw', level: 1 });
+    await waitFor(() => expect(calls.some((c) => c.path === '/external-sources/my%20lib')).toBe(true));
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
+    expect(badges().map((b) => b.getAttribute('title'))).toEqual([managedBy.path]);
+    expect(screen.queryByRole('link', { name: 'Managed in git' })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it.each([['null', null], ['missing (the older API)', undefined]])('treats a part with managedBy %s as ours and asks for no source', async (_, value) => {
+    const { calls } = page({
+      'GET /parts/p1': { ...base, managedBy: value }, ...company,
+      'GET /parts/p1/supplier-parts': { items: [s('SKU-1', { managedBy: value })] },
+    });
+    expect(await screen.findByRole('button', { name: 'Edit' })).toBeTruthy();
+    await screen.findByText('SKU-1');
+    expect(await openRowMenu(rowWith('SKU-1'))).toEqual(['Edit', 'Deactivate']);
+    expect(badges()).toEqual([]);
+    expect(calls.some((c) => c.path.startsWith('/external-sources'))).toBe(false);
   });
 });

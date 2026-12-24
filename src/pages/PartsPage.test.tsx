@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
-import { apiError, renderWithApi } from '../test/fakeApi';
+import { apiError, meAnswer, renderWithApi } from '../test/fakeApi';
 import { PartsPage } from './PartsPage';
 
 vi.mock('../auth/AuthGate', () => ({ useSession: () => ({ logout: () => undefined }) }));
@@ -20,7 +20,7 @@ const part = (id: string, name: string) => ({
 });
 
 const reference = {
-  'GET /me': { sub: 's', name: 'Mia', isMaintainer: false, isAdmin: false },
+  'GET /me': meAnswer(),
   'GET /categories': { items: [category(CAT, 'Hardware', null, []), category(SUB, 'Screws', CAT, [CAT])] },
   [`GET /categories/${SUB}/parameters`]: { items: [{ templateId: TPL, required: false }] },
   [`GET /categories/${CAT}/parameters`]: { items: [] },
@@ -156,7 +156,19 @@ describe('PartsPage', () => {
     expect(screen.queryByRole('link', { name: /New part/ })).toBeNull();
   });
   it('offers New part to a maintainer', async () => {
-    page('/parts', { 'GET /parts': { items: [], nextCursor: null }, 'GET /me': { sub: 's', name: 'Mia', isMaintainer: true, isAdmin: false } });
+    page('/parts', { 'GET /parts': { items: [], nextCursor: null }, 'GET /me': meAnswer({ isMaintainer: true }) });
     expect(await screen.findByRole('link', { name: /New part/ })).toBeTruthy();
+  });
+});
+
+describe('PartsPage externally managed parts', () => {
+  it('marks them by name without asking for the source', async () => {
+    const managed = { ...part('p1', 'M3 screw'), managedBy: { source: 'lib', key: 'm3', path: 'parts/m3.yaml' } };
+    const { calls } = page('/parts', { 'GET /parts': { items: [managed, { ...part('p2', 'M4 screw'), managedBy: null }, part('p3', 'M5 screw')], nextCursor: null } });
+    const badge = await screen.findByTitle('parts/m3.yaml');
+    expect(badge.textContent).toBe('Managed in git');
+    expect(screen.getAllByText('Managed in git')).toHaveLength(1);
+    expect(screen.queryByRole('link', { name: 'Managed in git' })).toBeNull();
+    expect(calls.some((c) => c.path.startsWith('/external-sources'))).toBe(false);
   });
 });

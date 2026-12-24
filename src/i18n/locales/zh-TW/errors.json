@@ -10,11 +10,26 @@
     "invalid_variant": "範本零件與變體不允許這樣設定：變體沿用範本零件的分類、零件不能同時是範本與變體、已有變體的範本零件不能取消範本或更換分類。",
     "duplicate": "這個值已被使用。",
     "duplicate_value": "「{{value}}」已被使用。",
-    "in_use": "仍有其他資料依賴這筆資料，因此無法變更。"
+    "in_use": "仍有其他資料依賴這筆資料，因此無法變更。",
+    "blocked_by_dependency": "還有其他資料依賴這筆資料，因此無法變更。",
+    "managed_externally": "這筆資料由外部來源（git repo）管理，不能在這裡修改。",
+    "too_many_removals": "一次移除的項目太多。"
   },
   "inUse": {
     "supplierParts": "有 {{count}} 個供應商零件依賴它。",
     "manufacturerParts": "有 {{count}} 個製造商零件依賴它。"
+  },
+  "blockers": {
+    "category": "有 {{count}} 個分類依賴它",
+    "parameter_template": "有 {{count}} 個參數範本依賴它",
+    "part": "有 {{count}} 個零件依賴它",
+    "company": "有 {{count}} 間公司依賴它",
+    "manufacturer_part": "有 {{count}} 個製造商零件依賴它",
+    "supplier_part": "有 {{count}} 個供應商零件依賴它",
+    "listed": "{{sentence}}：{{labels}}。",
+    "truncated": "{{sentence}}：{{labels}}、…",
+    "unlisted": "{{sentence}}。",
+    "separator": "、"
   },
   "duplicateField": {
     "name": "已有名稱或別名為「{{value}}」的公司。",
@@ -28,6 +43,9 @@
     "too_long": "內容過長。",
     "surrounding_whitespace": "請移除開頭與結尾的空白。",
     "not_found": "這筆資料不存在。",
-    "duplicate": "這個值已被使用。"
+    "duplicate": "這個值已被使用。",
+    "too_short": "內容過短。",
+    "out_of_range": "數字超出允許的範圍。",
+    "unknown_field": "沒有這個欄位。"
   }
 }
