@@ -25,6 +25,7 @@ import { CategoryPicker } from '../features/parts/CategoryPicker';
 import { PartNumberMatches, usePartNumberMatches } from '../features/parts/PartNumberMatches';
 import { PartCreateDialog } from '../features/parts/PartCreateDialog';
 import { PartFlags, StatusBadge } from '../features/catalog/display';
+import { missingParameterIds } from '../features/parts/missingParameters';
 import { ManagedBadge } from '../features/catalog/ManagedBadge';
 import {
   activeFilterCount,
@@ -155,8 +156,8 @@ export function PartsPage({ creating = false, templatePart = null }: { creating?
         <Stack gap="1" align="start">
           <HStack gap="2">
             <RouteAnchor to={paths.part(p.id)}>{p.name}</RouteAnchor>
-            {p.missingParameters.length > 0 && (
-              <Text as="span" role="img" color="fg.warning" title={t('missingRequired', { count: p.missingParameters.length })} aria-label={t('missingRequired', { count: p.missingParameters.length })}><LuTriangleAlert /></Text>
+            {missingParameterIds(p).length > 0 && (
+              <Text as="span" role="img" color="fg.warning" title={t('missingRequired', { count: missingParameterIds(p).length })} aria-label={t('missingRequired', { count: missingParameterIds(p).length })}><LuTriangleAlert /></Text>
             )}
           </HStack>
           {p.description && <ClampedText text={p.description} lines={2} textStyle="sm" color="fg.muted" />}

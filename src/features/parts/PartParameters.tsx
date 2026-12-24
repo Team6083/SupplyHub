@@ -11,6 +11,7 @@ import { useLoadLatest } from '../../api/useLoadLatest';
 import { isVersionConflict, unlockConflict, useConflictLocked } from '../../api/versioned';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { isManaged } from '../catalog/ManagedBadge';
+import { missingParameterIds } from './missingParameters';
 import { ParameterInput } from './ParameterInput';
 import type { ParamInput } from './partForm';
 import { templateName, useCategoryTemplates, useTemplates, useUnits } from '../catalog/reference';
@@ -21,19 +22,20 @@ interface Row {
   value: string | null;
   unit: string | null;
   source: 'own' | 'template' | null;
-  required: boolean;
+  missing: boolean;
 }
 
 /** One row per template the part shows: the category's templates (also those without a value) and any other value. */
 function rowsOf(part: Part, categoryRows: ReturnType<typeof useCategoryTemplates>['rows'], byId: Map<string, ParameterTemplate>): Row[] {
   const eff = new Map(part.effectiveParameters.map((e) => [e.templateId, e]));
-  const rows: Row[] = categoryRows.map(({ template, required }) => {
+  const missing = new Set(missingParameterIds(part));
+  const rows: Row[] = categoryRows.map(({ template }) => {
     const e = eff.get(template.id);
-    return { templateId: template.id, template, value: e?.value ?? null, unit: e?.unit ?? null, source: e?.source ?? null, required };
+    return { templateId: template.id, template, value: e?.value ?? null, unit: e?.unit ?? null, source: e?.source ?? null, missing: missing.has(template.id) };
   });
   const listed = new Set(rows.map((r) => r.templateId));
   for (const e of part.effectiveParameters) {
-    if (!listed.has(e.templateId)) rows.push({ templateId: e.templateId, template: byId.get(e.templateId), value: e.value, unit: e.unit, source: e.source, required: false });
+    if (!listed.has(e.templateId)) rows.push({ templateId: e.templateId, template: byId.get(e.templateId), value: e.value, unit: e.unit, source: e.source, missing: false });
   }
   return rows;
 }
@@ -59,7 +61,7 @@ export function PartParameters({ part, reload, onEditingChange }: { part: Part; 
       cell: (r) => (
         <HStack gap="2" wrap="wrap">
           <span>{r.template?.name ?? templateName(byId, r.templateId)}</span>
-          {r.required && r.value === null && <Badge colorPalette="orange" variant="subtle">{t('missing')}</Badge>}
+          {r.missing && <Badge colorPalette="orange" variant="subtle">{t('missing')}</Badge>}
         </HStack>
       ),
     },

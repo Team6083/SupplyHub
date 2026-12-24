@@ -45,6 +45,14 @@ function page(initial: string, routes: Record<string, unknown>) {
 const where = () => screen.getByTestId('where').textContent;
 
 describe('PartsPage', () => {
+  it('warns about missing required parameters, but not on a template part', async () => {
+    const missingParameters = [{ templateId: TPL }];
+    page('/parts', { 'GET /parts': { items: [{ ...part('p1', 'M3 screw'), missingParameters }, { ...part('p2', 'Screw template'), isTemplate: true, missingParameters }], nextCursor: null } });
+    const row = async (name: string) => within((await screen.findByRole('link', { name })).closest('tr')!);
+    expect((await row('M3 screw')).getByRole('img', { name: '1 required parameter missing' })).toBeTruthy();
+    expect((await row('Screw template')).queryByRole('img', { name: /missing/ })).toBeNull();
+  });
+
   it('turns the URL into the search request: API names, number filters with units, sort', async () => {
     const { calls } = page(`/parts?q=screw&categoryId=${SUB}&includeSubcategories=false&status=all&param.${TPL}.min=2 mm&param.${TPL}.max=1/2 in&sort=-updatedAt`, {
       'GET /parts': { items: [part('p1', 'M3 screw')], nextCursor: null },

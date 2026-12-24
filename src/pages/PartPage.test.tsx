@@ -41,6 +41,17 @@ function page(routes: Record<string, unknown>) {
 }
 
 describe('PartPage', () => {
+  it.each([[false, 1], [true, 0]])('marks a missing required parameter unless the part is a template (isTemplate %s)', async (isTemplate, count) => {
+    page({
+      'GET /parts/p1': { ...base, isTemplate, missingParameters: [{ templateId: TPL }] },
+      'GET /parts/p1/variants': { items: [], nextCursor: null },
+      [`GET /categories/${CAT}/parameters`]: { items: [{ templateId: TPL, required: true }] },
+    });
+    const section = within(await screen.findByRole('region', { name: 'Parameters' }));
+    await section.findAllByText('Length');
+    expect(section.queryAllByText('Missing')).toHaveLength(count);
+  });
+
   it('sets a parameter value with the part\'s version and shows the response without a manual reload', async () => {
     let current: Record<string, unknown> = base;
     const { calls } = page({
