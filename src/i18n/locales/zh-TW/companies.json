@@ -26,7 +26,6 @@
   "sku": "SKU",
   "pack": "包裝",
   "url": "連結",
-  "status": "狀態",
   "manufacturerParts": "製造商零件",
   "supplierParts": "供應商零件",
   "noManufacturerParts": "沒有製造商零件。",

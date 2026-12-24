@@ -160,7 +160,7 @@ export function PartsPage({ creating = false, templatePart = null }: { creating?
             )}
           </HStack>
           {p.description && <ClampedText text={p.description} lines={2} textStyle="sm" color="fg.muted" />}
-          <HStack gap="1" wrap="wrap"><PartFlags part={p} /><ManagedBadge record={p} /></HStack>
+          <HStack gap="1" wrap="wrap"><StatusBadge status={p.status} /><PartFlags part={p} /><ManagedBadge record={p} /></HStack>
         </Stack>
       ),
     },
@@ -168,7 +168,6 @@ export function PartsPage({ creating = false, templatePart = null }: { creating?
     { key: 'unit', header: t('unit'), cell: (p) => p.unit ?? t('pieces') },
     ...paramColumns,
     { key: 'updatedAt', header: t('updated'), priority: 'secondary', sortValue: (p) => p.updatedAt, cell: (p) => new Date(p.updatedAt).toLocaleDateString() },
-    { key: 'status', header: t('statusLabel'), cell: (p) => <StatusBadge status={p.status} /> },
   ];
   const navigate = useNavigate();
   const numberMatches = usePartNumberMatches(filters.q, filters.status);

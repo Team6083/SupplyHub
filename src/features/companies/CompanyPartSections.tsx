@@ -1,4 +1,4 @@
-import { Stack } from '@chakra-ui/react';
+import { HStack, Stack } from '@chakra-ui/react';
 import { DataTable, EmptyState, TitleBar, type DataColumn } from '@team6083/ui';
 import { useTranslation } from 'react-i18next';
 import { LuPackage } from 'react-icons/lu';
@@ -18,10 +18,9 @@ export function CompanyManufacturerParts({ companyId }: { companyId: string }) {
   const rows = list.data?.items ?? [];
   const nextCursor = list.data?.nextCursor ?? null;
   const columns: DataColumn<ManufacturerPart>[] = [
-    { key: 'part', header: t('part'), priority: 'primary', cell: (m) => <PartLink id={m.partId} /> },
+    { key: 'part', header: t('part'), priority: 'primary', cell: (m) => <HStack gap="2" wrap="wrap"><PartLink id={m.partId} /><StatusBadge status={m.status} /></HStack> },
     { key: 'mpn', header: t('mpn'), cell: (m) => m.mpn },
     { key: 'url', header: t('url'), priority: 'secondary', cell: (m) => (m.url ? <ExternalUrl url={m.url} label={t('openUrl')} /> : null) },
-    { key: 'status', header: t('status'), cell: (m) => <StatusBadge status={m.status} /> },
   ];
   return (
     <Stack gap="3">
@@ -44,11 +43,10 @@ export function CompanySupplierParts({ companyId }: { companyId: string }) {
   const rows = list.data?.items ?? [];
   const nextCursor = list.data?.nextCursor ?? null;
   const columns: DataColumn<SupplierPart>[] = [
-    { key: 'part', header: t('part'), priority: 'primary', cell: (s) => <PartLink id={s.partId} /> },
+    { key: 'part', header: t('part'), priority: 'primary', cell: (s) => <HStack gap="2" wrap="wrap"><PartLink id={s.partId} /><StatusBadge status={s.status} /></HStack> },
     { key: 'sku', header: t('sku'), cell: (s) => s.sku },
     { key: 'pack', header: t('pack'), cell: (s) => `${s.packQuantity}${s.packUnit ? ` ${s.packUnit}` : ''}` },
     { key: 'url', header: t('url'), priority: 'secondary', cell: (s) => (s.url ? <ExternalUrl url={s.url} label={t('openUrl')} /> : null) },
-    { key: 'status', header: t('status'), cell: (s) => <StatusBadge status={s.status} /> },
   ];
   return (
     <Stack gap="3">

@@ -8,10 +8,10 @@ import { safeHttpUrl } from '../../lib/safeHttpUrl';
 import { paths } from '../../paths';
 import { useCompanyLookup, usePartLookup } from './reference';
 
-/** Active is plain, inactive is told apart: status colours mean status only. */
+/** Active is the normal state and shows nothing; only inactive is marked. */
 export function StatusBadge({ status }: { status: PartStatus }) {
   const { t } = useTranslation();
-  return status === 'active' ? <Badge colorPalette="green" variant="subtle">{t('status.active')}</Badge> : <Badge variant="outline">{t('status.inactive')}</Badge>;
+  return status === 'active' ? null : <Badge variant="outline">{t('status.inactive')}</Badge>;
 }
 
 /** The flags of a part as grey badges: roles of the part, not statuses. */

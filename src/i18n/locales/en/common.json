@@ -43,7 +43,6 @@
   },
   "aliasesMore": "+{{count}} more",
   "status": {
-    "active": "Active",
     "inactive": "Inactive"
   },
   "build": {

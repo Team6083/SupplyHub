@@ -6,8 +6,8 @@
   "pieces": "個",
   "statusLabel": "狀態",
   "statusOptions": {
-    "active": "使用中",
-    "inactive": "停用",
+    "active": "已啟用",
+    "inactive": "已停用",
     "all": "全部"
   },
   "search": "搜尋名稱，或完整的製造商料號或 SKU",

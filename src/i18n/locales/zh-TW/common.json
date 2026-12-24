@@ -43,7 +43,6 @@
   },
   "aliasesMore": "另 {{count}} 個",
   "status": {
-    "active": "使用中",
     "inactive": "已停用"
   },
   "build": {

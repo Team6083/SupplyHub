@@ -26,7 +26,6 @@
   "sku": "SKU",
   "pack": "Pack",
   "url": "Link",
-  "status": "Status",
   "manufacturerParts": "Manufacturer parts",
   "supplierParts": "Supplier parts",
   "noManufacturerParts": "No manufacturer parts.",

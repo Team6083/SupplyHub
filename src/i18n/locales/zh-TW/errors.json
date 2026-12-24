@@ -34,8 +34,8 @@
   "duplicateField": {
     "name": "已有名稱或別名為「{{value}}」的公司。",
     "aliases": "「{{value}}」已被其他公司用作名稱或別名。",
-    "sku": "這間公司已有 SKU 為「{{value}}」的使用中供應商零件。",
-    "mpn": "這間公司已有 MPN 為「{{value}}」的使用中製造商零件。"
+    "sku": "這間公司已有 SKU 為「{{value}}」且已啟用的供應商零件。",
+    "mpn": "這間公司已有 MPN 為「{{value}}」且已啟用的製造商零件。"
   },
   "fieldCodes": {
     "required": "此欄位為必填。",

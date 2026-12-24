@@ -1,4 +1,4 @@
-import { Stack } from '@chakra-ui/react';
+import { HStack, Stack } from '@chakra-ui/react';
 import { DataTable, EmptyState, TitleBar, type DataColumn } from '@team6083/ui';
 import { useTranslation } from 'react-i18next';
 import { LuPlus } from 'react-icons/lu';
@@ -19,8 +19,7 @@ export function PartVariants({ part }: { part: Part }) {
   const rows = list.data?.items ?? [];
   const nextCursor = list.data?.nextCursor ?? null;
   const columns: DataColumn<Part>[] = [
-    { key: 'name', header: t('name'), priority: 'primary', cell: (p) => <RouteAnchor to={paths.part(p.id)}>{p.name}</RouteAnchor> },
-    { key: 'status', header: t('statusLabel'), cell: (p) => <StatusBadge status={p.status} /> },
+    { key: 'name', header: t('name'), priority: 'primary', cell: (p) => <HStack gap="2" wrap="wrap"><RouteAnchor to={paths.part(p.id)}>{p.name}</RouteAnchor><StatusBadge status={p.status} /></HStack> },
   ];
   return (
     <Stack gap="3" as="section" aria-label={t('variants')}>

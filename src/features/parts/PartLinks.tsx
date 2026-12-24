@@ -45,10 +45,9 @@ export function ManufacturerPartsSection({ part }: { part: Part }) {
   const editing = dialog?.id ? (all.find((m) => m.id === dialog.id) ?? null) : null;
 
   const columns: DataColumn<ManufacturerPart>[] = [
-    { key: 'company', header: t('manufacturer'), priority: 'primary', cell: (m) => <CompanyLink id={m.companyId} /> },
+    { key: 'company', header: t('manufacturer'), priority: 'primary', cell: (m) => <HStack gap="2" wrap="wrap"><CompanyLink id={m.companyId} /><StatusBadge status={m.status} /><ManagedBadge record={m} link /></HStack> },
     { key: 'mpn', header: t('mpn'), cell: (m) => m.mpn },
     { key: 'url', header: t('url'), priority: 'secondary', cell: (m) => (m.url ? <ExternalUrl url={m.url} label={t('openUrl')} /> : null) },
-    { key: 'status', header: t('statusLabel'), cell: (m) => <HStack gap="2" wrap="wrap"><StatusBadge status={m.status} /><ManagedBadge record={m} link /></HStack> },
   ];
   // A managed row is changed at its source; adding a supplier part for it creates a record of ours.
   const actions = (m: ManufacturerPart): RowAction[] => {
@@ -112,12 +111,11 @@ export function SupplierPartsSection({ part }: { part: Part }) {
   const mpn = (id: string | null) => (id ? (mparts.data?.items.find((m) => m.id === id)?.mpn ?? id) : null);
 
   const columns: DataColumn<SupplierPart>[] = [
-    { key: 'company', header: t('supplier'), priority: 'primary', cell: (s) => <CompanyLink id={s.companyId} /> },
+    { key: 'company', header: t('supplier'), priority: 'primary', cell: (s) => <HStack gap="2" wrap="wrap"><CompanyLink id={s.companyId} /><StatusBadge status={s.status} /><ManagedBadge record={s} link /></HStack> },
     { key: 'sku', header: t('sku'), cell: (s) => s.sku },
     { key: 'pack', header: t('pack'), cell: (s) => `${s.packQuantity} ${s.packUnit ?? part.unit ?? t('pieces')}` },
     { key: 'mpn', header: t('manufacturerPart'), priority: 'secondary', cell: (s) => mpn(s.manufacturerPartId) },
     { key: 'url', header: t('url'), priority: 'secondary', cell: (s) => (s.url ? <ExternalUrl url={s.url} label={t('openUrl')} /> : null) },
-    { key: 'status', header: t('statusLabel'), cell: (s) => <HStack gap="2" wrap="wrap"><StatusBadge status={s.status} /><ManagedBadge record={s} link /></HStack> },
   ];
   const actions = (s: SupplierPart): RowAction[] => isManaged(s) ? [] : [
     { value: 'edit', icon: <LuPencil />, label: t('common:actions.edit'), disabled: lockedKeys.has(supplierPartKey(s.id)), onSelect: () => { write.reset(); setDialog({ id: s.id }); } },
