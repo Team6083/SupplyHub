@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { editPartFile, readPartFile } from './partFile';
 import { PART_FILE } from './partFile.fixture';
-import { gitPatch, patchFileName } from './partPatch';
+import { gitPatch, patchFileName } from '../../lib/gitPatch';
 
 const dirs: string[] = [];
 afterAll(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));

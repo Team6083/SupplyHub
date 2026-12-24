@@ -1,4 +1,4 @@
-import { Button, Checkbox, Dialog, Input, Stack, Text, Textarea } from '@chakra-ui/react';
+import { Button, Checkbox, Dialog, Stack, Text } from '@chakra-ui/react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ApiError, toaster } from '@team6083/ui';
 import { useEffect, useRef, useState } from 'react';
@@ -12,7 +12,6 @@ import { useLoadLatest } from '../../api/useLoadLatest';
 import { unlockConflict } from '../../api/versioned';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { AppDialog, DialogFooter } from '../../components/ui/dialog';
-import { FormField } from '../../components/ui/field';
 import { useFieldError, useServerFieldErrors } from '../../components/ui/form';
 import { SelectField } from '../../components/ui/select';
 import { CompanyPicker } from '../companies/CompanyPicker';
@@ -21,6 +20,7 @@ import {
   supplierPartCreateBody, supplierPartField, supplierPartPatchBody, supplierPartSchema, supplierPartValues, type ManufacturerPartValues, type SupplierPartValues,
 } from './partLinkForms';
 import { useCompanyLookup } from '../catalog/reference';
+import { ManufacturerPartFields } from './ManufacturerPartFields';
 import { SupplierPartFields } from './SupplierPartFields';
 
 interface DialogProps<Row> {
@@ -125,12 +125,11 @@ function ManufacturerPartForm({ onClose, part, row, reloadRow }: DialogProps<Man
     <form onSubmit={(e) => void submit(e)} noValidate>
       <Dialog.Body>
         <Stack gap="3">
-          <Controller control={form.control} name="companyId" render={({ field }) => (
-            <CompanyPicker label={t('manufacturer')} role="manufacturer" required value={field.value} onChange={field.onChange} errorText={fieldError(err.companyId)} />
-          )} />
-          <FormField label={t('mpn')} required errorText={fieldError(err.mpn)}><Input maxLength={100} {...form.register('mpn')} /></FormField>
-          <FormField label={t('url')} errorText={fieldError(err.url)}><Input inputMode="url" {...form.register('url')} /></FormField>
-          <FormField label={t('description')} errorText={fieldError(err.description)}><Textarea autoresize rows={2} maxLength={2000} {...form.register('description')} /></FormField>
+          <ManufacturerPartFields form={form}>
+            <Controller control={form.control} name="companyId" render={({ field }) => (
+              <CompanyPicker label={t('manufacturer')} role="manufacturer" required value={field.value} onChange={field.onChange} errorText={fieldError(err.companyId)} />
+            )} />
+          </ManufacturerPartFields>
           {canAddSupplier && (
             <Checkbox.Root size="sm" checked={addSupplier} onCheckedChange={(e) => setAddSupplier(e.checked === true)}>
               <Checkbox.HiddenInput />

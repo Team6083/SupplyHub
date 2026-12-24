@@ -11,19 +11,23 @@ import type { SupplierPartValues } from './partLinkForms';
 
 interface Props {
   form: UseFormReturn<SupplierPartValues>;
-  part: Part;
+  part: Pick<Part, 'unit'>;
   /** The user typed into a field that may be prefilled. */
   onEdit?: (name: 'sku' | 'url') => void;
   /** Fields shown before the description. */
   children?: ReactNode;
 }
 
-/** A supplier part's own fields (not its company or manufacturer part), shared by the two dialogs that create one. */
+/** A supplier part's own fields (not its company or manufacturer part), shared by the dialogs that create or change one. */
 export function SupplierPartFields({ form, part, onEdit, children }: Props) {
   const { t } = useTranslation('parts');
   const { units } = useUnits();
   const fieldError = useFieldError();
   const err = form.formState.errors;
+  const packUnits = compatibleUnits(units, part.unit).map((u) => u.symbol);
+  // A unit the record already has stays selectable, whatever it is.
+  const own = form.formState.defaultValues?.packUnit;
+  if (own && !packUnits.includes(own)) packUnits.push(own);
   return (
     <>
       <FormField label={t('sku')} helperText={t('skuOrUrlHelp')} errorText={fieldError(err.sku)}><Input maxLength={100} {...form.register('sku', { onChange: () => onEdit?.('sku') })} /></FormField>
@@ -32,7 +36,7 @@ export function SupplierPartFields({ form, part, onEdit, children }: Props) {
         <FormField label={t('packQuantity')} required errorText={fieldError(err.packQuantity)}><Input {...form.register('packQuantity')} /></FormField>
         <Controller control={form.control} name="packUnit" render={({ field }) => (
           <SelectField label={t('packUnit')} value={field.value} onChange={field.onChange} errorText={fieldError(err.packUnit)}
-            placeholder={part.unit ?? t('pieces')} options={compatibleUnits(units, part.unit).map((u) => ({ value: u.symbol, label: u.symbol }))} />
+            placeholder={part.unit ?? t('pieces')} options={packUnits} />
         )} />
       </Stack>
       {children}

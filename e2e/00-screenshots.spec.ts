@@ -2,7 +2,7 @@ import { devices, expect, test, type Browser, type Page } from '@playwright/test
 import { expectSignedIn } from './support/app';
 import { openWithToken, partbookAs } from './support/api';
 import { storageStatePath, type UserKey } from './support/env';
-import { applySource, serveSourceFile, SOURCE_PART_NAME } from './support/source';
+import { applySource, serveSourceFiles, SOURCE_COMPANY_NAME, SOURCE_PART_NAME } from './support/source';
 
 /*
  * Screenshots of every page and the main dialogs and pickers, desktop and phone, saved to e2e/screenshots/ (git-ignored)
@@ -231,9 +231,9 @@ for (const viewport of ['desktop', 'phone'] as const) {
     }
 
     // A part managed in git: the suggested change, as a form and as a diff.
-    const managedId = await applySource(await (await import('@playwright/test')).request.newContext());
-    await serveSourceFile(context);
-    await page.goto(`/parts/${managedId}`);
+    const managed = await applySource(await (await import('@playwright/test')).request.newContext());
+    await serveSourceFiles(context);
+    await page.goto(`/parts/${managed.partId}`);
     await ready(page, SOURCE_PART_NAME);
     await expect(page.getByRole('button', { name: 'Suggest a change' })).toBeVisible();
     await shot(page, 'part-managed');
@@ -251,6 +251,32 @@ for (const viewport of ['desktop', 'phone'] as const) {
     await shot(page, 'suggest-diff');
     await suggest.getByRole('button', { name: '1. Copy new content' }).scrollIntoViewIfNeeded();
     await shot(page, 'suggest-diff-end');
+    await page.keyboard.press('Escape');
+    await expect(suggest).toHaveCount(0);
+
+    // The same for its rows and for a managed company.
+    for (const [section, name, filled, value] of [
+      ['Manufacturer parts', 'manufacturer-part', 'MPN', 'SW-LB-M3'],
+      ['Supplier parts', 'supplier-part', 'SKU', 'SW-SHOP-M3'],
+    ] as const) {
+      await page.getByRole('region', { name: section }).getByRole('button', { name: /actions|more/i }).first().click();
+      await page.getByRole('menuitem', { name: 'Suggest a change' }).click();
+      await expect(suggest.getByLabel(filled)).toHaveValue(value);
+      await shot(page, `suggest-${name}`);
+      await page.keyboard.press('Escape');
+      await expect(suggest).toHaveCount(0);
+    }
+    await page.goto(`/companies/${managed.companyId}`);
+    await ready(page, SOURCE_COMPANY_NAME);
+    await expect(page.getByRole('button', { name: 'Suggest a change' })).toBeVisible();
+    await shot(page, 'company-managed');
+    await page.getByRole('button', { name: 'Suggest a change' }).click();
+    await expect(suggest.getByLabel('Name')).toHaveValue(SOURCE_COMPANY_NAME);
+    await shot(page, 'suggest-company');
+    await suggest.getByLabel('Aliases').fill('SampleWorks\nworks.example.org\nSample workshop');
+    await suggest.getByRole('button', { name: 'Review change' }).click();
+    await expect(suggest.getByRole('region', { name: 'Changes to the file' })).toContainText('+  - Sample workshop');
+    await shot(page, 'suggest-company-diff');
     await page.keyboard.press('Escape');
 
     await page.goto('/nothing-here');

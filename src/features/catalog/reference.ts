@@ -1,5 +1,8 @@
+import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import {
+  getListCompaniesQueryKey,
+  listCompanies,
   useGetCategoryParameters,
   useGetCompany,
   useGetExternalSource,
@@ -8,7 +11,7 @@ import {
   useListParameterTemplates,
   useListUnits,
 } from '../../api/partbook/generated/endpoints';
-import type { ParameterTemplate, Unit } from '../../api/partbook/generated/model';
+import type { Company, ParameterTemplate, Unit } from '../../api/partbook/generated/model';
 
 /** Reference data (categories, templates, units) changes rarely: it is not asked again for a few minutes. */
 const REFERENCE = { staleTime: 5 * 60_000 };
@@ -76,3 +79,22 @@ export function useCategoryTemplates(categoryId: string | undefined) {
   );
   return { rows, isPending: !!categoryId && (bindings.isPending || templatesPending), error: bindings.error };
 }
+
+/** Every company, all pages: for choosing among those of one external source, which the API cannot filter by. */
+export const useAllCompanies = () => {
+  const q = useQuery({
+    queryKey: [...getListCompaniesQueryKey(), 'all'],
+    queryFn: async ({ signal }) => {
+      const items: Company[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await listCompanies({ limit: 200, cursor }, { signal });
+        items.push(...page.items);
+        cursor = page.nextCursor ?? undefined;
+      } while (cursor);
+      return { items };
+    },
+    ...REFERENCE,
+  });
+  return { ...q, companies: useMemo(() => q.data?.items ?? [], [q.data]) };
+};

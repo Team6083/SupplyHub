@@ -2,7 +2,7 @@ import { Button, HStack, Stack, Text } from '@chakra-ui/react';
 import { DataTable, EmptyState, TitleBar, toaster, type DataColumn, type RowAction } from '@team6083/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LuFactory, LuPencil, LuPlus, LuPower, LuPowerOff, LuStore } from 'react-icons/lu';
+import { LuFactory, LuFilePen, LuPencil, LuPlus, LuPower, LuPowerOff, LuStore } from 'react-icons/lu';
 import { useListPartManufacturerParts, useListPartSupplierParts } from '../../api/partbook/generated/endpoints';
 import type { ManufacturerPart, Part, SupplierPart } from '../../api/partbook/generated/model';
 import { manufacturerPartKey, supplierPartKey, useManufacturerPartWrite, useSupplierPartWrite } from '../../api/partbook/mutations';
@@ -15,8 +15,12 @@ import { ListSkeleton } from '../../components/PageStates';
 import { CompanyLink, SiteLink, StatusBadge } from '../catalog/display';
 import { isManaged, ManagedBadge } from '../catalog/ManagedBadge';
 import { useCompanyLookup } from '../catalog/reference';
+import { lazyForm, SuggestDialog } from '../catalog/SuggestDialog';
+import { useSuggestTargets, type SuggestTarget } from '../catalog/suggestTarget';
 import { ManufacturerPartDialog, SupplierPartDialog } from './PartLinkDialogs';
 import { supplierPartPrefill } from './partLinkForms';
+
+const SuggestLinkForm = lazyForm(() => import('./SuggestLinkForm'));
 
 /** The supplier part dialog prefilled from a manufacturer part; it opens once the part's company is known (is it a supplier?). */
 function SupplierFromManufacturerDialog({ part, from, onClose }: { part: Part; from: ManufacturerPart; onClose: () => void }) {
@@ -38,7 +42,9 @@ export function ManufacturerPartsSection({ part }: { part: Part }) {
   const [showInactive, setShowInactive] = useState(false);
   const [dialog, setDialog] = useState<{ id: string | null } | null>(null);
   const [supplierFrom, setSupplierFrom] = useState<ManufacturerPart | null>(null);
+  const [suggesting, setSuggesting] = useState<{ row: ManufacturerPart; target: SuggestTarget } | null>(null);
   const all = list.data?.items ?? [];
+  const suggestTarget = useSuggestTargets(all.map((m) => m.managedBy));
   const rows = showInactive ? all : all.filter((m) => m.status === 'active');
   const editing = dialog?.id ? (all.find((m) => m.id === dialog.id) ?? null) : null;
 
@@ -51,7 +57,9 @@ export function ManufacturerPartsSection({ part }: { part: Part }) {
   const actions = (m: ManufacturerPart): RowAction[] => {
     const own = !isManaged(m);
     const locked = lockedKeys.has(manufacturerPartKey(m.id));
+    const target = suggestTarget(m.managedBy);
     return [
+      ...(target ? [{ value: 'suggest', icon: <LuFilePen />, label: t('suggest.button'), onSelect: () => setSuggesting({ row: m, target }) }] : []),
       ...(own ? [{ value: 'edit', icon: <LuPencil />, label: t('common:actions.edit'), disabled: locked, onSelect: () => { write.reset(); setDialog({ id: m.id }); } }] : []),
       ...(m.status === 'active' ? [{ value: 'addSupplierPart', icon: <LuStore />, label: t('addSupplierPartFrom'), onSelect: () => setSupplierFrom(m) }] : []),
       ...(!own ? [] : [m.status === 'active'
@@ -83,6 +91,11 @@ export function ManufacturerPartsSection({ part }: { part: Part }) {
         />
       )}
       {supplierFrom && <SupplierFromManufacturerDialog part={part} from={supplierFrom} onClose={() => setSupplierFrom(null)} />}
+      {suggesting && (
+        <SuggestDialog open onClose={() => setSuggesting(null)}>
+          <SuggestLinkForm part={part} list="manufacturerParts" {...suggesting} />
+        </SuggestDialog>
+      )}
     </Stack>
   );
 }
@@ -100,6 +113,8 @@ export function SupplierPartsSection({ part }: { part: Part }) {
   const all = list.data?.items ?? [];
   const rows = showInactive ? all : all.filter((s) => s.status === 'active');
   const editing = dialog?.id ? (all.find((s) => s.id === dialog.id) ?? null) : null;
+  const [suggesting, setSuggesting] = useState<{ row: SupplierPart; target: SuggestTarget } | null>(null);
+  const suggestTarget = useSuggestTargets(all.map((s) => s.managedBy));
   const mpn = (id: string | null) => (id ? (mparts.data?.items.find((m) => m.id === id)?.mpn ?? id) : null);
 
   const columns: DataColumn<SupplierPart>[] = [
@@ -109,12 +124,16 @@ export function SupplierPartsSection({ part }: { part: Part }) {
     { key: 'mpn', header: t('manufacturerPart'), priority: 'secondary', cell: (s) => mpn(s.manufacturerPartId) },
     { key: 'url', header: t('url'), priority: 'secondary', cell: (s) => (s.url ? <SiteLink url={s.url} label={t('openUrl')} /> : null) },
   ];
-  const actions = (s: SupplierPart): RowAction[] => isManaged(s) ? [] : [
-    { value: 'edit', icon: <LuPencil />, label: t('common:actions.edit'), disabled: lockedKeys.has(supplierPartKey(s.id)), onSelect: () => { write.reset(); setDialog({ id: s.id }); } },
-    s.status === 'active'
-      ? { value: 'deactivate', icon: <LuPowerOff />, disabled: lockedKeys.has(supplierPartKey(s.id)), label: t('common:actions.deactivate'), onSelect: () => write.mutate({ row: s, action: 'deactivate' }, { onSuccess: () => toaster.success({ title: t('deactivatedToast') }) }) }
-      : { value: 'activate', icon: <LuPower />, disabled: lockedKeys.has(supplierPartKey(s.id)), label: t('common:actions.activate'), onSelect: () => write.mutate({ row: s, action: 'activate' }, { onSuccess: () => toaster.success({ title: t('activatedToast') }) }) },
-  ];
+  const actions = (s: SupplierPart): RowAction[] => {
+    const target = suggestTarget(s.managedBy);
+    if (isManaged(s)) return target ? [{ value: 'suggest', icon: <LuFilePen />, label: t('suggest.button'), onSelect: () => setSuggesting({ row: s, target }) }] : [];
+    return [
+      { value: 'edit', icon: <LuPencil />, label: t('common:actions.edit'), disabled: lockedKeys.has(supplierPartKey(s.id)), onSelect: () => { write.reset(); setDialog({ id: s.id }); } },
+      s.status === 'active'
+        ? { value: 'deactivate', icon: <LuPowerOff />, disabled: lockedKeys.has(supplierPartKey(s.id)), label: t('common:actions.deactivate'), onSelect: () => write.mutate({ row: s, action: 'deactivate' }, { onSuccess: () => toaster.success({ title: t('deactivatedToast') }) }) }
+        : { value: 'activate', icon: <LuPower />, disabled: lockedKeys.has(supplierPartKey(s.id)), label: t('common:actions.activate'), onSelect: () => write.mutate({ row: s, action: 'activate' }, { onSuccess: () => toaster.success({ title: t('activatedToast') }) }) },
+    ];
+  };
 
   return (
     <Stack gap="3" as="section" aria-label={t('supplierParts')}>
@@ -137,6 +156,11 @@ export function SupplierPartsSection({ part }: { part: Part }) {
           open onClose={() => setDialog(null)} part={part} row={editing}
           reloadRow={async (id) => (await list.refetch()).data?.items.find((s) => s.id === id)}
         />
+      )}
+      {suggesting && (
+        <SuggestDialog open onClose={() => setSuggesting(null)}>
+          <SuggestLinkForm part={part} list="supplierParts" {...suggesting} />
+        </SuggestDialog>
       )}
     </Stack>
   );

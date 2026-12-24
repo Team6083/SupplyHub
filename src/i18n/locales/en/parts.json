@@ -143,11 +143,12 @@
   },
   "suggest": {
     "button": "Suggest a change",
-    "intro": "This part is managed in git, and the form is filled from its file there. Nothing is saved here: you take the change to git.",
+    "intro": "This record is managed in git, and the form is filled from its file there. Nothing is saved here: you take the change to git.",
     "notLive": "The file has changes that are not live yet. The form shows the file.",
     "unreadable": "The file could not be read. It may have moved, or the repository may be private.",
     "openFile": "Open the file",
     "wrongKey": "The file at this path belongs to another record. It may have been changed in git recently.",
+    "notInFile": "The file at this path does not hold this record. It may have been changed in git recently.",
     "appNotLoaded": "This part of the app could not be loaded. Reload the page and try again.",
     "categoryNote": "Only categories of the same git source can be chosen.",
     "parametersNote": "Only parameters of the same git source can be filled in. Leave one empty for no own value.",

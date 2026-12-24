@@ -8,8 +8,11 @@ import { useCanWrite } from '../../auth/useAccess';
 import { AliasList } from '../../components/AliasList';
 import { ExternalUrl, levelBadges } from '../catalog/display';
 import { isManaged, ManagedBadge } from '../catalog/ManagedBadge';
+import { lazyForm, SuggestButton } from '../catalog/SuggestDialog';
 import { CompanyDialog } from './CompanyForm';
 import { CompanyRoles } from './CompanyRoles';
+
+const SuggestCompanyForm = lazyForm(() => import('./SuggestCompanyForm'));
 
 /** The top of a company page: its title, its facts (edited in place by those who may write) and the sync note. */
 export function CompanySummary({ company: c, reload }: { company: Company; reload: () => Promise<Company | undefined> }) {
@@ -21,7 +24,9 @@ export function CompanySummary({ company: c, reload }: { company: Company; reloa
       <TitleBar
         css={levelBadges} level={1} title={c.name} after={<HStack gap="2" wrap="wrap"><CompanyRoles company={c} /><ManagedBadge record={c} link /></HStack>}
         description={c.description}
-        end={canEdit && !isManaged(c) && <Button size="sm" variant="outline" onClick={() => setEditing(true)}><LuPencil />{t('common:actions.edit')}</Button>}
+        end={canEdit && (isManaged(c)
+          ? <SuggestButton managedBy={c.managedBy}>{(target) => <SuggestCompanyForm company={c} target={target} />}</SuggestButton>
+          : <Button size="sm" variant="outline" onClick={() => setEditing(true)}><LuPencil />{t('common:actions.edit')}</Button>)}
       />
       <Card.Root>
         <Card.Body>

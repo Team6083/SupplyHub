@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuCopy, LuDownload, LuExternalLink } from 'react-icons/lu';
 import { DialogFooter } from '../../components/ui/dialog';
-import { diffHunks, gitPatch, patchFileName } from './partPatch';
+import { diffHunks, gitPatch, patchFileName } from '../../lib/gitPatch';
 
 interface Props {
   path: string;
