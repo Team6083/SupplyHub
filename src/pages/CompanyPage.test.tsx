@@ -73,7 +73,7 @@ describe('CompanyPage', () => {
     expect(calls.some((c) => c.path.startsWith('/external-sources'))).toBe(false);
   });
 
-  it('lists its parts with the part name linked, fetching each distinct part once', async () => {
+  it('looks the names up without `part` (the older API), each distinct part once', async () => {
     const { calls } = page({
       'GET /companies/c1': company(),
       'GET /manufacturer-parts': { items: [{ id: 'm1', version: 1, partId: 'p1', companyId: 'c1', mpn: 'X-1', url: null, description: '', status: 'active' }], nextCursor: null },
@@ -92,6 +92,21 @@ describe('CompanyPage', () => {
     expect(links[0]!.getAttribute('href')).toBe('/parts/p1');
     expect(await screen.findByRole('link', { name: 'M4 screw' })).toBeTruthy();
     expect(calls.filter((c) => c.path === '/parts/p1')).toHaveLength(1);
+  });
+
+  it('takes the part names from the lists, with no request per part', async () => {
+    const link = (id: string, partId: string, name: string) => ({ id, version: 1, partId, companyId: 'c1', url: null, description: '', status: 'active', part: { id: partId, name, status: 'inactive' } });
+    const { calls, qc } = page({
+      'GET /companies/c1': company(),
+      'GET /manufacturer-parts': { items: [{ ...link('m1', 'p1', 'M3 screw'), mpn: 'X-1' }], nextCursor: null },
+      'GET /supplier-parts': { items: [{ ...link('s1', 'p2', 'M4 screw'), manufacturerPartId: null, sku: 'S-1', packQuantity: '1', packUnit: null }], nextCursor: null },
+    });
+    expect((await screen.findByRole('link', { name: 'M3 screw' })).getAttribute('href')).toBe('/parts/p1');
+    expect((await screen.findByRole('link', { name: 'M4 screw' })).getAttribute('href')).toBe('/parts/p2');
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
+    expect(calls.filter((c) => c.path === '/manufacturer-parts' || c.path === '/supplier-parts').map((c) => c.query.get('include'))).toEqual(['part', 'part']);
+    expect(calls.some((c) => c.path.startsWith('/parts'))).toBe(false);
+    expect(screen.queryByText('Inactive')).toBeNull(); // the badge is the link's status, not the part's
   });
 
   it('pages the company\'s manufacturer parts by cursor, Previous going back', async () => {

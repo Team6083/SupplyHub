@@ -76,11 +76,20 @@ async function seed(browser: Browser): Promise<Seed> {
   const company = async (name: string, over: Record<string, unknown>) => (await ensure(api, '/companies', '/companies', { name, ...over } as never)).id;
   const acme = await company('Acme Fasteners', { isManufacturer: true, isSupplier: true, aliases: ['ACME', 'Acme Inc.'], website: 'https://acme.example.org', defaultCurrency: 'USD', description: 'Fasteners and hardware.' });
   const northwind = await company('Northwind Electronics', { isSupplier: true, aliases: ['NWE'], website: 'https://northwind.example.org', defaultCurrency: 'EUR' });
-  await company('Globex Components', { isManufacturer: true, website: 'https://globex.example.org' });
+  const globex = await company('Globex Components', { isManufacturer: true, website: 'https://globex.example.org' });
   await company('Initech Supply', { isSupplier: true, defaultCurrency: 'TWD' });
 
   const mpart = await ensure(api, `/parts/${template.id}/manufacturer-parts?status=all`, `/parts/${template.id}/manufacturer-parts`, { companyId: acme, mpn: 'AF-M3-PAN' } as never, 'mpn');
   await ensure(api, `/parts/${template.id}/supplier-parts?status=all`, `/parts/${template.id}/supplier-parts`, { companyId: acme, manufacturerPartId: mpart.id, sku: 'ACME-100', packQuantity: '100' } as never, 'sku');
+  // Parts with several makers and with long numbers, for the parts list.
+  const made = async (partId: string, companyId: string, mpn: string) =>
+    ensure(api, `/parts/${partId}/manufacturer-parts?status=all`, `/parts/${partId}/manufacturer-parts`, { companyId, mpn } as never, 'mpn');
+  await made(template.id, globex, 'GLX-PS-M3-PHILLIPS-ZN');
+  const x6 = (await part('M3 x 6 machine screw', machine)).id;
+  await made(x6, acme, 'AF-M3-006-PAN-PH-ZN');
+  await made(x6, globex, 'GLX-91290A111');
+  await made(x6, acme, 'AF-M3-006-WASHER');
+  await made((await part('M3 x 8 machine screw', machine)).id, globex, 'GLX-PANHEAD-M3X8-A2-70-DIN7985-ZINC-0001');
   await ensure(api, `/parts/${template.id}/supplier-parts?status=all`, `/parts/${template.id}/supplier-parts`, { companyId: northwind, sku: 'NW-M3-500', packQuantity: '500', description: 'Bulk box' } as never, 'sku');
   await s.context.close();
   await request.dispose();
@@ -129,6 +138,8 @@ for (const viewport of ['desktop', 'phone'] as const) {
     await expect(page.getByRole('link', { name: 'M3 x 6 machine screw' })).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await shot(page, 'parts-by-category');
+    // Long part numbers wrap inside the name: the list never scrolls sideways.
+    expect(await page.getByRole('table').evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth)).toBeLessThanOrEqual(0);
 
     // Applied filters as chips.
     await page.goto(`${page.url()}&status=all&isPurchaseable=true&trackingMode=quantity`);
@@ -137,10 +148,14 @@ for (const viewport of ['desktop', 'phone'] as const) {
     await expect(page.getByRole('link', { name: 'M3 x 6 machine screw' })).toBeVisible();
     await shot(page, 'parts-chips');
 
-    await page.goto('/parts?q=AF-M3-PAN');
+    // Found by a piece of an MPN: the number that matched is the one shown, with the others behind "+N more".
+    await page.goto('/parts?q=91290a');
     await ready(page, 'Parts');
-    await expect(page.getByRole('region', { name: 'Part number matches' })).toBeVisible();
+    await expect(page.getByRole('row', { name: /M3 x 6 machine screw/ })).toContainText('Globex Components · GLX-91290A111');
+    await page.getByRole('button', { name: '+2 more: Manufacturer parts' }).click();
+    await expect(page.getByRole('dialog', { name: 'Manufacturer parts' })).toContainText('AF-M3-006-WASHER');
     await shot(page, 'parts-part-number-search');
+    await page.keyboard.press('Escape');
 
     await page.goto(`/parts/${ids.partId}`);
     await ready(page, 'M3 machine screw');

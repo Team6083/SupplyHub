@@ -6,7 +6,7 @@ import { LuPackage, LuPlus, LuTriangleAlert } from 'react-icons/lu';
 import { useNavigate, useSearchParams } from 'react-router';
 import { PAGE_SIZE, readCursors, withCursors } from '../api/cursorPager';
 import { useListParts } from '../api/partbook/generated/endpoints';
-import type { Part } from '../api/partbook/generated/model';
+import type { Part, PartListItem } from '../api/partbook/generated/model';
 import { isNoAccess, useCanWrite } from '../auth/useAccess';
 import { NoCatalogAccess } from '../features/catalog/NoCatalogAccess';
 import { ClampedText } from '../components/ClampedText';
@@ -23,9 +23,9 @@ import { CategoryDrawer, CategorySidebar } from '../features/parts/CategoryNav';
 import { CategoryRail } from '../features/parts/CategoryRail';
 import { useCategoryPin } from '../features/parts/useCategoryPin';
 import { PartFilterFields, splitFilterErrors, type FilterPatch } from '../features/parts/PartFilterFields';
-import { PartNumberMatches, usePartNumberMatches } from '../features/parts/PartNumberMatches';
 import { PartCreateDialog } from '../features/parts/PartCreateDialog';
 import { PartFlags, StatusBadge } from '../features/catalog/display';
+import { PartManufacturers } from '../features/parts/PartManufacturers';
 import { missingParameterIds } from '../features/parts/missingParameters';
 import { ManagedBadge } from '../features/catalog/ManagedBadge';
 import {
@@ -68,7 +68,7 @@ export function PartsPage({ creating = false, templatePart = null }: { creating?
   // The page is in the URL with the filters: one cursor per page after the first. Changing a filter or the sort
   // rewrites the URL from the filters alone, which is the first page again.
   const cursors = readCursors(search);
-  const list = useListParts({ ...toListParams(filters), limit: PAGE_SIZE, cursor: cursors.at(-1) });
+  const list = useListParts({ ...toListParams(filters), include: 'manufacturerParts', limit: PAGE_SIZE, cursor: cursors.at(-1) });
   const parts = list.data?.items ?? [];
   const nextCursor = list.data?.nextCursor ?? null;
   const { byTemplate, rest } = splitFilterErrors(t, list.error);
@@ -79,7 +79,7 @@ export function PartsPage({ creating = false, templatePart = null }: { creating?
   // Every row is in the chosen category itself: naming it again in each row says nothing.
   const oneCategory = !!filters.categoryId && (!filters.includeSubcategories || (categories.length > 0 && !categories.some((c) => c.parentId === filters.categoryId)));
   // The parameters of the chosen category can be shown as columns, and sorted by.
-  const paramColumns: DataColumn<Part>[] = filters.categoryId
+  const paramColumns: DataColumn<PartListItem>[] = filters.categoryId
     ? templates.filter(({ template }) => template.type === 'number' || template.type === 'text').slice(0, 3).map(({ template }) => ({
         key: `param.${template.id}`, header: template.name, label: template.name, numeric: template.type === 'number', priority: 'secondary' as const,
         sortValue: () => null, // the server sorts: see `pagination.count` below
@@ -89,7 +89,7 @@ export function PartsPage({ creating = false, templatePart = null }: { creating?
         },
       }))
     : [];
-  const columns: DataColumn<Part>[] = [
+  const columns: DataColumn<PartListItem>[] = [
     {
       key: 'name', header: t('name'), priority: 'primary', sortValue: (p) => p.name,
       cell: (p) => (
@@ -102,16 +102,17 @@ export function PartsPage({ creating = false, templatePart = null }: { creating?
             <StatusBadge status={p.status} /><PartFlags part={p} /><ManagedBadge record={p} />
             {p.unit !== null && <Text as="span" textStyle="xs" color="fg.muted">{t('unitValue', { unit: p.unit })}</Text>}
           </HStack>
+          {/* A server older than `include` leaves the list out, whatever the type says: then nothing shows. */}
+          <PartManufacturers items={p.manufacturerParts ?? []} q={filters.q} />
           {p.description && <ClampedText text={p.description} lines={1} textStyle="sm" color="fg.muted" />}
         </Stack>
       ),
     },
-    ...(oneCategory ? [] : [{ key: 'category', header: t('category'), cell: (p: Part) => { const n = categoryName(p.categoryId); return n ? <span title={categoryPath(categories, p.categoryId)}>{n}</span> : null; } }]),
+    ...(oneCategory ? [] : [{ key: 'category', header: t('category'), cell: (p: PartListItem) => { const n = categoryName(p.categoryId); return n ? <span title={categoryPath(categories, p.categoryId)}>{n}</span> : null; } }]),
     ...paramColumns,
     { key: 'updatedAt', header: t('updated'), priority: 'secondary', sortValue: (p) => p.updatedAt, cell: (p) => new Date(p.updatedAt).toLocaleDateString() },
   ];
   const navigate = useNavigate();
-  const numberMatches = usePartNumberMatches(filters.q, filters.status);
 
   // The list is this page's primary data: when it is denied, the whole page is the no-access page.
   if (isNoAccess(list.error)) return <NoCatalogAccess />;
@@ -138,15 +139,13 @@ export function PartsPage({ creating = false, templatePart = null }: { creating?
             </FilterBar>
             <AppliedFilterChips filters={filters} onChange={apply} />
           </Stack>
-          <PartNumberMatches matches={numberMatches} />
           <HStack gap="3" wrap="wrap" hideFrom={filters.categoryId ? undefined : 'lg'}>
             <CategoryDrawer selected={filters.categoryId} to={categoryTo} />
             <CategoryBreadcrumb categories={categories} selected={filters.categoryId} to={categoryTo} />
           </HStack>
           {list.isPending && <ListSkeleton />}
           {list.error && <ErrorAlert error={list.error} issues={rest} />}
-          {/* With part number matches above, an empty table is not a failed search: the matches are the answer, so no table. */}
-          {list.data && !(numberMatches.length > 0 && parts.length === 0) && (
+          {list.data && (
             <DataTable
               aria-label={t('title')} rows={parts} columns={columns} getRowId={(p) => p.id}
               sort={{ by: tableSortOf(filters.sort), onChange: (by) => set({ sort: sortOfTable(by, filters.sort) }) }}

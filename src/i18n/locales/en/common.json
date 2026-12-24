@@ -41,7 +41,7 @@
     "body": "This page does not exist or has moved.",
     "home": "Go home"
   },
-  "aliasesMore": "+{{count}} more",
+  "more": "+{{count}} more",
   "status": {
     "inactive": "Inactive"
   },

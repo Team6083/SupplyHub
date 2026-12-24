@@ -17,7 +17,7 @@
     "inactive": "Inactive",
     "all": "All"
   },
-  "search": "Search names, or a complete MPN or SKU",
+  "search": "Search name, MPN or SKU",
   "empty": "No parts found.",
   "missingRequired_one": "{{count}} required parameter missing",
   "missingRequired_other": "{{count}} required parameters missing",
@@ -121,11 +121,6 @@
     "isAssembly": "Is made of other parts."
   },
   "categoryLockedNew": "A variant keeps its template part's category. Set its parameters on its page after saving.",
-  "matches": {
-    "title": "Part number matches",
-    "mpn": "MPN {{value}}",
-    "sku": "SKU {{value}}"
-  },
   "addSupplierPartFrom": "Add supplier part from this",
   "offerSupplierPart": "{{mpn}} saved. Its company is also a supplier.",
   "unitValue": "Unit: {{unit}}",

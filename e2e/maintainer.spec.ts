@@ -101,12 +101,16 @@ test('a maintainer creates a company and a part and links them', async ({ browse
   await expect(srow).toContainText('100');
   await expect(srow).toContainText(`HB-${id}`);
 
-  // The search finds the part by a complete MPN or SKU, listed above the table (names only are matched by the table).
-  await page.goto(`/parts?q=${encodeURIComponent(`HB-${id}`)}`);
-  const matches = page.getByRole('region', { name: 'Part number matches' });
-  await expect(matches.getByRole('link', { name: part }).first()).toBeVisible();
-  await expect(matches).toContainText(`MPN HB-${id}`);
-  await matches.getByRole('link', { name: part }).first().click();
+  // The search finds the part by a piece of its MPN, and by a piece of a SKU; the row says who makes it.
+  await page.goto('/parts');
+  const found = page.getByRole('row', { name: new RegExp(part) });
+  await page.getByPlaceholder('Search name, MPN or SKU').fill(`b-${id}`);
+  await expect(page).toHaveURL(new RegExp(`[?&]q=b-${id}`));
+  await expect(found).toContainText(`${company} · HB-${id}`);
+  await page.getByPlaceholder('Search name, MPN or SKU').fill(`ku-${id}`);
+  await expect(page).toHaveURL(new RegExp(`[?&]q=ku-${id}`));
+  await expect(found).toBeVisible();
+  await found.getByRole('link', { name: part }).click();
   await expect(page.getByRole('heading', { name: part, level: 1 })).toBeVisible();
 
   // Deactivating the part asks first; inactive parts leave the default search.

@@ -66,40 +66,14 @@ describe('PartsPage', () => {
     expect(await screen.findByRole('link', { name: 'M3 screw' })).toBeTruthy();
     const q = calls.find((c) => c.path === '/parts')!.query;
     expect(Object.fromEntries(q)).toEqual({
-      q: 'screw', categoryId: SUB, includeSubcategories: 'false', status: 'all', sort: '-updatedAt', limit: '25', [`param.${TPL}.min`]: '2 mm', [`param.${TPL}.max`]: '1/2 in',
+      q: 'screw', categoryId: SUB, includeSubcategories: 'false', status: 'all', sort: '-updatedAt', include: 'manufacturerParts', limit: '25', [`param.${TPL}.min`]: '2 mm', [`param.${TPL}.max`]: '1/2 in',
     });
-  });
-
-  it('also looks the search text up as an MPN and a SKU, and lists the parts it names above the table', async () => {
-    const mp = { id: 'm1', partId: 'p9', companyId: 'k1', mpn: 'AF-M3', url: null, description: '', status: 'active', version: 1, createdAt: at, updatedAt: at };
-    const sp = { id: 's1', partId: 'p9', companyId: 'k1', manufacturerPartId: null, sku: 'AF-M3', packQuantity: '100', packUnit: null, url: null, description: '', status: 'active', version: 1, createdAt: at, updatedAt: at };
-    const { calls } = page('/parts?q=af-m3', {
-      'GET /parts': { items: [], nextCursor: null },
-      'GET /manufacturer-parts': { items: [mp], nextCursor: null },
-      'GET /supplier-parts': { items: [sp], nextCursor: null },
-      'GET /parts/p9': part('p9', 'M3 screw'),
-      'GET /companies/k1': { id: 'k1', name: 'Acme Fasteners', version: 1 },
-    });
-    const block = await screen.findByRole('region', { name: 'Part number matches' });
-    expect(await within(block).findAllByRole('link', { name: 'M3 screw' })).toHaveLength(2);
-    expect(block.textContent).toContain('MPN AF-M3');
-    expect(block.textContent).toContain('SKU AF-M3');
-    expect(await within(block).findAllByRole('link', { name: 'Acme Fasteners' })).toHaveLength(2);
-    expect(screen.queryByText('No parts found.')).toBeNull(); // the matches are the answer, not a failed search
-    expect(calls.find((c) => c.path === '/manufacturer-parts')!.query.get('mpn')).toBe('af-m3');
-    expect(calls.find((c) => c.path === '/supplier-parts')!.query.get('sku')).toBe('af-m3');
-  });
-
-  it('shows no part number block without a search text or without a match', async () => {
-    page('/parts?q=zzz', { 'GET /parts': { items: [], nextCursor: null }, 'GET /manufacturer-parts': { items: [], nextCursor: null }, 'GET /supplier-parts': { items: [], nextCursor: null } });
-    await screen.findByText('No parts found.');
-    expect(screen.queryByRole('region', { name: 'Part number matches' })).toBeNull();
   });
 
   it('writes the search text into the URL once typing pauses, and searches with it', async () => {
     const { calls } = page('/parts', { 'GET /parts': { items: [], nextCursor: null } });
     await screen.findByText('No parts found.');
-    fireEvent.change(screen.getByPlaceholderText('Search names, or a complete MPN or SKU'), { target: { value: 'm3' } });
+    fireEvent.change(screen.getByPlaceholderText('Search name, MPN or SKU'), { target: { value: 'm3' } });
     await waitFor(() => expect(where()).toBe('/parts?q=m3'), { timeout: 2000 });
     await waitFor(() => expect(calls.some((c) => c.path === '/parts' && c.query.get('q') === 'm3')).toBe(true));
   });
@@ -137,7 +111,7 @@ describe('PartsPage', () => {
     expect(await screen.findByRole('link', { name: 'Second' })).toBeTruthy();
     expect(where()).toBe('/parts?cursor=c1');
     // Page 2 changing the search text goes back to the first page.
-    fireEvent.change(screen.getByPlaceholderText('Search names, or a complete MPN or SKU'), { target: { value: 'x' } });
+    fireEvent.change(screen.getByPlaceholderText('Search name, MPN or SKU'), { target: { value: 'x' } });
     await waitFor(() => expect(where()).toBe('/parts?q=x'), { timeout: 2000 });
   });
 
@@ -452,9 +426,7 @@ describe('PartsPage applied filters', () => {
   });
 
   it('removes one filter at a time, and Clear keeps the text and the category', async () => {
-    page(`/parts?q=m3&categoryId=${SUB}&includeSubcategories=false&trackingMode=serialized&param.${TPL}.min=10 mm&param.${TPL}.max=20`, {
-      ...none, 'GET /manufacturer-parts': { items: [], nextCursor: null }, 'GET /supplier-parts': { items: [], nextCursor: null },
-    });
+    page(`/parts?q=m3&categoryId=${SUB}&includeSubcategories=false&trackingMode=serialized&param.${TPL}.min=10 mm&param.${TPL}.max=20`, none);
     const chips = async () => within(await screen.findByRole('group', { name: 'Applied filters' }));
     await (await chips()).findByText('Length ≥ 10 mm');
     expect((await chips()).getByText('Length ≤ 20')).toBeTruthy();
@@ -487,5 +459,47 @@ describe('PartsPage rows', () => {
     expect((await row('Cable')).getByText('Unit: m')).toBeTruthy();
     expect((await row('M3 screw')).queryByText(/urchaseable|Unit|pieces/)).toBeNull();
     expect(screen.queryByRole('columnheader', { name: 'Unit' })).toBeNull();
+  });
+});
+
+describe('PartsPage manufacturer parts', () => {
+  const mp = (id: string, company: string, mpn: string) => ({ id, mpn, company: { id: `k-${id}`, name: company } });
+  const three = [mp('m1', 'Acme', 'AA-1'), mp('m2', 'Globex', 'GX-200-ZN'), mp('m3', 'Initech', 'IN-3')];
+  const rows = (items: unknown[]) => ({ 'GET /parts': { items, nextCursor: null } });
+  const row = async (name: string) => (await screen.findByRole('link', { name })).closest('tr')!;
+
+  it('shows the first maker with its MPN, and all of them behind "+N more"', async () => {
+    page('/parts', rows([{ ...part('p1', 'M3 screw'), manufacturerParts: three }]));
+    const r = await row('M3 screw');
+    expect(r.textContent).toContain('Acme · AA-1');
+    expect(r.textContent).not.toContain('GX-200-ZN');
+    fireEvent.click(within(r).getByRole('button', { name: '+2 more: Manufacturer parts' }));
+    const all = await screen.findByRole('dialog', { name: 'Manufacturer parts' });
+    expect(all.textContent).toBe('Acme · AA-1Globex · GX-200-ZNInitech · IN-3');
+    expect(where()).toBe('/parts'); // opening it does not open the part
+  });
+
+  it('puts the manufacturer part that the search text matched first', async () => {
+    page('/parts?q=200-zn', rows([{ ...part('p1', 'M3 screw'), manufacturerParts: three }]));
+    const r = await row('M3 screw');
+    expect(r.textContent).toContain('Globex · GX-200-ZN');
+    expect(r.textContent).not.toContain('AA-1');
+    fireEvent.click(within(r).getByRole('button', { name: /\+2 more/ }));
+    expect((await screen.findByRole('dialog')).textContent).toBe('Globex · GX-200-ZNAcme · AA-1Initech · IN-3');
+  });
+
+  it.each([['empty', []], ['missing (the older API)', undefined]])('shows nothing when the list is %s', async (_, manufacturerParts) => {
+    page('/parts', rows([{ ...part('p1', 'M3 screw'), manufacturerParts }]));
+    const r = await row('M3 screw');
+    expect(r.textContent).not.toContain('·');
+    expect(within(r).queryByRole('button')).toBeNull();
+  });
+
+  it('searches with one request: no lookups of manufacturer or supplier parts', async () => {
+    const { calls, qc } = page('/parts?q=af-m3', rows([]));
+    await screen.findByText('No parts found.');
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
+    expect(calls.filter((c) => c.path === '/parts').map((c) => c.query.get('q'))).toEqual(['af-m3']);
+    expect(calls.some((c) => c.path === '/manufacturer-parts' || c.path === '/supplier-parts')).toBe(false);
   });
 });

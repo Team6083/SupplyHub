@@ -41,7 +41,7 @@
     "body": "這個頁面不存在，或已經移走。",
     "home": "回首頁"
   },
-  "aliasesMore": "另 {{count}} 個",
+  "more": "另 {{count}} 個",
   "status": {
     "inactive": "已停用"
   },

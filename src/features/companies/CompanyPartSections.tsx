@@ -4,21 +4,21 @@ import { useTranslation } from 'react-i18next';
 import { LuPackage } from 'react-icons/lu';
 import { PAGE_SIZE, useCursorStack } from '../../api/cursorPager';
 import { useListManufacturerParts, useListSupplierParts } from '../../api/partbook/generated/endpoints';
-import type { ManufacturerPart, SupplierPart } from '../../api/partbook/generated/model';
+import type { ManufacturerPartListItem, SupplierPartListItem } from '../../api/partbook/generated/model';
 import { CursorPager } from '../../components/CursorPager';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { PageSkeleton } from '../../components/PageStates';
 import { PartLink, SiteLink, StatusBadge } from '../catalog/display';
 
-/** The parts a company makes (its manufacturer parts), paged. */
+/** The parts a company makes (its manufacturer parts), paged. A server older than `include` sends no `part`. */
 export function CompanyManufacturerParts({ companyId }: { companyId: string }) {
   const { t } = useTranslation('companies');
   const pager = useCursorStack(companyId);
-  const list = useListManufacturerParts({ companyId, limit: PAGE_SIZE, cursor: pager.cursors.at(-1) }, { query: { enabled: !!companyId } });
+  const list = useListManufacturerParts({ companyId, include: 'part', limit: PAGE_SIZE, cursor: pager.cursors.at(-1) }, { query: { enabled: !!companyId } });
   const rows = list.data?.items ?? [];
   const nextCursor = list.data?.nextCursor ?? null;
-  const columns: DataColumn<ManufacturerPart>[] = [
-    { key: 'part', header: t('part'), priority: 'primary', cell: (m) => <HStack gap="2" wrap="wrap"><PartLink id={m.partId} /><StatusBadge status={m.status} /></HStack> },
+  const columns: DataColumn<ManufacturerPartListItem>[] = [
+    { key: 'part', header: t('part'), priority: 'primary', cell: (m) => <HStack gap="2" wrap="wrap"><PartLink id={m.partId} name={m.part?.name} /><StatusBadge status={m.status} /></HStack> },
     { key: 'mpn', header: t('mpn'), cell: (m) => m.mpn },
     { key: 'url', header: t('url'), priority: 'secondary', cell: (m) => (m.url ? <SiteLink url={m.url} label={t('openUrl')} /> : null) },
   ];
@@ -39,11 +39,11 @@ export function CompanyManufacturerParts({ companyId }: { companyId: string }) {
 export function CompanySupplierParts({ companyId }: { companyId: string }) {
   const { t } = useTranslation('companies');
   const pager = useCursorStack(companyId);
-  const list = useListSupplierParts({ companyId, limit: PAGE_SIZE, cursor: pager.cursors.at(-1) }, { query: { enabled: !!companyId } });
+  const list = useListSupplierParts({ companyId, include: 'part', limit: PAGE_SIZE, cursor: pager.cursors.at(-1) }, { query: { enabled: !!companyId } });
   const rows = list.data?.items ?? [];
   const nextCursor = list.data?.nextCursor ?? null;
-  const columns: DataColumn<SupplierPart>[] = [
-    { key: 'part', header: t('part'), priority: 'primary', cell: (s) => <HStack gap="2" wrap="wrap"><PartLink id={s.partId} /><StatusBadge status={s.status} /></HStack> },
+  const columns: DataColumn<SupplierPartListItem>[] = [
+    { key: 'part', header: t('part'), priority: 'primary', cell: (s) => <HStack gap="2" wrap="wrap"><PartLink id={s.partId} name={s.part?.name} /><StatusBadge status={s.status} /></HStack> },
     { key: 'sku', header: t('sku'), cell: (s) => s.sku },
     { key: 'pack', header: t('pack'), cell: (s) => `${s.packQuantity}${s.packUnit ? ` ${s.packUnit}` : ''}` },
     { key: 'url', header: t('url'), priority: 'secondary', cell: (s) => (s.url ? <SiteLink url={s.url} label={t('openUrl')} /> : null) },

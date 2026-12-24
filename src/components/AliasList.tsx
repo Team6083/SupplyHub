@@ -17,7 +17,7 @@ export function AliasList({ aliases, visible = 2 }: { aliases: string[]; visible
   const line = (
     <HStack as="span" gap="1" minW="0" maxW="xs" tabIndex={rest > 0 || shown.length > LONG ? 0 : undefined}>
       <Text as="span" truncate minW="0">{shown}</Text>
-      {rest > 0 && <Text as="span" flexShrink="0" color="fg.muted">{t('aliasesMore', { count: rest })}</Text>}
+      {rest > 0 && <Text as="span" flexShrink="0" color="fg.muted">{t('more', { count: rest })}</Text>}
     </HStack>
   );
   if (rest <= 0 && shown.length <= LONG) return line;

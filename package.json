@@ -27,7 +27,7 @@
     "e2e:screenshots": "playwright test e2e/00-screenshots.spec.ts"
   },
   "config": {
-    "partbookOpenapi": "1e5bbf860304b703d57b647506a8a237f5a16ad6"
+    "partbookOpenapi": "47ef2850d8420b0f508402af2682003c0fa2e9b2"
   },
   "dependencies": {
     "@chakra-ui/react": "^3.38.0",

@@ -43,10 +43,10 @@ export function PartFlags({ part }: { part: Pick<Part, 'isTemplate' | 'variantOf
   );
 }
 
-/** The name of a part as a link to its page (the part is looked up by id, once for every row that names it). */
-export function PartLink({ id }: { id: string }) {
-  const q = usePartLookup(id);
-  return <RouteAnchor to={paths.part(id)}>{q.data?.name ?? id}</RouteAnchor>;
+/** The name of a part as a link to its page; without a `name` the part is looked up by id, once for every row that names it. */
+export function PartLink({ id, name }: { id: string; name?: string }) {
+  const q = usePartLookup(name === undefined ? id : undefined);
+  return <RouteAnchor to={paths.part(id)}>{name ?? q.data?.name ?? id}</RouteAnchor>;
 }
 
 /** The name of a company as a link to its page (looked up by id, shared). */

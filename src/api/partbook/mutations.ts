@@ -68,10 +68,10 @@ export function useCreatePart() {
   });
 }
 
-/** Where a changed part shows: the search, and its template part's variants. */
+/** Where a changed part shows: the search, its template part's variants, and by name in the lists by company. */
 function afterPartWrite(qc: ReturnType<typeof useQueryClient>, part: Part) {
   qc.setQueryData(getGetPartQueryKey(part.id), part);
-  return invalidateLists(qc, PARTS, ...(part.variantOfId ? [`${PARTS}/${part.variantOfId}/variants`] : []));
+  return invalidateLists(qc, PARTS, MPARTS, SPARTS, ...(part.variantOfId ? [`${PARTS}/${part.variantOfId}/variants`] : []));
 }
 
 /** The conflict-lock key of a part: every write on its version (fields, parameters, status) shares it. */
@@ -147,18 +147,19 @@ export function useUpdateCompany(companyId: string) {
     mutationFn: ({ version, patch }) => writeVersioned(companyKey(companyId), version, (h) => updateCompany(companyId, patch, h)),
     onSuccess: async (company) => {
       qc.setQueryData(getGetCompanyQueryKey(company.id), company);
-      await invalidateLists(qc, COMPANIES);
+      // The parts list names the manufacturers.
+      await invalidateLists(qc, COMPANIES, PARTS);
     },
     conflictKeys: () => [getGetCompanyQueryKey(companyId)],
   });
 }
 
-/** Where a manufacturer part shows: its part's list and the lists by company. */
+/** Where a manufacturer part shows: its part's list, the lists by company, and the parts list (shown and searched). */
 function afterManufacturerPartWrite(qc: ReturnType<typeof useQueryClient>, m: ManufacturerPart) {
   qc.setQueryData(getGetManufacturerPartQueryKey(m.id), m);
   return Promise.all([
     qc.invalidateQueries({ queryKey: getListPartManufacturerPartsQueryKey(m.partId, ALL_STATUSES) }),
-    invalidateLists(qc, MPARTS),
+    invalidateLists(qc, MPARTS, PARTS),
   ]);
 }
 
@@ -185,12 +186,12 @@ export function useManufacturerPartWrite() {
   });
 }
 
-/** Where a supplier part shows: its part's list and the lists by company. */
+/** Where a supplier part shows: its part's list, the lists by company, and the parts search (by SKU). */
 function afterSupplierPartWrite(qc: ReturnType<typeof useQueryClient>, s: SupplierPart) {
   qc.setQueryData(getGetSupplierPartQueryKey(s.id), s);
   return Promise.all([
     qc.invalidateQueries({ queryKey: getListPartSupplierPartsQueryKey(s.partId, ALL_STATUSES) }),
-    invalidateLists(qc, SPARTS),
+    invalidateLists(qc, SPARTS, PARTS),
   ]);
 }
 
