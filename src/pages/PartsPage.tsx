@@ -26,6 +26,7 @@ import { PartFilterFields, splitFilterErrors, type FilterPatch } from '../featur
 import { PartCreateDialog } from '../features/parts/PartCreateDialog';
 import { PartFlags, StatusBadge } from '../features/catalog/display';
 import { PartManufacturers } from '../features/parts/PartManufacturers';
+import { VariantsLink } from '../features/parts/VariantsLink';
 import { ManagedBadge } from '../features/catalog/ManagedBadge';
 import {
   activeFilterCount,
@@ -91,21 +92,29 @@ export function PartsPage({ creating = false, templatePart = null }: { creating?
   const columns: DataColumn<PartListItem>[] = [
     {
       key: 'name', header: t('name'), priority: 'primary', sortValue: (p) => p.name,
-      cell: (p) => (
-        <Stack gap="1" align="start">
-          <HStack gap="2" rowGap="1" wrap="wrap">
-            <RouteAnchor to={paths.part(p.id)}>{p.name}</RouteAnchor>
-            {p.missingParameters.length > 0 && (
-              <Text as="span" role="img" color="fg.warning" title={t('missingRequired', { count: p.missingParameters.length })} aria-label={t('missingRequired', { count: p.missingParameters.length })}><LuTriangleAlert /></Text>
-            )}
-            <StatusBadge status={p.status} /><PartFlags part={p} /><ManagedBadge record={p} />
-            {p.unit !== null && <Text as="span" textStyle="xs" color="fg.muted">{t('unitValue', { unit: p.unit })}</Text>}
-          </HStack>
-          {/* A server older than `include` leaves the list out, whatever the type says: then nothing shows. */}
-          <PartManufacturers items={p.manufacturerParts ?? []} q={filters.q} />
-          {p.description && <ClampedText text={p.description} lines={1} textStyle="sm" color="fg.muted" />}
-        </Stack>
-      ),
+      cell: (p) => {
+        // Only a grouped list counts variants; a server older than `groupVariants` lists them as rows and counts nothing.
+        const variants = p.variantCounts?.total ? p.variantCounts : null;
+        return (
+          <Stack gap="1" align="start">
+            <HStack gap="2" rowGap="1" wrap="wrap">
+              <RouteAnchor to={paths.part(p.id)}>{p.name}</RouteAnchor>
+              {p.missingParameters.length > 0 && (
+                <Text as="span" role="img" color="fg.warning" title={t('missingRequired', { count: p.missingParameters.length })} aria-label={t('missingRequired', { count: p.missingParameters.length })}><LuTriangleAlert /></Text>
+              )}
+              {variants && <VariantsLink filters={filters} partId={p.id} counts={variants} />}
+              <StatusBadge status={p.status} />
+              {/* The link says it is a template part; in the list of one part's variants every row is a variant. */}
+              <PartFlags part={{ ...p, isTemplate: p.isTemplate && !variants, variantOfId: filters.variantOf ? null : p.variantOfId }} />
+              <ManagedBadge record={p} />
+              {p.unit !== null && <Text as="span" textStyle="xs" color="fg.muted">{t('unitValue', { unit: p.unit })}</Text>}
+            </HStack>
+            {/* A server older than `include` leaves the list out, whatever the type says: then nothing shows. */}
+            <PartManufacturers items={p.manufacturerParts ?? []} q={filters.q} />
+            {p.description && <ClampedText text={p.description} lines={1} textStyle="sm" color="fg.muted" />}
+          </Stack>
+        );
+      },
     },
     ...(oneCategory ? [] : [{ key: 'category', header: t('category'), cell: (p: PartListItem) => { const n = categoryName(p.categoryId); return n ? <span title={categoryPath(categories, p.categoryId)}>{n}</span> : null; } }]),
     ...paramColumns,

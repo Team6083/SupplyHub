@@ -50,3 +50,27 @@ test('a maintainer searches and adds a company on a phone', async ({ browser, pl
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await context.close();
 });
+
+test('a tap on the variant count of a template part lists its variants', async ({ browser, playwright }) => {
+  const id = runId();
+  const request = await playwright.request.newContext();
+  const seed = await openWithToken(browser, 'maya');
+  const api = partbookAs(request, seed.token);
+  const catalog = await seedCatalog(api, id);
+  const template = (await api<{ id: string }>('POST', '/parts', { name: `Spacer ${id}`, categoryId: catalog.categoryId, isTemplate: true })).body;
+  for (const size of ['S', 'L']) await api('POST', '/parts', { name: `Spacer ${id} ${size}`, categoryId: catalog.categoryId, variantOfId: template.id });
+  await seed.context.close();
+
+  const { context, page } = await openAs(browser, 'peter', '/parts');
+  await page.getByPlaceholder('Search name, MPN or SKU').fill(`Spacer ${id}`);
+  const count = page.getByRole('link', { name: '2 variants' });
+  await expect(count).toBeVisible();
+  expect((await count.boundingBox())!.height).toBeGreaterThanOrEqual(32);
+  await count.tap();
+  await expect(page).toHaveURL(new RegExp(`variantOf=${template.id}`));
+  await expect(page.getByRole('link', { name: `Spacer ${id} S` })).toBeVisible();
+  await expect(page.getByRole('link', { name: `Spacer ${id} L` })).toBeVisible();
+  await expect(page.getByRole('button', { name: `Remove filter: Variants of Spacer ${id}` })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await context.close();
+});

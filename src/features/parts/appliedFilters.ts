@@ -11,13 +11,15 @@ export interface AppliedFilter {
 
 /**
  * One entry per filter that is set, apart from the search text and the category (shown in the search box and the tree).
- * A parameter filter waits for its template: an id is never shown.
+ * A parameter filter waits for its template, and `variantOf` for the name of its part: an id is never shown.
  */
-export function appliedFilters(t: TFunction<'parts'>, f: PartFilters, templates: ReadonlyMap<string, ParameterTemplate>): AppliedFilter[] {
+export function appliedFilters(t: TFunction<'parts'>, f: PartFilters, templates: ReadonlyMap<string, ParameterTemplate>, variantOfName?: string): AppliedFilter[] {
   const out: AppliedFilter[] = [];
   const add = (key: string, label: string, patch: Partial<PartFilters>) => out.push({ key, label, without: { ...f, ...patch } });
   const named = (label: string, value: string) => t('chips.value', { label, value });
 
+  if (f.variantOf && variantOfName !== undefined) add('variantOf', t('chips.variantsOf', { name: variantOfName }), { variantOf: '' });
+  if (f.separateVariants) add('separateVariants', t('filters.separateVariants'), { separateVariants: false });
   if (f.status !== 'active') add('status', named(t('statusLabel'), t(`statusOptions.${f.status}`)), { status: 'active' });
   for (const key of ['isTemplate', 'isVirtual', 'isPurchaseable'] as const) {
     if (f[key]) add(key, named(t(`flagLabels.${key}`), t(f[key] === 'true' ? 'filters.yes' : 'filters.no')), { [key]: '' });

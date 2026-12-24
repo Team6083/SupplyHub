@@ -135,7 +135,8 @@ for (const viewport of ['desktop', 'phone'] as const) {
     await expect(tree.getByRole('link', { name: 'Machine screws' })).toBeVisible();
     await shot(page, viewport === 'phone' ? 'parts-category-drawer' : 'parts-category-search');
     await tree.getByRole('link', { name: 'Machine screws' }).click();
-    await expect(page.getByRole('link', { name: 'M3 x 6 machine screw' })).toBeVisible();
+    await expect(page.getByRole('link', { name: '5 variants' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'M3 x 6 machine screw' })).toHaveCount(0);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await shot(page, 'parts-by-category');
     // Long part numbers wrap inside the name: the list never scrolls sideways.
@@ -145,12 +146,25 @@ for (const viewport of ['desktop', 'phone'] as const) {
     await page.goto(`${page.url()}&status=all&isPurchaseable=true&trackingMode=quantity`);
     await ready(page, 'Parts');
     await expect(page.getByRole('group', { name: 'Applied filters' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'M3 x 6 machine screw' })).toBeVisible();
+    await expect(page.getByRole('link', { name: '5 variants' })).toBeVisible();
     await shot(page, 'parts-chips');
 
-    // Found by a piece of an MPN: the number that matched is the one shown, with the others behind "+N more".
+    // Some variants match the search: the template part's row says how many, and leads to just those.
+    await page.goto('/parts?q=x+1');
+    await ready(page, 'Parts');
+    await expect(page.getByRole('link', { name: '3 of 5 variants match' })).toBeVisible();
+    await shot(page, 'parts-variants-matching');
+    await page.getByRole('link', { name: '3 of 5 variants match' }).click();
+    await expect(page.getByRole('group', { name: 'Applied filters' })).toContainText('Variants of M3 machine screw');
+    await expect(page.getByRole('link', { name: 'M3 x 16 machine screw' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'M3 x 6 machine screw' })).toHaveCount(0);
+    await shot(page, 'parts-variants');
+
+    // Found by a piece of an MPN of a variant; in the variant's row the number that matched is the one shown, with the
+    // others behind "+N more".
     await page.goto('/parts?q=91290a');
     await ready(page, 'Parts');
+    await page.getByRole('link', { name: '1 of 5 variants match' }).click();
     await expect(page.getByRole('row', { name: /M3 x 6 machine screw/ })).toContainText('Globex Components · GLX-91290A111');
     await page.getByRole('button', { name: '+2 more: Manufacturer parts' }).click();
     await expect(page.getByRole('dialog', { name: 'Manufacturer parts' })).toContainText('AF-M3-006-WASHER');

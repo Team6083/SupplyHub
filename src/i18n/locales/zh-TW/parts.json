@@ -46,6 +46,7 @@
     "allCategories": "所有分類",
     "includeSubcategories": "包含子分類",
     "missingParameters": "缺少必填參數",
+    "separateVariants": "變體分開列出",
     "parameters": "參數",
     "numberExample": "例如 12 mm",
     "min": "{{name}} 至少",
@@ -54,6 +55,8 @@
   "variantOf": "變體來源",
   "variants": "變體",
   "noVariants": "沒有變體。",
+  "variantCount_other": "{{count}} 個變體",
+  "variantsMatching_other": "{{count}} 個變體中有 {{matching}} 個符合",
   "parameters": "參數",
   "parameter": "參數",
   "value": "值",
@@ -138,7 +141,8 @@
     "value": "{{label}}：{{value}}",
     "min": "{{name}} ≥ {{value}}",
     "max": "{{name}} ≤ {{value}}",
-    "withoutSubcategories": "不含子分類"
+    "withoutSubcategories": "不含子分類",
+    "variantsOf": "{{name}} 的變體"
   },
   "suggest": {
     "button": "提出修改",

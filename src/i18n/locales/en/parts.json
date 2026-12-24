@@ -47,6 +47,7 @@
     "allCategories": "All categories",
     "includeSubcategories": "Include subcategories",
     "missingParameters": "Missing required parameters",
+    "separateVariants": "List each variant separately",
     "parameters": "Parameters",
     "numberExample": "e.g. 12 mm",
     "min": "{{name}} at least",
@@ -55,6 +56,10 @@
   "variantOf": "Variant of",
   "variants": "Variants",
   "noVariants": "No variants.",
+  "variantCount_one": "{{count}} variant",
+  "variantCount_other": "{{count}} variants",
+  "variantsMatching_one": "{{matching}} of {{count}} variant matches",
+  "variantsMatching_other": "{{matching}} of {{count}} variants match",
   "parameters": "Parameters",
   "parameter": "Parameter",
   "value": "Value",
@@ -139,7 +144,8 @@
     "value": "{{label}}: {{value}}",
     "min": "{{name}} ≥ {{value}}",
     "max": "{{name}} ≤ {{value}}",
-    "withoutSubcategories": "Without subcategories"
+    "withoutSubcategories": "Without subcategories",
+    "variantsOf": "Variants of {{name}}"
   },
   "suggest": {
     "button": "Suggest a change",

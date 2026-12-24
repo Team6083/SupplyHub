@@ -66,7 +66,7 @@ describe('PartsPage', () => {
     expect(await screen.findByRole('link', { name: 'M3 screw' })).toBeTruthy();
     const q = calls.find((c) => c.path === '/parts')!.query;
     expect(Object.fromEntries(q)).toEqual({
-      q: 'screw', categoryId: SUB, includeSubcategories: 'false', status: 'all', sort: '-updatedAt', include: 'manufacturerParts', limit: '25', [`param.${TPL}.min`]: '2 mm', [`param.${TPL}.max`]: '1/2 in',
+      q: 'screw', categoryId: SUB, includeSubcategories: 'false', status: 'all', groupVariants: 'true', sort: '-updatedAt', include: 'manufacturerParts', limit: '25', [`param.${TPL}.min`]: '2 mm', [`param.${TPL}.max`]: '1/2 in',
     });
   });
 

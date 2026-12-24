@@ -103,6 +103,14 @@ export function PartFilterFields({ filters, templates, errors, set }: {
         onChange={(v) => set({ status: v === 'inactive' || v === 'all' ? v : 'active' })}
         options={[{ value: 'inactive', label: t('statusOptions.inactive') }, { value: 'all', label: t('statusOptions.all') }]}
       />
+      {!filters.variantOf && (
+        // Without template parts the list is never grouped: the choice would do nothing.
+        <Checkbox.Root size="sm" checked={filters.separateVariants} disabled={filters.isTemplate === 'false'} onCheckedChange={(e) => set({ separateVariants: e.checked === true })}>
+          <Checkbox.HiddenInput />
+          <Checkbox.Control />
+          <Checkbox.Label>{t('filters.separateVariants')}</Checkbox.Label>
+        </Checkbox.Root>
+      )}
       <TriSelect label={t('flagLabels.isTemplate')} value={filters.isTemplate} onChange={(v) => set({ isTemplate: v })} />
       <TriSelect label={t('flagLabels.isVirtual')} value={filters.isVirtual} onChange={(v) => set({ isVirtual: v })} />
       <TriSelect label={t('flagLabels.isPurchaseable')} value={filters.isPurchaseable} onChange={(v) => set({ isPurchaseable: v })} />

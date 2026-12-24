@@ -1,6 +1,6 @@
 import { Tag, Wrap } from '@chakra-ui/react';
 import { useTranslation } from 'react-i18next';
-import { useTemplates } from '../catalog/reference';
+import { usePartLookup, useTemplates } from '../catalog/reference';
 import { appliedFilters } from './appliedFilters';
 import type { PartFilters } from './partFilters';
 
@@ -8,7 +8,8 @@ import type { PartFilters } from './partFilters';
 export function AppliedFilterChips({ filters, onChange }: { filters: PartFilters; onChange: (f: PartFilters) => void }) {
   const { t } = useTranslation('parts');
   const { byId } = useTemplates();
-  const chips = appliedFilters(t, filters, byId);
+  const variantOf = usePartLookup(filters.variantOf);
+  const chips = appliedFilters(t, filters, byId, variantOf.data?.name);
   if (chips.length === 0) return null;
   return (
     <Wrap gap="2" role="group" aria-label={t('chips.list')}>

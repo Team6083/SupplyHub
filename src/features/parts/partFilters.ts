@@ -22,6 +22,10 @@ export interface PartFilters {
   isPurchaseable: Tri;
   trackingMode: '' | TrackingMode;
   missingParameters: Tri;
+  /** Only the variants of this template part. */
+  variantOf: string;
+  /** Variants have rows of their own instead of being counted in their template part's row. */
+  separateVariants: boolean;
   /** `name`, `-updatedAt` or `param.{templateId}`. */
   sort: string;
   /** By template id. */
@@ -39,6 +43,8 @@ export const emptyFilters: PartFilters = {
   isPurchaseable: '',
   trackingMode: '',
   missingParameters: '',
+  variantOf: '',
+  separateVariants: false,
   sort: DEFAULT_SORT,
   params: {},
 };
@@ -52,7 +58,7 @@ const SORT = /^(name|-updatedAt|param\.[0-9a-f]{24})$/;
 const tri = (v: string | null): Tri => (v === 'true' || v === 'false' ? v : '');
 
 /**
- * The filters in a URL query string. The names are the API's own (`q`, `categoryId`, `includeSubcategories`, `status`,
+ * The filters in a URL query string. The names are the API's own, except `variants=separate` (`q`, `categoryId`, `includeSubcategories`, `status`,
  * `param.{templateId}`, `param.{templateId}.min`, ...), a value that is not valid for its filter is ignored, and a filter
  * at its default is not in the URL.
  */
@@ -71,6 +77,7 @@ export function parseFilters(search: URLSearchParams): PartFilters {
   const status = search.get('status') ?? '';
   const trackingMode = search.get('trackingMode') ?? '';
   const sort = search.get('sort') ?? '';
+  const variantOf = search.get('variantOf') ?? '';
   return {
     q: search.get('q') ?? '',
     categoryId: ID.test(categoryId) ? categoryId : '',
@@ -81,6 +88,9 @@ export function parseFilters(search: URLSearchParams): PartFilters {
     isPurchaseable: tri(search.get('isPurchaseable')),
     trackingMode: TRACKING.includes(trackingMode) ? (trackingMode as TrackingMode) : '',
     missingParameters: tri(search.get('missingParameters')),
+    variantOf: ID.test(variantOf) ? variantOf : '',
+    // The variants of one part are listed one per row anyway.
+    separateVariants: !ID.test(variantOf) && search.get('variants') === 'separate',
     sort: SORT.test(sort) ? sort : DEFAULT_SORT,
     params,
   };
@@ -98,6 +108,8 @@ export function toSearchParams(f: PartFilters): URLSearchParams {
   if (f.isPurchaseable) s.set('isPurchaseable', f.isPurchaseable);
   if (f.trackingMode) s.set('trackingMode', f.trackingMode);
   if (f.missingParameters) s.set('missingParameters', f.missingParameters);
+  if (f.variantOf) s.set('variantOf', f.variantOf);
+  if (f.separateVariants) s.set('variants', 'separate');
   if (f.sort !== DEFAULT_SORT) s.set('sort', f.sort);
   for (const [id, p] of Object.entries(f.params).sort(([a], [b]) => a.localeCompare(b))) {
     if (p.eq?.trim()) s.set(`param.${id}`, p.eq.trim());
@@ -123,6 +135,9 @@ export function toListParams(f: PartFilters): PartsQuery {
     isPurchaseable: bool(f.isPurchaseable),
     trackingMode: f.trackingMode || undefined,
     missingParameters: bool(f.missingParameters),
+    variantOf: f.variantOf || undefined,
+    // The server refuses it with `variantOf`; someone leaving template parts out does not want rows of them.
+    groupVariants: f.separateVariants || f.variantOf || f.isTemplate === 'false' ? undefined : true,
     sort: f.sort === DEFAULT_SORT ? undefined : f.sort,
   };
   for (const [id, p] of Object.entries(f.params)) {
@@ -137,16 +152,28 @@ export function toListParams(f: PartFilters): PartsQuery {
 export function activeFilterCount(f: PartFilters): number {
   const paramCount = Object.values(f.params).reduce((n, p) => n + [p.eq, p.min, p.max].filter((v) => v?.trim()).length, 0);
   return (
-    [f.isTemplate, f.isVirtual, f.isPurchaseable, f.trackingMode, f.missingParameters].filter(Boolean).length +
+    [f.isTemplate, f.isVirtual, f.isPurchaseable, f.trackingMode, f.missingParameters, f.variantOf, f.separateVariants].filter(Boolean).length +
     (f.status !== 'active' ? 1 : 0) +
     (f.categoryId && !f.includeSubcategories ? 1 : 0) +
     paramCount
   );
 }
 
-/** The filters with the category changed: parameter filters and a parameter sort belong to the old category's templates. */
+/**
+ * The filters with the category changed: parameter filters and a parameter sort belong to the old category's templates,
+ * and `variantOf` to a part of the old category.
+ */
 export function withCategory(f: PartFilters, categoryId: string): PartFilters {
-  return { ...f, categoryId, params: {}, sort: f.sort.startsWith('param.') ? DEFAULT_SORT : f.sort };
+  return { ...f, categoryId, variantOf: '', params: {}, sort: f.sort.startsWith('param.') ? DEFAULT_SORT : f.sort };
+}
+
+/**
+ * The list of one template part's variants. When some match, the search and the filters stay; when none does, only the
+ * status filter stays (with the category and the sort), or the list would be empty.
+ */
+export function withVariantsOf(f: PartFilters, variantOf: string, matching: number): PartFilters {
+  const base = matching > 0 ? f : { ...emptyFilters, categoryId: f.categoryId, status: f.status, sort: f.sort };
+  return { ...base, variantOf, separateVariants: false };
 }
 
 /** The column the URL's `sort` stands for, as a table header shows it: `name` ascending, `-updatedAt` newest first, `param.{id}` ascending. */

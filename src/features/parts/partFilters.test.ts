@@ -24,6 +24,8 @@ describe('parseFilters', () => {
       isPurchaseable: 'true',
       trackingMode: 'packaged',
       missingParameters: 'true',
+      variantOf: '',
+      separateVariants: false,
       sort: `param.${T2}`,
       params: { [T1]: { eq: '1/2 in' }, [T2]: { min: '2 mm', max: '5 mm' } },
     });
@@ -58,6 +60,8 @@ describe('toSearchParams', () => {
       isPurchaseable: 'false',
       trackingMode: 'serialized',
       missingParameters: 'false',
+      variantOf: '',
+      separateVariants: true,
       sort: '-updatedAt',
       params: { [T1]: { min: '1 1/4 in', max: '2 in' }, [T2]: { eq: 'Zinc' } },
     };
@@ -67,7 +71,7 @@ describe('toSearchParams', () => {
 
 describe('toListParams', () => {
   it('sends only what is set, with the API names', () => {
-    expect(toListParams(emptyFilters)).toEqual({});
+    expect(toListParams(emptyFilters)).toEqual({ groupVariants: true });
     const f: PartFilters = {
       ...emptyFilters,
       q: 'x',
@@ -87,6 +91,7 @@ describe('toListParams', () => {
       status: 'all',
       isTemplate: true,
       isPurchaseable: false,
+      groupVariants: true,
       sort: `param.${T1}`,
       [`param.${T1}`]: '1/2 in',
       [`param.${T2}.min`]: '1',
