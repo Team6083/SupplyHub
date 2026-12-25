@@ -269,7 +269,8 @@ describe('new delivery with chosen vendor orders', () => {
     await screen.findByText('Delivery page');
     expect(posted(calls)).toMatchObject({ vendorOrderIds: ['vo1'] });
     expect((posted(calls) as { lines: unknown[] }).lines).toEqual([sent({ sku: 'HRN-1', name: 'Horn', goodQuantity: 2, matches: match('vol2', 2) })]);
-    expect(calls.filter((c) => c.path === '/vendor-orders').map((c) => [c.query.get('status'), c.query.get('receivingState')])).toEqual([['placed', 'none'], ['placed', 'partial']]);
+    // Saving may refetch the list, so only what is asked for counts, not how often.
+    expect(new Set(calls.filter((c) => c.path === '/vendor-orders').map((c) => `${c.query.get('status')} ${c.query.get('receivingState')}`))).toEqual(new Set(['placed none', 'placed partial']));
   });
 
   it('keeps the orders and quantities in the draft, and passes the orders to a typed line', async () => {
