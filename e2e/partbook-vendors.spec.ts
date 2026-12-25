@@ -1,6 +1,8 @@
 import { expect, test, type APIRequestContext, type Browser } from '@playwright/test';
 import { apiAs, openWithToken, partbookAs } from './support/api';
+import { itemRow } from './support/batch';
 import { runId } from './support/env';
+import { inDays } from './support/purchasing';
 
 // procurement-hub reads partbook with the realm's service account (client credentials, audience partbook-api). A
 // supplier company created in the catalog is made a vendor from its page, kept up to date by the sync, or linked to a
@@ -99,5 +101,49 @@ test('a vendor that is not in the company list is added to it from the companies
   await page.goto(`/companies/${companyId}`);
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   await expect(page.getByText('Purchasing status')).toBeVisible();
+  await context.close();
+});
+
+// The e2e environment has no product lookup, so the catalog alone fills the item.
+test('a part chosen from the catalog fills a new item', async ({ browser, playwright }) => {
+  const request = await playwright.request.newContext();
+  const id = runId();
+  const company = await supplier(browser, request, `Pick Supplier ${id}`);
+  const maya = partbookAs(request, company.token);
+  const partName = `Pick bearing ${id}`;
+  const url = `https://supplier.example.org/bearing-${id}`;
+  const category = (await maya<{ id: string }>('POST', '/categories', { name: `Bearings ${id}` })).body;
+  const part = (await maya<{ id: string }>('POST', '/parts', { name: partName, categoryId: category.id })).body;
+  await maya('POST', `/parts/${part.id}/supplier-parts`, { companyId: company.id, sku: `PB-${id}`, url });
+
+  const sys = await openWithToken(browser, 'sysadmin');
+  const { context, page, token } = await openWithToken(browser, 'olga');
+  const api = apiAs(request, token);
+  const olgaId = (await api<{ id: string }>('GET', '/me')).body.id;
+  const vendorId = (await api<{ id: string }>('POST', '/vendors/import-from-partbook', { partbookCompanyId: company.id })).body.id;
+  const team = (await apiAs(request, sys.token)<{ id: string }>('POST', '/teams', { slug: `e2e-pick-${id}`, name: `Pick team ${id}`, description: '', firstAdminUserId: olgaId })).body;
+  await sys.context.close();
+  let batch = await api<{ id: string }>('POST', `/teams/${team.id}/batches`, { title: `Pick batch ${id}` });
+  const path = `/batches/${batch.body.id}`;
+  batch = await api('PATCH', path, { deadline: inDays(2) }, batch.etag);
+  batch = await api('PUT', `${path}/assignments`, { approvers: [olgaId], purchasers: [] }, batch.etag);
+  await api('POST', `${path}/transitions`, { action: 'open' }, batch.etag);
+
+  await page.goto(path);
+  await page.getByRole('button', { name: 'Add item' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add item' });
+  await dialog.getByRole('textbox', { name: 'Find a part' }).fill(partName);
+  await dialog.getByRole('button', { name: partName }).click();
+  await expect(dialog.getByLabel('Name', { exact: true })).toHaveValue(partName);
+  await expect(dialog.getByLabel('SKU', { exact: true })).toHaveValue(`PB-${id}`);
+  await expect(dialog.getByLabel('Vendor', { exact: true })).toHaveValue(vendorId);
+  await dialog.getByLabel('Unit price').fill('4');
+  await dialog.getByLabel('Purpose').fill('Catalog pick');
+  await dialog.getByRole('button', { name: 'Add item' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(itemRow(page, partName)).toContainText('Pending');
+
+  const items = (await api<{ items: { vendorId: string; sku: string; productUrl: string }[] }>('GET', `${path}/items`)).body.items;
+  expect(items).toEqual([expect.objectContaining({ vendorId, sku: `PB-${id}`, productUrl: url })]);
   await context.close();
 });

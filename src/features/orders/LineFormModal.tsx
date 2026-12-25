@@ -5,13 +5,16 @@ import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { useAddLine, usePutLine } from '../../api/procurementHub/vendorOrders';
+import { useVendors } from '../../api/procurementHub/vendors';
 import type { TeamSummary, VendorOrder, VendorOrderLine } from '../../api/procurementHub/types';
+import { useBackendAccess } from '../../auth/useAccess';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { AppDialog, DialogFooter } from '../../components/ui/dialog';
 import { FormField } from '../../components/ui/field';
 import { amountText, positiveInt, requiredText, useFieldError } from '../../components/ui/form';
 import { SelectField } from '../../components/ui/select';
 import { currencyFractionDigits } from '../money';
+import { LinePartSearch } from './LinePartSearch';
 import { useOrderLock, useReleaseOnClose, useReportError } from './useOrderLock';
 
 interface Props {
@@ -45,6 +48,10 @@ function Form({ order: opened, teams, line: openedLine, onClose, errorRef }: Omi
   const placed = order.status === 'placed';
   const linked = !!line?.itemId;
   const mutation = line ? put : add;
+  const vendors = useVendors(true);
+  const catalog = useBackendAccess('partbook').status === 'granted';
+  // The catalog knows this vendor's products only when the vendor is linked to a company.
+  const companyId = vendors.data?.find((v) => v.id === order.vendorId)?.partbookCompanyId;
   const form = useForm({
     resolver: zodResolver(lineSchema(order.currency, placed)),
     defaultValues: toForm(line),
@@ -70,6 +77,7 @@ function Form({ order: opened, teams, line: openedLine, onClose, errorRef }: Omi
       <Dialog.Body>
         <form id="line-form" onSubmit={submit} noValidate>
           <Stack gap="3">
+            {!openedLine && catalog && companyId && <LinePartSearch companyId={companyId} currency={order.currency} form={form} />}
             <Controller control={form.control} name="teamId" render={({ field }) => (
               <SelectField
                 label={t('line.team')} required name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur}

@@ -363,5 +363,13 @@
     "none": "No date",
     "clear": "Clear needed-by date",
     "emptyHelp": "Leave empty to remove the date."
+  },
+  "find": {
+    "label": "Find a part",
+    "help": "Type a name, part number, SKU or barcode, then choose the part to fill in its details.",
+    "placeholder": "Name, part number, SKU or barcode",
+    "bothLabel": "Part, SKU or product URL",
+    "bothHelp": "Choose a part from the list, or paste a product URL or type a SKU and look it up, to fill in the product details.",
+    "bothPlaceholder": "Name, SKU, barcode or https://…"
   }
 }

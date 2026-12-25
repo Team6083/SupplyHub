@@ -95,5 +95,17 @@
   "forbidden": {
     "title": "No access",
     "body": "Your roles do not open this page."
+  },
+  "partSearch": {
+    "parts": "Matching parts",
+    "suppliers": "Suppliers of this part",
+    "error": "The parts catalog could not be searched. You can still fill in the details yourself.",
+    "none": "No matching part.",
+    "chooseSupplier": "\"{{name}}\" has several suppliers. Choose one.",
+    "noSku": "No SKU",
+    "pack": "pack of {{size}}",
+    "packHint": "One unit of this SKU is a pack of {{size}}.",
+    "noSupplier": "The parts catalog has no supplier for this part, so only the name was filled in.",
+    "filled": "Filled from the parts catalog"
   }
 }

@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import i18n from '../../i18n';
 import { toaster } from '@team6083/ui';
-import { apiError, batch, item, renderWithHub, team } from '../../test/fakeApi';
+import { apiError, batch, item, meAnswer, noAccessAnswer, renderWithHub, team } from '../../test/fakeApi';
 import type { Item } from '../../api/procurementHub/types';
 import { ItemFormModal } from './ItemFormModal';
 
@@ -169,5 +169,150 @@ describe('ItemFormModal needed-by date', () => {
     expect(field('Needed by').value).toBe('2026-03-01');
     fireEvent.click(screen.getByRole('button', { name: 'Clear needed-by date' }));
     expect(await save()).toBeNull();
+  });
+});
+
+describe('ItemFormModal parts catalog', () => {
+  const url = 'https://acme.example/a100';
+  const supplierPart = (over: Record<string, unknown> = {}) => ({ id: 's1', partId: 'p1', companyId: 'c1', sku: 'A-100', url, gtin: null, packQuantity: '100', packUnit: null, status: 'active', ...over });
+  const part = (id: string, name: string) => ({ id, name, unit: null, description: '', manufacturerParts: [] });
+  const vendors = { items: [{ id: 'v1', name: 'Acme', active: true, aliases: [], defaultCurrency: 'USD', partbookCompanyId: 'c1' }] };
+  const price = { name: 'Store title', vendorId: null, vendorName: 'Acme Store', sku: 'A-100', unitPrice: { amount: '12.5', currency: 'USD' }, url, inStock: null };
+  const open = (routes: Record<string, unknown> = {}, lookupEnabled = false) =>
+    show({
+      'GET /meta': meta(lookupEnabled), 'GET /vendors': vendors, 'partbook GET /me': meAnswer(),
+      'partbook GET /parts': { items: [part('p1', 'M3 screw')], nextCursor: null },
+      'partbook GET /parts/p1/supplier-parts': { items: [supplierPart()] },
+      'partbook GET /companies/c1': { id: 'c1', name: 'Acme' },
+      'partbook GET /companies/c2': { id: 'c2', name: 'Other Shop' },
+      'POST /batches/b1/items': {},
+      ...routes,
+    });
+  // The box of the catalog with the lookup; alone, its placeholder ends in "or barcode".
+  const BOTH = /barcode or https/;
+  const search = async (text: string, box: RegExp = /or barcode$/) => fireEvent.change(await screen.findByPlaceholderText(box), { target: { value: text } });
+  const choose = async (name: RegExp) => fireEvent.click(await screen.findByRole('button', { name }));
+  const later = () => {
+    let answer: (v: unknown) => void = () => undefined;
+    const route = () => new Promise((r) => { answer = r; });
+    return { route, answer: (v: unknown) => act(async () => { answer(v); await new Promise((r) => setTimeout(r, 20)); }) };
+  };
+  const submit = async (calls: { method: string; body: unknown }[]) => {
+    if (!field('Unit price').value) fireEvent.change(field('Unit price'), { target: { value: '2' } });
+    fireEvent.change(field('Purpose'), { target: { value: 'Robot' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true));
+    return calls.find((c) => c.method === 'POST')!.body as Record<string, unknown>;
+  };
+
+  it('fills from the only supplier part, with its vendor, currency and pack size, and sends no lookup provenance', async () => {
+    const { calls } = open();
+    await search('screw');
+    await choose(/M3 screw/);
+    await waitFor(() => expect(field('Name').value).toBe('M3 screw'));
+    expect(field('Vendor').value).toBe('v1');
+    expect(field('SKU').value).toBe('A-100');
+    expect(field('Product URL').value).toBe(url);
+    expect((screen.getByLabelText('Currency') as HTMLSelectElement).value).toBe('USD');
+    expect(screen.getByText('One unit of this SKU is a pack of 100.')).toBeTruthy();
+    expect(screen.getAllByText('Filled from the parts catalog')).toHaveLength(4);
+    const body = await submit(calls);
+    expect(body).toMatchObject({ name: 'M3 screw', vendorId: 'v1', sku: 'A-100', productUrl: url });
+    expect(body.autoFilledFields).toBeUndefined();
+    expect(body.lookupProvider).toBeUndefined();
+    expect(calls.find((c) => c.path === '/parts')!.query.get('isPurchaseable')).toBe('true');
+    expect(calls.some((c) => c.path === '/lookup')).toBe(false);
+  });
+
+  it('lets the user choose among several suppliers, naming one that is not a vendor yet', async () => {
+    open({ 'partbook GET /parts/p1/supplier-parts': { items: [supplierPart(), supplierPart({ id: 's2', companyId: 'c2', sku: 'O-7', url: null, packQuantity: '1' })] } });
+    await search('screw');
+    await choose(/M3 screw/);
+    await choose(/Other Shop/);
+    await waitFor(() => expect(field('SKU').value).toBe('O-7'));
+    expect((screen.getByLabelText('Vendor') as HTMLSelectElement).value).toBe('other');
+    expect(field('Vendor name').value).toBe('Other Shop');
+    expect(screen.queryByText(/is a pack of/)).toBeNull();
+  });
+
+  it('fills only the name of a part without a supplier, and says so', async () => {
+    open({ 'partbook GET /parts/p1/supplier-parts': { items: [] } });
+    await search('screw');
+    await choose(/M3 screw/);
+    await waitFor(() => expect(field('Name').value).toBe('M3 screw'));
+    expect(field('SKU').value).toBe('');
+    expect(field('Vendor').value).toBe('');
+    expect(screen.getByText(/no supplier for this part/)).toBeTruthy();
+  });
+
+  it('keeps manual entry open when the catalog search fails', async () => {
+    open({ 'partbook GET /parts': apiError(500, 'internal') });
+    await search('screw');
+    expect(await screen.findByText(/could not be searched/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Fill in manually' }));
+    expect(field('Name').value).toBe('');
+  });
+
+  it('asks the catalog nothing for a user without access to it', async () => {
+    const { calls } = open({ 'partbook GET /me': noAccessAnswer(), 'GET /lookup': price }, true);
+    await waitFor(() => expect(calls.some((c) => c.service === 'partbook')).toBe(true));
+    await screen.findByRole('button', { name: 'Look up' });
+    lookUp(url);
+    await waitFor(() => expect(field('SKU').value).toBe('A-100'));
+    expect(calls.filter((c) => c.service === 'partbook').map((c) => c.path)).toEqual(['/me']);
+  });
+
+  it('takes the price from the lookup, leaving the catalog values, and records only that', async () => {
+    const { calls } = open({ 'GET /lookup': price }, true);
+    await search('screw', BOTH);
+    await choose(/M3 screw/);
+    await waitFor(() => expect(field('Unit price').value).toBe('12.5'));
+    expect(field('Name').value).toBe('M3 screw');
+    expect(field('Vendor').value).toBe('v1');
+    expect(screen.queryByText(/different values/)).toBeNull();
+    expect(calls.find((c) => c.path === '/lookup')!.query.get('q')).toBe(url);
+    const body = await submit(calls);
+    expect(body).toMatchObject({ autoFilledFields: ['estimatedUnitPrice'], lookupProvider: 'partfinder' });
+  });
+
+  it('keeps a price typed while the lookup was on its way', async () => {
+    const lookup = later();
+    const { calls } = open({ 'GET /lookup': lookup.route }, true);
+    await search('screw', BOTH);
+    await choose(/M3 screw/);
+    await waitFor(() => expect(calls.some((c) => c.path === '/lookup')).toBe(true));
+    fireEvent.change(field('Unit price'), { target: { value: '3' } });
+    await lookup.answer(price);
+    expect(field('Unit price').value).toBe('3');
+  });
+
+  it('drops the answer for a part chosen before another one', async () => {
+    const slow = later();
+    open({
+      'partbook GET /parts': { items: [part('p1', 'M3 screw'), part('p2', 'M3 washer')], nextCursor: null },
+      'partbook GET /parts/p1/supplier-parts': slow.route,
+      'partbook GET /parts/p2/supplier-parts': { items: [] },
+    });
+    await search('M3');
+    await choose(/M3 screw/);
+    await choose(/M3 washer/);
+    await waitFor(() => expect(field('Name').value).toBe('M3 washer'));
+    await slow.answer({ items: [supplierPart()] });
+    expect(field('Name').value).toBe('M3 washer');
+    expect(field('SKU').value).toBe('');
+  });
+
+  it('completes a pasted URL from the one supplier part with the SKU the lookup found', async () => {
+    const { calls } = open({
+      'GET /lookup': { ...price, name: '', vendorName: '' },
+      'partbook GET /supplier-parts': { items: [{ ...supplierPart(), part: { id: 'p1', name: 'M3 screw', status: 'active' } }], nextCursor: null },
+    }, true);
+    fireEvent.paste(await screen.findByPlaceholderText(BOTH), { clipboardData: { getData: () => url } });
+    await waitFor(() => expect(field('Name').value).toBe('M3 screw'));
+    expect(field('Vendor').value).toBe('v1');
+    expect(field('Unit price').value).toBe('12.5');
+    expect(calls.find((c) => c.path === '/supplier-parts')!.query.get('sku')).toBe('A-100');
+    const body = await submit(calls);
+    expect((body.autoFilledFields as string[]).sort()).toEqual(['estimatedUnitPrice', 'sku']);
   });
 });

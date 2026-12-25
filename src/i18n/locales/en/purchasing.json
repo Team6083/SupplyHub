@@ -136,7 +136,11 @@
     "checkout": "With checkout",
     "separate": "Separate",
     "totals": "Totals",
-    "neededBy": "Needed by {{date}}"
+    "neededBy": "Needed by {{date}}",
+    "find": "Find a part from this vendor",
+    "findHelp": "Type a name, SKU or barcode, then choose the part to fill in the line.",
+    "findPlaceholder": "Name, SKU or barcode",
+    "overwritePrompt": "The chosen part differs from what you filled in: {{fields}}. Overwrite it?"
   },
   "amount": {
     "format": "Enter a number.",

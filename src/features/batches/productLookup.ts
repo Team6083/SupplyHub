@@ -1,4 +1,6 @@
+import type { SupplierPart } from '../../api/partbook/generated/model';
 import type { components } from '../../api/procurementHub/schema';
+import type { useHubApi } from '../../api/procurementHub/useHubApi';
 import type { ItemForm } from './itemForm';
 
 export type LookupResult = components['schemas']['LookupResult'];
@@ -48,4 +50,19 @@ export function planLookupFill(form: ItemForm, r: LookupResult, currencies: stri
     add('estimatedUnitPrice', form.unitPrice.trim() === '', form.unitPrice.trim() === p.amount && form.currency === p.currency, { unitPrice: p.amount, currency: p.currency });
   }
   return { fills, conflicts };
+}
+
+/**
+ * Looks up a supplier part chosen from the catalog, for its price: by its address, else by its SKU. Null when there is
+ * nothing to ask with, the lookup fails, or the answer to a SKU is for another one.
+ */
+export async function lookupSupplierPart(api: ReturnType<typeof useHubApi>, { url, sku }: Pick<SupplierPart, 'url' | 'sku'>): Promise<LookupResult | null> {
+  const q = url || sku;
+  if (!q) return null;
+  try {
+    const r = await api.get<LookupResult>('/lookup', { query: { q } });
+    return url || r.sku.trim().toLowerCase() === q.toLowerCase() ? r : null;
+  } catch {
+    return null;
+  }
 }

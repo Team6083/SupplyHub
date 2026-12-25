@@ -359,5 +359,13 @@
     "none": "沒有日期",
     "clear": "清除需要日期",
     "emptyHelp": "留空即移除日期。"
+  },
+  "find": {
+    "label": "查找零件",
+    "help": "輸入名稱、製造商料號、SKU 或條碼，再選擇零件帶入資料。",
+    "placeholder": "名稱、製造商料號、SKU 或條碼",
+    "bothLabel": "零件、SKU 或產品網址",
+    "bothHelp": "從清單選擇零件，或貼上產品網址、輸入 SKU 後按「查詢」，自動填入產品資料。",
+    "bothPlaceholder": "名稱、SKU、條碼或 https://…"
   }
 }

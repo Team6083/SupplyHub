@@ -135,7 +135,11 @@
     "checkout": "隨貨款",
     "separate": "另外付款",
     "totals": "合計",
-    "neededBy": "需要日期 {{date}}"
+    "neededBy": "需要日期 {{date}}",
+    "find": "查找這個廠商的零件",
+    "findHelp": "輸入名稱、SKU 或條碼，再選擇零件帶入明細。",
+    "findPlaceholder": "名稱、SKU 或條碼",
+    "overwritePrompt": "選擇的零件與你已填寫的欄位不同：{{fields}}。要覆寫嗎？"
   },
   "amount": {
     "format": "請輸入數字。",

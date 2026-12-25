@@ -95,5 +95,17 @@
   "forbidden": {
     "title": "無法存取",
     "body": "你的角色無法開啟這個頁面。"
+  },
+  "partSearch": {
+    "parts": "符合的零件",
+    "suppliers": "這個零件的廠商",
+    "error": "無法查詢零件庫，你仍可自行填寫。",
+    "none": "找不到符合的零件。",
+    "chooseSupplier": "「{{name}}」有多個廠商，請選擇一個。",
+    "noSku": "沒有 SKU",
+    "pack": "每包 {{size}}",
+    "packHint": "這個 SKU 的 1 個單位是 {{size}} 一包。",
+    "noSupplier": "零件庫裡沒有這個零件的廠商資料，只帶入了名稱。",
+    "filled": "由零件庫帶入"
   }
 }
