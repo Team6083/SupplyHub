@@ -10,6 +10,7 @@ import { itemKey } from '../api/procurementHub/recordKeys';
 import { useLoadLatest, useUnlockOnLeave } from '../api/useLoadLatest';
 import { isVersionConflict, unlockConflict } from '../api/versioned';
 import { ErrorAlert } from '../components/ErrorAlert';
+import { ProductLinkIcon } from '../components/ProductLinkIcon';
 import { ListSkeleton } from '../components/PageStates';
 import { ReasonModal } from '../components/ReasonModal';
 import { RouteAnchor } from '../components/RouteLinks';
@@ -90,6 +91,7 @@ export function PurchasingPage() {
             {safeHttpUrl(i.productUrl)
               ? <Link href={safeHttpUrl(i.productUrl)} target="_blank" rel="noopener noreferrer" color="fg" textUnderlineOffset="3px">{`#${i.seqNo} ${i.name}`}</Link>
               : `#${i.seqNo} ${i.name}`}
+            <ProductLinkIcon url={i.productUrl} />
             <PriorityBadge priority={i.priority} label={t(`teams:priority.default.${i.priority}`)} />
           </HStack>
           {i.sku && <Text textStyle="xs" color="fg.muted">{i.sku}</Text>}
@@ -101,10 +103,10 @@ export function PurchasingPage() {
     { key: 'team', header: t('line.team'), priority: 'secondary', cell: (i) => i.teamName },
     { key: 'batch', header: t('queue.batch'), priority: 'secondary', cell: (i) => <RouteAnchor to={paths.batch(i.batchId)}>{`#${i.batchNumber} ${i.batchTitle}`}</RouteAnchor> },
     { key: 'remaining', header: t('queue.remaining'), numeric: true, cell: (i) => <Text fontWeight="semibold">{i.toPurchaseQuantity}</Text> },
-    { key: 'requested', header: t('queue.requested'), numeric: true, cell: (i) => i.quantity },
+    { key: 'requested', header: t('queue.requested'), numeric: true, priority: 'secondary', cell: (i) => i.quantity },
     {
       key: 'planned', header: t('queue.inOrders'), numeric: true,
-      cell: (i) => (i.plannedQuantity > 0 ? t('queue.inOrdersValue', { draft: i.draftQuantity, placed: i.orderedQuantity }) : '—'),
+      cell: (i) => (i.plannedQuantity > 0 ? t('queue.inOrdersValue', { draft: i.draftQuantity, placed: i.orderedQuantity }) : null),
     },
     {
       key: 'estimate', header: t('queue.estimate'), numeric: true,
@@ -145,6 +147,7 @@ export function PurchasingPage() {
           }}
           selection={{ selected: picked, onChange: setPicked }}
           rowActions={rowActions}
+          emptyCell="—"
           empty={<EmptyState icon={<LuShoppingCart />} title={t('queue.empty')} description={t('queue.emptyHint')} />}
         />
       )}

@@ -84,8 +84,8 @@ async function seed(browser: Browser): Promise<Seed> {
   const globex = await company('Globex Components', { isManufacturer: true, website: 'https://globex.example.org' });
   const initech = await company('Initech Supply', { isSupplier: true, defaultCurrency: 'TWD' });
 
-  const mpart = await ensure(api, `/parts/${template.id}/manufacturer-parts?status=all`, `/parts/${template.id}/manufacturer-parts`, { companyId: acme, mpn: 'AF-M3-PAN' } as never, 'mpn');
-  await ensure(api, `/parts/${template.id}/supplier-parts?status=all`, `/parts/${template.id}/supplier-parts`, { companyId: acme, manufacturerPartId: mpart.id, sku: 'ACME-100', gtin: '4006381333931', packQuantity: '100' } as never, 'sku');
+  const mpart = await ensure(api, `/parts/${template.id}/manufacturer-parts?status=all`, `/parts/${template.id}/manufacturer-parts`, { companyId: acme, mpn: 'AF-M3-PAN', url: 'https://acme.example.org/parts/af-m3-pan' } as never, 'mpn');
+  await ensure(api, `/parts/${template.id}/supplier-parts?status=all`, `/parts/${template.id}/supplier-parts`, { companyId: acme, manufacturerPartId: mpart.id, sku: 'ACME-100', url: 'https://www.acme.example.org/shop/acme-100?pack=100', gtin: '4006381333931', packQuantity: '100' } as never, 'sku');
   // Parts with several makers and with long numbers, for the parts list.
   const made = async (partId: string, companyId: string, mpn: string) =>
     ensure(api, `/parts/${partId}/manufacturer-parts?status=all`, `/parts/${partId}/manufacturer-parts`, { companyId, mpn } as never, 'mpn');

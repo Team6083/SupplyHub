@@ -19,7 +19,7 @@ import { useDraftText } from '../hooks/useDraftText';
 import { paths } from '../paths';
 import { CompanyDialog } from '../features/companies/CompanyForm';
 import { CompanyRoles } from '../features/companies/CompanyRoles';
-import { ExternalUrl } from '../features/catalog/display';
+import { SiteLink } from '../features/catalog/display';
 import { ManagedBadge } from '../features/catalog/ManagedBadge';
 
 type CompanyType = '' | 'manufacturer' | 'supplier';
@@ -69,8 +69,8 @@ export function CompaniesPage({ creating = false }: { creating?: boolean }) {
     },
     { key: 'aliases', header: t('aliases'), priority: 'secondary', cell: (c) => <AliasList aliases={c.aliases} /> },
     { key: 'type', header: t('type'), cell: (c) => <CompanyRoles company={c} /> },
-    { key: 'currency', header: t('currency'), cell: (c) => c.defaultCurrency },
-    { key: 'website', header: t('website'), priority: 'secondary', cell: (c) => (c.website ? <ExternalUrl url={c.website} label={t('openWebsiteOf', { name: c.name })} /> : null) },
+    { key: 'currency', header: t('currency'), priority: 'secondary', cell: (c) => c.defaultCurrency },
+    { key: 'website', header: t('website'), cell: (c) => (c.website ? <SiteLink url={c.website} label={t('openWebsiteOf', { name: c.name })} /> : null) },
   ];
 
   // The list is this page's primary data: when it is denied, the whole page is the no-access page.

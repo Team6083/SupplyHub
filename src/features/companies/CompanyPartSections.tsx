@@ -20,7 +20,7 @@ export function CompanyManufacturerParts({ companyId }: { companyId: string }) {
   const columns: DataColumn<ManufacturerPartListItem>[] = [
     { key: 'part', header: t('part'), priority: 'primary', cell: (m) => <HStack gap="2" wrap="wrap"><PartLink id={m.partId} name={m.part?.name} /><StatusBadge status={m.status} /></HStack> },
     { key: 'mpn', header: t('mpn'), cell: (m) => m.mpn },
-    { key: 'url', header: t('url'), priority: 'secondary', cell: (m) => (m.url ? <SiteLink url={m.url} label={t('openUrl')} /> : null) },
+    { key: 'url', header: t('url'), cell: (m) => (m.url ? <SiteLink url={m.url} label={t('openUrl')} /> : null) },
   ];
   return (
     <Stack gap="3">
@@ -46,7 +46,7 @@ export function CompanySupplierParts({ companyId }: { companyId: string }) {
     { key: 'part', header: t('part'), priority: 'primary', cell: (s) => <HStack gap="2" wrap="wrap"><PartLink id={s.partId} name={s.part?.name} /><StatusBadge status={s.status} /></HStack> },
     { key: 'sku', header: t('sku'), cell: (s) => (s.gtin ? <SkuWithBarcode sku={s.sku} gtin={s.gtin} /> : s.sku) },
     { key: 'pack', header: t('pack'), cell: (s) => `${s.packQuantity}${s.packUnit ? ` ${s.packUnit}` : ''}` },
-    { key: 'url', header: t('url'), priority: 'secondary', cell: (s) => (s.url ? <SiteLink url={s.url} label={t('openUrl')} /> : null) },
+    { key: 'url', header: t('url'), cell: (s) => (s.url ? <SiteLink url={s.url} label={t('openUrl')} /> : null) },
   ];
   return (
     <Stack gap="3">

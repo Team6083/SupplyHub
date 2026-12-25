@@ -1,7 +1,8 @@
 import { ClampedText } from '../../components/ClampedText';
+import { ProductLinkIcon } from '../../components/ProductLinkIcon';
 import { safeHttpUrl } from './itemForm';
 import { orderLabel } from '../labels';
-import { Alert, Card, Link, Stack, Text } from '@chakra-ui/react';
+import { Alert, Card, Flex, Link, Stack, Text } from '@chakra-ui/react';
 import { DataTable, EmptyState, type DataColumn } from '@team6083/ui';
 import { useTranslation } from 'react-i18next';
 import { LuShoppingCart } from 'react-icons/lu';
@@ -25,20 +26,23 @@ export function PurchasingTab({ batch, items }: { batch: Batch; items: ItemWithL
   const columns: Col[] = [
     { key: 'name', header: t('item.name'), priority: 'primary', cell: (i) => (
       <>
-        {safeHttpUrl(i.productUrl)
-          ? <Link href={safeHttpUrl(i.productUrl)} target="_blank" rel="noopener noreferrer" color="fg" textUnderlineOffset="3px"><ClampedText text={`#${i.seqNo} ${i.name}`} /></Link>
-          : <ClampedText text={`#${i.seqNo} ${i.name}`} />}
+        <Flex as="span" align="flex-start" gap="1.5">
+          {safeHttpUrl(i.productUrl)
+            ? <Link href={safeHttpUrl(i.productUrl)} target="_blank" rel="noopener noreferrer" color="fg" textUnderlineOffset="3px" minW="0"><ClampedText text={`#${i.seqNo} ${i.name}`} /></Link>
+            : <ClampedText text={`#${i.seqNo} ${i.name}`} minW="0" />}
+          <ProductLinkIcon url={i.productUrl} />
+        </Flex>
         {i.external?.reason && <Text textStyle="xs" fontWeight="normal" color="fg.muted">{t('item.externalReason', { reason: i.external.reason })}</Text>}
         {i.unpurchasable?.reason && <Text textStyle="xs" fontWeight="normal" color="fg.muted">{t('item.unpurchasableReason', { reason: i.unpurchasable.reason })}</Text>}
       </>
     ) },
-    { key: 'fulfillment', header: t('item.fulfillment'), cell: (i) => (i.fulfillment ? <FulfillmentBadge value={i.fulfillment} /> : '—') },
+    { key: 'fulfillment', header: t('item.fulfillment'), cell: (i) => (i.fulfillment ? <FulfillmentBadge value={i.fulfillment} /> : null) },
     { key: 'ordered', header: t('purchasingTab.ordered'), numeric: true, cell: (i) => `${i.orderedQuantity ?? '—'} / ${i.quantity}` },
-    { key: 'received', header: t('purchasingTab.received'), numeric: true, cell: (i) => i.receivedQuantity ?? '—' },
-    { key: 'toPurchase', header: t('purchasingTab.toPurchase'), numeric: true, cell: (i) => i.toPurchaseQuantity ?? '—' },
+    { key: 'received', header: t('purchasingTab.received'), numeric: true, cell: (i) => i.receivedQuantity ?? null },
+    { key: 'toPurchase', header: t('purchasingTab.toPurchase'), numeric: true, cell: (i) => i.toPurchaseQuantity ?? null },
     {
       key: 'orders', header: t('purchasingTab.orders'),
-      cell: (i) => (i.lines.length === 0 ? '—' : (
+      cell: (i) => (i.lines.length === 0 ? null : (
         <Stack gap="0">
           {i.lines.map((l) => (
             <RouteAnchor key={l.id} to={paths.vendorOrder(l.vendorOrderId)}>{`${orderLabel(l.vendorOrderNumber)} (${l.quantity})`}</RouteAnchor>
@@ -46,7 +50,7 @@ export function PurchasingTab({ batch, items }: { batch: Batch; items: ItemWithL
         </Stack>
       )),
     },
-    { key: 'cost', header: t('purchasingTab.cost'), numeric: true, cell: (i) => formatMoney(i.costBase, baseCurrency, i18n.language) },
+    { key: 'cost', header: t('purchasingTab.cost'), numeric: true, cell: (i) => (i.costBase == null ? null : formatMoney(i.costBase, baseCurrency, i18n.language)) },
   ];
   const approved = items.filter((i) => i.status === 'approved');
   if (!batch.reviewConfirmation) return (
@@ -74,6 +78,7 @@ export function PurchasingTab({ batch, items }: { batch: Batch; items: ItemWithL
         rows={approved}
         getRowId={(i) => i.id}
         columns={columns}
+        emptyCell="—"
       />
     </Stack>
   );

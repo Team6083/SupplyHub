@@ -40,7 +40,7 @@ export function CompanySummary({ company: c, reload }: { company: Company; reloa
         </Card.Body>
       </Card.Root>
       {editing && <CompanyDialog open company={c} onSaved={() => setEditing(false)} onClose={() => setEditing(false)} reload={reload} />}
-      <Text textStyle="sm" color="fg.muted">{t('syncNote')}</Text>
+      <Text textStyle="sm" color="fg.muted" hideBelow="md">{t('syncNote')}</Text>
     </>
   );
 }

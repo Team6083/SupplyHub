@@ -1,4 +1,4 @@
-import { Badge, Button, Card, HStack, Stack } from '@chakra-ui/react';
+import { Badge, Button, Card, HStack, Stack, Text } from '@chakra-ui/react';
 import { DataTable, EmptyState, TitleBar, toaster, type DataColumn, type RowAction } from '@team6083/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -107,6 +107,8 @@ export function PartParameters({ part, reload, onEditingChange }: { part: Part; 
     return actions;
   };
 
+  const valueOf = (r: Row) => (r.value === null ? null : `${r.value}${r.unit ? ` ${r.unit}` : ''}`);
+
   const columns: DataColumn<Row>[] = [
     {
       key: 'name', header: t('parameter'), priority: 'primary',
@@ -114,10 +116,12 @@ export function PartParameters({ part, reload, onEditingChange }: { part: Part; 
         <HStack gap="2" wrap="wrap">
           <span>{r.template?.name ?? templateName(byId, r.templateId)}</span>
           {r.missing && <Badge colorPalette="orange" variant="subtle">{t('missing')}</Badge>}
+          {/* On a phone a parameter is one line: the value ends the name's line, not a line of its own. */}
+          <Text as="span" hideFrom="lg" ms="auto" textAlign="end" fontWeight="normal">{valueOf(r)}</Text>
         </HStack>
       ),
     },
-    { key: 'value', header: t('value'), cell: (r) => (r.value === null ? null : `${r.value}${r.unit ? ` ${r.unit}` : ''}`) },
+    { key: 'value', header: t('value'), priority: 'secondary', cell: valueOf },
     {
       key: 'source', header: t('source'), priority: 'secondary',
       cell: (r) => {
@@ -132,6 +136,8 @@ export function PartParameters({ part, reload, onEditingChange }: { part: Part; 
       <TitleBar level={2} title={t('parameters')} />
           <DataTable
             aria-label={t('parameters')} rows={rows} columns={columns} getRowId={(r) => r.templateId}
+            // The name's cell fills its card, so that the values line up at the end.
+            css={{ '& td > span': { flex: '1' } }}
             empty={<EmptyState size="sm" icon={<LuListChecks />} title={t('noParameters')} />}
             rowActions={canWrite && !isManaged(part) ? actionsOf : undefined}
           />

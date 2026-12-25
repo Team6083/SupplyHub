@@ -22,7 +22,7 @@ test('a maintainer searches and adds a company on a phone', async ({ browser, pl
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
   // A tap on "+1 more" lists every manufacturer part, without opening the part; a tap elsewhere closes it.
-  await page.getByRole('button', { name: '+1 more: Manufacturer parts' }).tap();
+  await page.getByRole('row').filter({ hasText: `Rivet ${id}` }).getByRole('button', { name: '+1 more: Manufacturer parts' }).tap();
   const makers = page.getByRole('dialog', { name: 'Manufacturer parts' });
   await expect(makers).toContainText(`RV-B-${id}`);
   await expect(page).toHaveURL(/\/parts\?q=/);
@@ -72,6 +72,26 @@ test('a tap on the variant count of a template part lists its variants', async (
   await expect(page.getByRole('link', { name: `Spacer ${id} S` })).toBeVisible();
   await expect(page.getByRole('link', { name: `Spacer ${id} L` })).toBeVisible();
   await expect(page.getByRole('button', { name: `Remove filter: Variants of Spacer ${id}` })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await context.close();
+});
+
+test('a supplier part on a part page links to its product page on a phone', async ({ browser, playwright }) => {
+  const id = runId();
+  const request = await playwright.request.newContext();
+  const seed = await openWithToken(browser, 'maya');
+  const api = partbookAs(request, seed.token);
+  const catalog = await seedCatalog(api, id);
+  const bolt = (await api<{ id: string }>('POST', '/parts', { name: `Bolt ${id}`, categoryId: catalog.categoryId })).body;
+  const shop = (await api<{ id: string }>('POST', '/companies', { name: `Bolt Shop ${id}`, isSupplier: true })).body;
+  const url = `https://shop.example.org/products/bolt-${id}?variant=44497393713324`;
+  await api('POST', `/parts/${bolt.id}/supplier-parts`, { companyId: shop.id, sku: `BS-${id}`, url });
+  await seed.context.close();
+
+  const { context, page } = await openAs(browser, 'peter', `/parts/${bolt.id}`);
+  const link = page.getByRole('region', { name: 'Supplier parts' }).getByRole('link', { name: 'shop.example.org: Open in a new tab' });
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute('href', url);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await context.close();
 });

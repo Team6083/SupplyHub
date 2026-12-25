@@ -68,10 +68,10 @@ describe('CompaniesPage externally managed companies', () => {
 });
 
 describe('CompaniesPage websites', () => {
-  it('makes the address itself the link to the outside page, and leaves an unsafe one as text', async () => {
+  it('shows the site as the link to the outside page, and leaves an unsafe one as text', async () => {
     page('/companies', () => ({ items: [{ ...company('a', 'Alpha'), website: 'https://alpha.example.org' }, { ...company('b', 'Beta'), website: 'javascript:alert(1)' }], nextCursor: null }));
     const link = await screen.findByRole('link', { name: /Open Alpha website/ });
-    expect(link.textContent).toBe('https://alpha.example.org');
+    expect(link.textContent).toBe('alpha.example.org');
     expect(link.getAttribute('href')).toContain('https://alpha.example.org');
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');

@@ -1,7 +1,8 @@
 import { ClampedText } from '../../components/ClampedText';
 import { InlineEdit } from '../../components/InlineEdit';
+import { ProductLinkIcon } from '../../components/ProductLinkIcon';
 import { currencyFractionDigits, formatMoney, validateAmount } from '../money';
-import { HStack, IconButton, Link, Stack, Text } from '@chakra-ui/react';
+import { Flex, HStack, IconButton, Link, Stack, Text } from '@chakra-ui/react';
 import { DataTable, ToggleTip, type DataColumn, type RowAction } from '@team6083/ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -103,14 +104,19 @@ export function LinesTable({ order, baseCurrency, teamName, canWrite, prices, on
   // The goods amount is the vendor's invoice line, in the order currency.
   const orderMoney = (v: string | null) => formatMoney(v, order.currency, i18n.language);
   const columns: DataColumn<VendorOrderLine>[] = [
-    { key: 'no', header: '#', numeric: true, cell: (l) => l.lineNo },
+    { key: 'no', header: '#', numeric: true, priority: 'secondary', cell: (l) => l.lineNo },
     {
       key: 'name', header: t('line.name'), priority: 'primary',
       cell: (l) => (
         <Stack gap="0" minW="48">
-          {safeHttpUrl(l.productUrl)
-            ? <Link href={safeHttpUrl(l.productUrl)} target="_blank" rel="noopener noreferrer" color="fg" textUnderlineOffset="3px"><ClampedText text={l.name} /></Link>
-            : <ClampedText text={l.name} />}
+          <Flex as="span" align="flex-start" gap="1.5">
+            {/* The reasons and cost splits name lines by number, and the # column is not on a phone. */}
+            <Text as="span" hideFrom="lg" color="fg.muted" fontWeight="normal">#{l.lineNo}</Text>
+            {safeHttpUrl(l.productUrl)
+              ? <Link href={safeHttpUrl(l.productUrl)} target="_blank" rel="noopener noreferrer" color="fg" textUnderlineOffset="3px" minW="0"><ClampedText text={l.name} /></Link>
+              : <ClampedText text={l.name} minW="0" />}
+            <ProductLinkIcon url={l.productUrl} />
+          </Flex>
           {l.sku && <Text textStyle="xs" color="fg.muted">{l.sku}</Text>}
         </Stack>
       ),
@@ -152,9 +158,9 @@ export function LinesTable({ order, baseCurrency, teamName, canWrite, prices, on
       }]
       : []),
     { key: 'status', header: t('line.status'), cell: (l) => <LineStatusBadge status={l.status} /> },
-    { key: 'goods', header: t('line.goods'), numeric: true, cell: (l) => orderMoney(l.lineC) },
-    { key: 'checkout', header: t('line.checkout'), numeric: true, cell: (l) => money(l.sharedBase, l.costProvisional) },
-    { key: 'separate', header: t('line.separate'), numeric: true, cell: (l) => money(l.separateBase, l.separateProvisional) },
+    { key: 'goods', header: t('line.goods'), numeric: true, priority: 'secondary', cell: (l) => orderMoney(l.lineC) },
+    { key: 'checkout', header: t('line.checkout'), numeric: true, priority: 'secondary', cell: (l) => money(l.sharedBase, l.costProvisional) },
+    { key: 'separate', header: t('line.separate'), numeric: true, priority: 'secondary', cell: (l) => money(l.separateBase, l.separateProvisional) },
     { key: 'total', header: t('line.total'), numeric: true, cell: (l) => money(l.totalBase, l.costProvisional || l.separateProvisional) },
   ];
   const rowActions = (l: VendorOrderLine): RowAction[] => {

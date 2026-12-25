@@ -58,39 +58,47 @@ export function CostEntriesTable({ order, baseCurrency, baseDigits, teamName, ca
   };
 
   const columns: DataColumn<CostEntry>[] = [
-    { key: 'no', header: '#', numeric: true, cell: (e) => strike(e, numbers.get(e.id) ?? '—') },
+    { key: 'no', header: '#', numeric: true, priority: 'secondary', cell: (e) => strike(e, numbers.get(e.id) ?? '—') },
     {
       key: 'type', header: t('costs.type'), priority: 'primary',
       cell: (e) => (
         <Stack gap="0">
-          {strike(e, t(`costs.types.${e.type}`))}
+          <span>
+            {/* The reasons under the calculation name entries by number, and the # column is not on a phone. */}
+            <Text as="span" hideFrom="lg" color="fg.muted" fontWeight="normal" me="1.5">#{numbers.get(e.id)}</Text>
+            {strike(e, t(`costs.types.${e.type}`))}
+          </span>
           {e.voided && <Badge alignSelf="flex-start" variant="subtle">{t('costs.voided')}</Badge>}
           {e.source !== 'manual' && <Text textStyle="xs" color="fg.muted">{t(`costs.source.${e.source}`)}</Text>}
         </Stack>
       ),
     },
     { key: 'settlement', header: t('costs.settlement'), cell: (e) => strike(e, t(`costs.settlements.${e.settlement}`)) },
-    { key: 'currency', header: t('costs.currency'), cell: (e) => strike(e, e.currency) },
+    { key: 'currency', header: t('costs.currency'), priority: 'secondary', cell: (e) => strike(e, e.currency) },
     { key: 'amount', header: t('costs.amountShort'), numeric: true, cell: (e) => strike(e, formatMoney(e.amount, e.currency, i18n.language)) },
     {
       key: 'actual', header: t('costs.actualBaseShort', { currency: baseCurrency }), numeric: true,
       cell: (e) => {
-        if (e.settlement !== 'separate') return '—';
+        if (e.settlement !== 'separate') return null;
         if (e.currency === baseCurrency) return strike(e, formatMoney(e.amount, baseCurrency, i18n.language));
         return strike(e, e.actualAmountBase ? formatMoney(e.actualAmountBase, baseCurrency, i18n.language) : <ProvisionalTip />);
       },
     },
-    { key: 'method', header: t('costs.refundMethod'), cell: (e) => strike(e, e.refundMethod ? t(`costs.methods.${e.refundMethod}`) : '—') },
+    { key: 'method', header: t('costs.refundMethod'), cell: (e) => (e.refundMethod ? strike(e, t(`costs.methods.${e.refundMethod}`)) : null) },
     { key: 'split', header: t('costs.splitTo'), cell: (e) => strike(e, splitTo(e)) },
     {
       key: 'note', header: t('costs.note'),
-      cell: (e) => (
-        <Stack gap="0">
-          {strike(e, e.note || '—')}
-          {e.voided && <Text textStyle="xs" color="fg.muted">{t('costs.voidedReason', { reason: e.voided.reason })}</Text>}
-          {placed && !e.voided && isDerived(e) && <Text textStyle="xs" color="fg.muted">{t('costs.derivedHint')}</Text>}
-        </Stack>
-      ),
+      cell: (e) => {
+        const derived = placed && !e.voided && isDerived(e);
+        if (!e.note && !e.voided && !derived) return null;
+        return (
+          <Stack gap="0">
+            {strike(e, e.note || '—')}
+            {e.voided && <Text textStyle="xs" color="fg.muted">{t('costs.voidedReason', { reason: e.voided.reason })}</Text>}
+            {derived && <Text textStyle="xs" color="fg.muted">{t('costs.derivedHint')}</Text>}
+          </Stack>
+        );
+      },
     },
   ];
 
@@ -109,6 +117,7 @@ export function CostEntriesTable({ order, baseCurrency, baseDigits, teamName, ca
       <TitleBar level={headingAs === 'h3' ? 4 : 2} title={t('costs.title')} after={<Badge>{order.costEntries.length}</Badge>} end={editable && <Button size="sm" variant="outline" onClick={() => setForm('new')}><LuPlus />{t('costs.add')}</Button>} />
       <DataTable
         aria-label={t('costs.title')} rows={order.costEntries} columns={columns} getRowId={(e) => e.id} rowActions={editable ? rowActions : undefined}
+        emptyCell="—"
         empty={<EmptyState icon={<LuReceipt />} title={t('costs.empty')} />}
       />
       <CostEntryModal

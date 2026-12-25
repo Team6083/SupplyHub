@@ -2,6 +2,7 @@ import { Box, Flex, HStack, Icon, Link, Text, VisuallyHidden } from '@chakra-ui/
 import { DataTable, InfoTip, Tooltip, type DataColumn, type DataSort, type DataTableSelection, type RowAction } from '@team6083/ui';
 import { ClampedText } from '../../components/ClampedText';
 import { InlineEdit } from '../../components/InlineEdit';
+import { ProductLinkIcon } from '../../components/ProductLinkIcon';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuChevronsUp } from 'react-icons/lu';
@@ -126,6 +127,7 @@ export function ItemsTable({ items, allItems = items, team, nameOf, showRequeste
                 <Text as="span" color="fg.muted" fontWeight="normal" fontVariantNumeric="tabular-nums" me="1.5">#{it.seqNo}</Text>
                 {url ? <Link display="inline" href={url} target="_blank" rel="noopener noreferrer" color="fg" textUnderlineOffset="3px">{it.name}</Link> : it.name}
               </ClampedText>
+              <ProductLinkIcon url={it.productUrl} />
               {/* A marker that this item has notes; the notes show on click or focus. */}
               {it.notes && (
                 <Box as="span" display="inline-flex" alignItems="center" h="1lh" flexShrink={0}>
@@ -156,8 +158,8 @@ export function ItemsTable({ items, allItems = items, team, nameOf, showRequeste
       cell: (it) => <PriorityBadge priority={it.priority} label={prio(it.priority)} />,
     }),
     ...(showRequester ? [col('requester', t('item.requester'), (i) => nameOf(i.requesterId), { cell: (it) => <PersonAvatar name={nameOf(it.requesterId)} /> })] : []),
-    col('subgroup', t('item.subgroup'), (i) => subgroupName(i.subgroupId), { cell: (it) => subgroupName(it.subgroupId) || null }),
-    col('vendor', t('item.vendor'), (i) => i.vendorName, { priority: 'secondary', cell: (it) => it.vendorName || null }),
+    col('subgroup', t('item.subgroup'), (i) => subgroupName(i.subgroupId), { priority: 'secondary', cell: (it) => subgroupName(it.subgroupId) || null }),
+    col('vendor', t('item.vendor'), (i) => i.vendorName, { cell: (it) => it.vendorName || null }),
     col('quantity', t('item.quantity'), (i) => i.quantity, {
       numeric: true,
       cell: (it) => (onQuantityChange && canEditQuantity?.(it)

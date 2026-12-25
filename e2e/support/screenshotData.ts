@@ -75,17 +75,17 @@ export async function seedPurchasing(browser: Browser, request: APIRequestContex
   const batchByTitle = async (api: Api, title: string) => (await list(api, '/batches?limit=200')).find((b) => b.title === title)?.id;
 
   if (!done) {
-    const item = (name: string, vendorId: string, quantity: number, price: string, purpose: string) =>
-      ({ name, vendorId, quantity, estimatedUnitPrice: usd(price), purpose });
+    const item = (name: string, vendorId: string, quantity: number, price: string, purpose: string, productUrl = '') =>
+      ({ name, vendorId, quantity, estimatedUnitPrice: usd(price), purpose, productUrl });
     const spring = await approvedBatch(tara, rover, 'Spring drivetrain parts', [
-      item('Flanged bearing 8 mm', acme, 24, '1.80', 'Wheel hubs'),
+      item('Flanged bearing 8 mm', acme, 24, '1.80', 'Wheel hubs', 'https://acme.example.org/bearings/fb-8'),
       item('M3 x 12 machine screw, pack of 100', acme, 3, '6.50', 'Chassis'),
       item('Timing belt GT2, 2 m', acme, 4, '9.90', 'Steering'),
     ]);
     const elec = await approvedBatch(tara, drone, 'Flight electronics', [
       item('Brushless motor 2212', digi, 6, '14.00', 'Four motors and two spares'),
       item('Power distribution board', digi, 2, '11.20', 'Airframe'),
-      item('Carbon tube 10 mm', lakeside, 8, '4.00', 'Arms'),
+      item('Carbon tube 10 mm', lakeside, 8, '4.00', 'Arms', 'https://lakeside.example.org/tubes/10'),
     ]);
 
     const collecting = async (title: string) => {
@@ -95,7 +95,7 @@ export async function seedPurchasing(browser: Browser, request: APIRequestContex
       b = await tara('PUT', `${path}/assignments`, { approvers: [taraId], purchasers: [] }, b.etag);
       await tara('POST', `${path}/transitions`, { action: 'open' }, b.etag);
       const items = [
-        { name: 'Limit switch with roller', quantity: 6, priority: 4, estimatedUnitPrice: usd('0.90'), purpose: 'End stops of the arm', vendorName: 'Corner hardware shop' },
+        { name: 'Limit switch with roller', quantity: 6, priority: 4, estimatedUnitPrice: usd('0.90'), purpose: 'End stops of the arm', productUrl: 'https://hardware.example.org/limit-switch', vendorName: 'Corner hardware shop' },
         { name: 'Silicone wire 18 AWG, red and black', quantity: 2, priority: 3, estimatedUnitPrice: usd('7.50'), purpose: 'Battery leads', vendorId: digi },
         { name: 'Heat-set insert M3', quantity: 200, priority: 2, estimatedUnitPrice: usd('0.08'), purpose: 'Printed brackets', vendorId: acme },
       ];

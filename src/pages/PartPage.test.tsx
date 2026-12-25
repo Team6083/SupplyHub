@@ -95,7 +95,8 @@ describe('PartPage', () => {
     const put = calls.find((c) => c.method === 'PUT')!;
     expect(put.body).toEqual({ value: '12', unit: 'mm' });
     expect(put.headers['if-match']).toBe('"7"');
-    expect(await screen.findByText('12 mm')).toBeTruthy();
+    // The value is in its own column and, for phones, beside the name.
+    expect(await screen.findAllByText('12 mm')).toHaveLength(2);
   });
 
   it('asks before deactivating, then sends the part\'s version', async () => {
@@ -434,7 +435,7 @@ describe('PartPage externally managed records', () => {
     const link = await screen.findByRole('link', { name: 'Managed in git' });
     expect(link.getAttribute('href')).toBe('https://git.example.org/lib/blob/main/parts/M3%20screw%20%231.yaml');
     expect(link.getAttribute('title')).toBe(managedBy.path);
-    expect(await screen.findByText('10 mm')).toBeTruthy();
+    expect(await screen.findAllByText('10 mm')).toHaveLength(2); // its column and, for phones, beside the name
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
     expect(await screen.findByRole('button', { name: 'Add manufacturer part' })).toBeTruthy();
