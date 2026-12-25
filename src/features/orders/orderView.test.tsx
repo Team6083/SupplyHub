@@ -320,6 +320,18 @@ describe('adding items to a draft order', () => {
   });
 });
 
+describe('the to-purchase page', () => {
+  it('names the approver and the needed-by date of an item', async () => {
+    const queued = { ...item(1, { status: 'approved', toPurchaseQuantity: 1, vendorId: 'v1', neededBy: '2000-01-15' }), approver: { id: 'u3', displayName: 'Carol' }, teamName: 'Robotics', batchNumber: 7, batchTitle: 'Spring', draftQuantity: 0 };
+    renderWithHub(<MemoryRouter><PurchasingPage /></MemoryRouter>, {
+      'GET /purchasing/queue': { items: [{ vendorId: 'v1', vendorName: 'Acme', teamIds: ['t1'], inactive: false, items: [queued] }] },
+    });
+    await screen.findByText('#1 Item 1');
+    expect(screen.getByText('Carol')).toBeTruthy();
+    expect(screen.getByText('Overdue')).toBeTruthy();
+  });
+});
+
 describe('timeline', () => {
   it('names the fields and ids of an event', async () => {
     const s = server();

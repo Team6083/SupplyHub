@@ -135,7 +135,8 @@
     "goods": "Goods",
     "checkout": "With checkout",
     "separate": "Separate",
-    "totals": "Totals"
+    "totals": "Totals",
+    "neededBy": "Needed by {{date}}"
   },
   "amount": {
     "format": "Enter a number.",
@@ -230,7 +231,9 @@
     "reason": "Reason",
     "tab": "To purchase",
     "external": "Mark as handled outside the system",
-    "externalHelp": "\"{{name}}\" will leave the queue and is handled outside the system. You can undo this later."
+    "externalHelp": "\"{{name}}\" will leave the queue and is handled outside the system. You can undo this later.",
+    "neededBy": "Needed by",
+    "approver": "Approved by"
   },
   "send": {
     "title": "Add to a vendor order",

@@ -1,5 +1,5 @@
 import { Badge, Button, Dialog, HStack, Link, Stack, Text } from '@chakra-ui/react';
-import { DataTable, EmptyState, SelectionBar, toaster, type DataColumn, type RowAction } from '@team6083/ui';
+import { DataTable, EmptyState, SelectionBar, toaster, type DataColumn, type DataSort, type RowAction } from '@team6083/ui';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuBan, LuCheck, LuShoppingCart } from 'react-icons/lu';
@@ -21,6 +21,8 @@ import { VendorOrderView } from '../features/orders/VendorOrderView';
 import { lineTotal } from '../features/batches/estimates';
 import { safeHttpUrl } from '../features/batches/itemForm';
 import { PriorityBadge } from '../features/batches/PriorityBadge';
+import { NeededBy } from '../features/batches/NeededBy';
+import { neededState } from '../features/batches/neededDate';
 import { format } from '../features/batches/decimal';
 import { paths } from '../paths';
 import { StatusBadge } from '../components/StatusBadge';
@@ -38,6 +40,7 @@ export function PurchasingPage() {
   // The route lets only purchasers in (RoleGuard), so the queue request never ends in a 403.
   const queue = useQueue();
   const [picked, setPicked] = useState<string[]>([]);
+  const [sortBy, setSortBy] = useState<DataSort['by']>(null);
   const [sending, setSending] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
   const [marking, setMarking] = useState<QueueItem | null>(null);
@@ -100,6 +103,12 @@ export function PurchasingPage() {
         </Stack>
       ),
     },
+    {
+      // Everything in the queue still has something to buy, so a date is never moot here.
+      key: 'neededBy', header: t('queue.neededBy'), sortValue: (i) => i.neededBy || null,
+      cell: (i) => (i.neededBy ? <NeededBy date={i.neededBy} state={neededState(i.neededBy)} /> : null),
+    },
+    { key: 'approver', header: t('queue.approver'), priority: 'secondary', cell: (i) => i.approver?.displayName ?? null },
     { key: 'team', header: t('line.team'), priority: 'secondary', cell: (i) => i.teamName },
     { key: 'batch', header: t('queue.batch'), priority: 'secondary', cell: (i) => <RouteAnchor to={paths.batch(i.batchId)}>{`#${i.batchNumber} ${i.batchTitle}`}</RouteAnchor> },
     { key: 'remaining', header: t('queue.remaining'), numeric: true, cell: (i) => <Text fontWeight="semibold">{i.toPurchaseQuantity}</Text> },
@@ -146,6 +155,7 @@ export function PurchasingPage() {
             );
           }}
           selection={{ selected: picked, onChange: setPicked }}
+          sort={{ by: sortBy, onChange: setSortBy }}
           rowActions={rowActions}
           emptyCell="—"
           empty={<EmptyState icon={<LuShoppingCart />} title={t('queue.empty')} description={t('queue.emptyHint')} />}

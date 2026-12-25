@@ -2,17 +2,17 @@ import { Stack, Text } from '@chakra-ui/react';
 import type { RowAction } from '@team6083/ui';
 import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
-import { LuBan, LuCheck, LuCopy, LuPencil, LuPlus, LuRotateCcw, LuTrash2, LuUndo2, LuX } from 'react-icons/lu';
+import { LuBan, LuCalendarDays, LuCheck, LuCopy, LuPencil, LuPlus, LuRotateCcw, LuTrash2, LuUndo2, LuX } from 'react-icons/lu';
 import type { BatchItem as Item } from '../../api/procurementHub/batches';
 import type { Batch } from '../../api/procurementHub/types';
 import {
-  canAddRelatedItem, canCopyItem, canDeleteItem, canForceReject, canMarkExternal, canMarkUnpurchasable, canModifyItem, canReview, canUndoExternal, canUndoReview, canUndoUnpurchasable,
+  canAddRelatedItem, canCopyItem, canDeleteItem, canForceReject, canMarkExternal, canMarkUnpurchasable, canModifyItem, canReview, canSetNeededBy, canUndoExternal, canUndoReview, canUndoUnpurchasable,
   showResubmit, type Caller,
 } from './rules';
 
 /** The confirmation dialog open for one item; at most one is open at a time. */
 export type ItemDialog =
-  | { kind: 'resubmit' | 'withdraw' | 'delete' | 'unpurchasable' | 'external' | 'force-reject'; item: Item }
+  | { kind: 'resubmit' | 'withdraw' | 'delete' | 'unpurchasable' | 'external' | 'force-reject' | 'needed-by'; item: Item }
   /** One item from its row menu, or the pending ones of the selection (`fromSelection`, cleared once decided). */
   | { kind: 'decide'; items: Item[]; decision: 'return' | 'reject'; fromSelection?: boolean }
   | { kind: 'undo'; item: Item; what: 'review' | 'unpurchasable' | 'external' };
@@ -48,6 +48,9 @@ export function itemRowActions(it: Item, { batch, caller, items, t, openDialog, 
   }
   if (canModifyItem(it, batch, caller)) {
     out.push({ value: 'edit', icon: <LuPencil />, label: t('common:actions.edit'), onSelect: () => openForm({ item: it }) });
+  }
+  if (canSetNeededBy(it, batch, caller)) {
+    out.push({ value: 'needed-by', icon: <LuCalendarDays />, label: t('item.editNeededBy'), onSelect: () => openDialog({ kind: 'needed-by', item: it }) });
   }
   // Never-reviewed items are deleted; the rest keep the withdraw flow.
   if (canDeleteItem(it, batch, caller)) {

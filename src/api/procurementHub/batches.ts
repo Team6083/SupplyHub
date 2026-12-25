@@ -174,6 +174,14 @@ export function usePutItem() {
   });
 }
 
+/** PUT /items/{id}/needed-by: the date of an approved item, null to clear it. */
+export function useSetNeededBy() {
+  const api = useHubApi();
+  return useHubMutation<{ item: Pick<Item, 'id' | 'version'>; neededBy: string | null }, Item>({
+    mutationFn: ({ item, neededBy }) => writeVersioned(itemKey(item.id), item.version, (headers) => api.put<Item>(`/items/${item.id}/needed-by`, { neededBy }, { headers })),
+  });
+}
+
 /** DELETE /items/{id}: hard delete of an item that was never reviewed (204). */
 export function useDeleteItem() {
   const api = useHubApi();

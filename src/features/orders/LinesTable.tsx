@@ -11,6 +11,7 @@ import { LuInfo, LuPackage, LuPencil, LuTrash2, LuTriangleAlert, LuUndo2, LuX } 
 import type { VendorOrder, VendorOrderLine } from '../../api/procurementHub/types';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { safeHttpUrl } from '../batches/itemForm';
+import { shortDay } from '../dates';
 import { RouteAnchor } from '../../components/RouteLinks';
 import { paths } from '../../paths';
 import { LineStatusBadge, ProvisionalTip } from './StatusBadges';
@@ -118,6 +119,7 @@ export function LinesTable({ order, baseCurrency, teamName, canWrite, prices, on
             <ProductLinkIcon url={l.productUrl} />
           </Flex>
           {l.sku && <Text textStyle="xs" color="fg.muted">{l.sku}</Text>}
+          {l.neededBy && <Text textStyle="xs" color="fg.muted">{t('line.neededBy', { date: shortDay(l.neededBy) })}</Text>}
         </Stack>
       ),
     },

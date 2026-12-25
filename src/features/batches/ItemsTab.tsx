@@ -4,7 +4,7 @@ import { EmptyState, FilterBar, SelectionBar, toaster } from '@team6083/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuPackageOpen, LuPlus, LuSearchX } from 'react-icons/lu';
-import { useDeleteItem, useItemAction, useReloadItems, useReview } from '../../api/procurementHub/batches';
+import { useDeleteItem, useItemAction, useReloadItems, useReview, useSetNeededBy } from '../../api/procurementHub/batches';
 import { useMeta } from '../../api/procurementHub/meta';
 import { useReferenceRates } from '../../api/procurementHub/vendors';
 import type { BatchItem as Item } from '../../api/procurementHub/batches';
@@ -20,6 +20,7 @@ import { ResubmitDialog } from './ResubmitDialog';
 import { ItemFormModal } from './ItemFormModal';
 import { ItemsTable } from './ItemsTable';
 import { MatchVendorsButton } from './MatchVendorsButton';
+import { NeededByModal } from './NeededByModal';
 import { groupKey } from './grouping';
 import { countsTowardEstimate } from './filters';
 import { itemRowActions, type ItemDialog, type ItemForm } from './itemRowActions';
@@ -103,6 +104,7 @@ export function ItemsTab({ batch, team, caller, items, nameOf, defaultSubgroupId
   // Changes to items.
   const action = useItemAction();
   const remove = useDeleteItem();
+  const needed = useSetNeededBy();
   const review = useReview(batch.id);
   const match = useVendorMatch(batch.id);
   const reloadItems = useReloadItems(batch.id);
@@ -129,6 +131,7 @@ export function ItemsTab({ batch, team, caller, items, nameOf, defaultSubgroupId
     () => {
       action.reset();
       remove.reset();
+      needed.reset();
     },
   );
   // Reviews lock apart from the items. Load latest keeps the error, so the stale items stay listed, and sends nothing.
@@ -147,6 +150,7 @@ export function ItemsTab({ batch, team, caller, items, nameOf, defaultSubgroupId
   const reviewProps = { locked: reviewLatest.locked, loadingLatest: reviewLatest.loading, onLoadLatest: reviewLatest.locked ? () => void reviewLatest.loadLatest() : undefined };
   const openDialog = (d: ItemDialog) => {
     if (d.kind === 'delete') remove.reset();
+    else if (d.kind === 'needed-by') needed.reset();
     else if (d.kind !== 'decide') action.reset();
     else if (!reviewLatest.locked) review.reset();
     setDialog(d);
@@ -166,6 +170,7 @@ export function ItemsTab({ batch, team, caller, items, nameOf, defaultSubgroupId
   const unbuyable = dialogItem('unpurchasable');
   const externalizing = dialogItem('external');
   const forcing = dialogItem('force-reject');
+  const dating = dialogItem('needed-by');
   const deciding = dialog?.kind === 'decide' ? dialog : null;
   const undoing = dialog?.kind === 'undo' ? dialog : null;
   const undoLabel = undoing?.what === 'review' ? t('item.undoReview') : undoing?.what === 'external' ? t('item.externalUndo') : t('item.unpurchasableUndo');
@@ -217,6 +222,8 @@ export function ItemsTab({ batch, team, caller, items, nameOf, defaultSubgroupId
         )}
         <FilterSelect label={t('item.priority')} value={others.priority} onChange={setOther('priority')} allLabel={t('filters.all')} options={PRIORITIES.filter((p) => !team || team.enabledPriorities.includes(Number(p)) || p === others.priority || items.some((i) => String(i.priority) === p)).map((p) => ({ value: p, label: `P${p} - ${priorityLabel(team?.priorityLabels, p, (k) => t(`teams:priority.default.${k}`))}` }))} />
         <FilterSelect label={t('item.vendor')} value={others.vendor} onChange={setOther('vendor')} allLabel={t('filters.all')} options={withChosen(distinct(items.map((i) => i.vendorName)), others.vendor).map((o) => ({ value: o, label: o }))} />
+        {/* Without the progress (a purchaser outside the team) nothing is known to be overdue or close. */}
+        <FilterSelect label={t('item.neededBy')} value={others.neededBy} onChange={setOther('neededBy')} allLabel={t('filters.all')} options={(items.some((i) => i.fulfillment !== undefined) ? ['overdue', 'soon', 'none'] : ['none']).map((v) => ({ value: v, label: t(`neededBy.${v}`) }))} />
       </FilterBar>
 
       {internal && batch.status === 'reviewing' && !canReview(batch, caller) && <Text color="fg.muted">{t('review.readOnly')}</Text>}
@@ -280,6 +287,8 @@ export function ItemsTab({ batch, team, caller, items, nameOf, defaultSubgroupId
       <ItemFormModal purposeOptional={canAdmin(caller)} onSaved={(saved) => clearQtyError(saved.id)} open={form !== null} onClose={() => setForm(null)} batch={batch} team={team} defaultSubgroupId={defaultSubgroupId} item={form?.item} resubmittable={!!form?.item && showResubmit(form.item, batch, caller)} prefill={form?.copyFrom} relatedTo={form?.relatedTo} />
       <ResubmitDialog {...itemProps} item={resubmitting} loading={action.isPending} error={resubmitting ? action.error : null} onClose={() => closeDialog('resubmit')}
         onConfirm={(note) => resubmitting && action.mutate({ item: resubmitting, action: 'resubmit', note }, { onSuccess: () => closeDialog('resubmit') })} />
+      <NeededByModal {...itemProps} item={dating} loading={needed.isPending} error={dating ? needed.error : null} onClose={() => closeDialog('needed-by')}
+        onConfirm={(neededBy) => dating && needed.mutate({ item: dating, neededBy }, { onSuccess: () => closeDialog('needed-by') })} />
       <ReasonModal
         open={!!withdrawing}
         title={t('item.withdraw')}

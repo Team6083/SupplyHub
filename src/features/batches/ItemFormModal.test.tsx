@@ -143,3 +143,31 @@ describe('ItemFormModal with things that are no longer offered', () => {
     info.mockRestore();
   });
 });
+
+describe('ItemFormModal needed-by date', () => {
+  const edit = async (over: Partial<Item>) => {
+    const { calls } = renderWithHub(<ItemFormModal open onClose={() => undefined} batch={batch()} team={team()} defaultSubgroupId="g1" item={item(1, { purpose: 'Arm', ...over })} />, {
+      'GET /vendors': { items: [] }, 'GET /meta': meta(false), 'PUT /items/i1': item(1),
+    });
+    await screen.findByLabelText(/^Needed by/);
+    const save = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true));
+      return (calls.find((c) => c.method === 'PUT')!.body as { neededBy: string | null }).neededBy;
+    };
+    return save;
+  };
+
+  it('sends the chosen date, a past one included', async () => {
+    const save = await edit({});
+    fireEvent.change(field('Needed by'), { target: { value: '2000-01-31' } });
+    expect(await save()).toBe('2000-01-31');
+  });
+
+  it('sends null once the date is cleared', async () => {
+    const save = await edit({ neededBy: '2026-03-01' });
+    expect(field('Needed by').value).toBe('2026-03-01');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear needed-by date' }));
+    expect(await save()).toBeNull();
+  });
+});

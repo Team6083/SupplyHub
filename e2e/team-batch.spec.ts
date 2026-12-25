@@ -164,8 +164,10 @@ test('a conflicting edit of the batch keeps the input, locks Save until Load lat
 test('another member adds an item while collecting', async ({ browser }) => {
   const page = await as(browser, 'bob', batchPath);
   await expectBatchStatus(page, 'Collecting');
-  await addItem(page, items.cable);
+  // A needed-by date in the past is accepted and marked.
+  await addItem(page, { ...items.cable, neededBy: '2020-01-15' });
   await expect(page.getByRole('row')).toHaveCount(4); // header + 3 items
+  await expect(itemRow(page, items.cable.name)).toContainText('Overdue');
 });
 
 test('a non-member reads a public batch but cannot change it', async ({ browser }) => {

@@ -15,9 +15,11 @@ import { format } from './decimal';
 import { formatMoney } from '../money';
 import { lineTotal } from './estimates';
 import { safeHttpUrl } from './itemForm';
+import { NeededBy } from './NeededBy';
+import { itemNeededState } from './neededDate';
 import { FulfillmentBadge, ItemStatusBadge, ItemStatusIcon } from './StatusBadges';
 
-type SortKey = 'name' | 'priority' | 'requester' | 'subgroup' | 'quantity' | 'lineTotal' | 'vendor' | 'status';
+type SortKey = 'name' | 'priority' | 'requester' | 'subgroup' | 'quantity' | 'lineTotal' | 'vendor' | 'neededBy' | 'status';
 
 interface Props {
   items: Item[];
@@ -160,6 +162,7 @@ export function ItemsTable({ items, allItems = items, team, nameOf, showRequeste
     ...(showRequester ? [col('requester', t('item.requester'), (i) => nameOf(i.requesterId), { cell: (it) => <PersonAvatar name={nameOf(it.requesterId)} /> })] : []),
     col('subgroup', t('item.subgroup'), (i) => subgroupName(i.subgroupId), { priority: 'secondary', cell: (it) => subgroupName(it.subgroupId) || null }),
     col('vendor', t('item.vendor'), (i) => i.vendorName, { cell: (it) => it.vendorName || null }),
+    col('neededBy', t('item.neededBy'), (i) => i.neededBy || null, { cell: (it) => (it.neededBy ? <NeededBy date={it.neededBy} state={itemNeededState(it)} /> : null) }),
     col('quantity', t('item.quantity'), (i) => i.quantity, {
       numeric: true,
       cell: (it) => (onQuantityChange && canEditQuantity?.(it)

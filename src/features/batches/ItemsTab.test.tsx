@@ -338,3 +338,39 @@ describe('ItemsTab Load latest', () => {
     info.mockRestore();
   });
 });
+
+describe('ItemsTab needed-by date', () => {
+  const dated = [
+    item(1, { name: 'Wheel', status: 'approved', version: 4, neededBy: '2000-01-15', fulfillment: 'ordered' }),
+    item(2, { name: 'Gear', status: 'approved', fulfillment: 'received' }),
+  ];
+  const showDated = (c = caller('admin'), routes = {}) =>
+    renderWithHub(<ItemsTab batch={ordering} team={team()} caller={c} items={dated} nameOf={() => 'Alice'} defaultSubgroupId="g1" />, routes);
+  const label = 'Edit needed-by date';
+
+  it('offers the change to admins on approved items that are not finished', async () => {
+    showDated();
+    expect(await openRowMenu(rowWith('Wheel'))).toContain(label);
+    await closeMenu();
+    expect(await openRowMenu(rowWith('Gear'))).not.toContain(label);
+    await closeMenu();
+    cleanup();
+    showDated(caller('member'));
+    expect(await openRowMenu(rowWith('Wheel'))).not.toContain(label);
+    await closeMenu();
+  });
+
+  it('puts the date, or null, with the item version in If-Match', async () => {
+    const { calls } = showDated(caller('admin'), { 'PUT /items/i1/needed-by': item(1, { status: 'approved', version: 5 }) });
+    await openRowMenu(rowWith('Wheel'));
+    await chooseMenuItem(label);
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Clear needed-by date' }));
+    await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Save' })); });
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true));
+    const call = calls.find((c) => c.method === 'PUT')!;
+    expect(call.path).toBe('/items/i1/needed-by');
+    expect(call.body).toEqual({ neededBy: null });
+    expect(call.headers['if-match']).toBe('"4"');
+  });
+});

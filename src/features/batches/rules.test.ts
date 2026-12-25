@@ -3,7 +3,7 @@ import type { Batch, Item } from '../../api/procurementHub/types';
 import { filterItems } from './filters';
 import { safeHttpUrl, itemFormSchema, toItemRequest, emptyItemForm } from './itemForm';
 import { auditActionKey } from '../../components/AuditTimeline';
-import { availableActions, canAddItem, canAddRelatedItem, canCopyItem, canDeleteItem, canForceReject, canMarkUnpurchasable, canUndoUnpurchasable, canModifyItem, canManageDraft, canResubmitItem, canReview, isEditedSinceReturn, showResubmit, type Caller } from './rules';
+import { availableActions, canAddItem, canAddRelatedItem, canCopyItem, canDeleteItem, canForceReject, canMarkUnpurchasable, canSetNeededBy, canUndoUnpurchasable, canModifyItem, canManageDraft, canResubmitItem, canReview, isEditedSinceReturn, showResubmit, type Caller } from './rules';
 
 const asm = (n: number) => ({ approvers: n ? ['a1'] : [], purchasers: n ? ['p1'] : [] });
 const batch = (o: Partial<Batch> = {}): Batch =>
@@ -197,7 +197,7 @@ describe('filters, urls, forms, audit helpers', () => {
     expect(itemFormSchema.safeParse({ ...ok, productUrl: 'javascript:alert(1)' }).success).toBe(false);
     expect(itemFormSchema.safeParse({ ...ok, productUrl: '' }).success).toBe(true);
     expect(toItemRequest({ ...ok, neededBy: '2026-03-01' }).neededBy).toBe('2026-03-01');
-    expect(toItemRequest(ok)).toMatchObject({ quantity: 3, priority: 3, estimatedUnitPrice: { amount: '12.5', currency: 'TWD' } });
+    expect(toItemRequest(ok)).toMatchObject({ neededBy: null, quantity: 3, priority: 3, estimatedUnitPrice: { amount: '12.5', currency: 'TWD' } });
   });
   it('derives audit keys', () => {
     expect(auditActionKey('batch.auto_transition')).toBe('timeline.actions.batch_auto_transition');
@@ -224,6 +224,26 @@ describe('canMarkUnpurchasable', () => {
     expect(canMarkUnpurchasable(approved, batch({ status: 'reviewing' }), buyer())).toBe(false);
     expect(canMarkUnpurchasable(approved, { ...confirmed, reviewConfirmation: { by: 'a1', at: '', purchaseOutside: true } }, buyer())).toBe(false);
     expect(canMarkUnpurchasable(approved, confirmed, { ...buyer(), archived: true })).toBe(false);
+  });
+});
+
+describe('canSetNeededBy', () => {
+  const confirmed = batch({ status: 'purchasing', reviewConfirmation: { by: 'a1', at: '', purchaseOutside: false } });
+  const approved = item({ status: 'approved', fulfillment: 'not_ordered' });
+  const admin = caller({ teamRole: 'admin' });
+  it('is for team and system admins only', () => {
+    expect(canSetNeededBy(approved, confirmed, admin)).toBe(true);
+    expect(canSetNeededBy(approved, confirmed, caller({ teamRole: undefined, isSystemAdmin: true }))).toBe(true);
+    expect(canSetNeededBy(approved, confirmed, caller({ isPurchaser: true }))).toBe(false);
+    expect(canSetNeededBy(approved, confirmed, { ...admin, archived: true })).toBe(false);
+  });
+  it('requires an approved, unfinished item of a confirmed batch that is not bought outside', () => {
+    expect(canSetNeededBy(item({ status: 'pending' }), confirmed, admin)).toBe(false);
+    expect(canSetNeededBy(approved, batch({ status: 'reviewing' }), admin)).toBe(false);
+    expect(canSetNeededBy(approved, { ...confirmed, reviewConfirmation: { by: 'a1', at: '', purchaseOutside: true } }, admin)).toBe(false);
+    for (const fulfillment of ['received', 'closed', 'unpurchasable', 'external'] as const) {
+      expect(canSetNeededBy(item({ status: 'approved', fulfillment }), confirmed, admin)).toBe(false);
+    }
   });
 });
 

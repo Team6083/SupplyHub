@@ -22,6 +22,7 @@ import { useFieldError } from '../../components/ui/form';
 import { SelectField } from '../../components/ui/select';
 import { closestPriority, offeredPriorities, priorityLabel } from '../teams/priority';
 import { isEditedSinceReturn } from './rules';
+import { NeededByInput } from './NeededByInput';
 import { emptyItemForm, makeItemFormSchema, itemToForm, safeHttpUrl, toItemRequest, type ItemForm } from './itemForm';
 import { FORM_TO_LOOKUP_FIELD, LOOKUP_PROVIDER, planLookupFill, type LookupField, type LookupPatch, type LookupResult } from './productLookup';
 
@@ -305,6 +306,9 @@ function Inner({ onClose, batch, team, defaultSubgroupId, item: opened, prefill,
                 <SelectField label={t('item.subgroup')} helperText={inactiveChosen ? t('item.subgroupInactive') : undefined} placeholder={t('item.noSubgroup')} name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} options={subgroups.map((g) => ({ value: g.id, label: named(g.name, g.active) }))} />
               )} />
             </SimpleGrid>
+            <FormField label={t('item.neededBy')} w={{ base: 'full', sm: '16rem' }}>
+              <Controller control={form.control} name="neededBy" render={({ field }) => <NeededByInput value={field.value} onChange={field.onChange} onBlur={field.onBlur} />} />
+            </FormField>
             <FormField label={t('item.purpose')} required={!purposeOptional} errorText={fieldError(err.purpose)}>
               <Textarea autoresize rows={2} {...form.register('purpose')} />
             </FormField>

@@ -184,7 +184,10 @@
     "externalUndoHelp": "Remove the handled-outside mark from {{name}}? A reason is required.",
     "gone": "This item no longer exists.",
     "inactive": "{{name}} (inactive)",
-    "subgroupInactive": "This subgroup is inactive: choose another one."
+    "subgroupInactive": "This subgroup is inactive: choose another one.",
+    "neededBy": "Needed by",
+    "approver": "Approved by",
+    "editNeededBy": "Edit needed-by date"
   },
   "matchVendors": {
     "button": "Match vendors",
@@ -353,5 +356,12 @@
     "noItems": "Add at least one item before submitting.",
     "submitConfirm": "Submit this proposal? Team admins are notified and you can no longer edit the batch details.",
     "deleteConfirm": "Delete this draft and its items? This cannot be undone."
+  },
+  "neededBy": {
+    "overdue": "Overdue",
+    "soon": "Within 7 days",
+    "none": "No date",
+    "clear": "Clear needed-by date",
+    "emptyHelp": "Leave empty to remove the date."
   }
 }

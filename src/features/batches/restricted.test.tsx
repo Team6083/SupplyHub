@@ -1,13 +1,15 @@
-import { screen } from '@testing-library/react';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { cleanup, screen } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import i18n from '../../i18n';
 import { batch, item, renderWithHub } from '../../test/fakeApi';
 import type { Item } from '../../api/procurementHub/types';
+import { shortDay } from '../dates';
 import { ItemsTab } from './ItemsTab';
 import { PurchasingTab } from './PurchasingTab';
 import type { Caller } from './rules';
 
 beforeAll(() => void i18n.changeLanguage('en'));
+afterEach(cleanup);
 
 /** What a purchaser or receiver outside the team is sent: the purchasing fields only. */
 function restricted(): Item {
@@ -28,6 +30,15 @@ describe('a batch seen from outside the team', () => {
     await screen.findByRole('table');
     expect(screen.getByRole('table').textContent).not.toContain('undefined');
     expect(screen.getByText('— / 1')).toBeTruthy();
+  });
+
+  it('shows who approved an item and when it is needed, without claiming it is overdue', async () => {
+    const approved = { ...restricted(), neededBy: '2000-01-15', lines: [], approver: { id: 'u3', displayName: 'Carol' } };
+    renderWithHub(<PurchasingTab batch={confirmed} items={[approved]} />, { 'GET /meta': meta });
+    await screen.findByRole('table');
+    expect(screen.getByText('Carol')).toBeTruthy();
+    expect(screen.getByText(shortDay('2000-01-15'))).toBeTruthy();
+    expect(screen.queryByText('Overdue')).toBeNull();
   });
 
   it('lists the items without missing values', async () => {

@@ -1,5 +1,6 @@
 import type { BatchItem as Item } from '../../api/procurementHub/batches';
 import type { Batch, BatchAction, Me, RoleOrNone } from '../../api/procurementHub/types';
+import { isFinished } from './neededDate';
 
 /** The caller's standing relative to one batch's team. */
 export interface Caller {
@@ -170,6 +171,11 @@ export function canForceReject(it: Pick<Item, 'status'>, b: Pick<Batch, 'status'
 
 /** Review confirmed, and not bought outside the system: purchasing applies to the batch. */
 export const inPurchasing = (b: Pick<Batch, 'reviewConfirmation'>) => !!b.reviewConfirmation && !b.reviewConfirmation.purchaseOutside;
+
+/** Mirrors backend SetNeededBy: team and system admins, approved item still being purchased. */
+export function canSetNeededBy(it: Pick<Item, 'status' | 'fulfillment'>, b: Pick<Batch, 'reviewConfirmation'>, c: Caller): boolean {
+  return !c.archived && canAdmin(c) && inPurchasing(b) && it.status === 'approved' && !isFinished(it.fulfillment);
+}
 
 /** Mirrors backend MarkUnpurchasable: purchasers only, approved item of a review-confirmed batch, not yet marked. */
 /** Only while something is left to purchase: the mark means "do not purchase the rest". */

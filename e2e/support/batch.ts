@@ -10,13 +10,14 @@ export async function expectBatchStatus(page: Page, status: string): Promise<voi
 export const itemRow = (scope: Page | Locator, name: string): Locator => scope.getByRole('row').filter({ hasText: name });
 
 /** Opens "Add item" on a batch page and submits the dialog. */
-export async function addItem(page: Page, item: { name: string; quantity: string; unitPrice: string; purpose: string }): Promise<void> {
+export async function addItem(page: Page, item: { name: string; quantity: string; unitPrice: string; purpose: string; neededBy?: string }): Promise<void> {
   await page.getByRole('button', { name: 'Add item' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add item' });
   await dialog.getByLabel('Name').fill(item.name);
   await dialog.getByLabel('Quantity').fill(item.quantity);
   await dialog.getByLabel('Unit price').fill(item.unitPrice);
   await dialog.getByLabel('Purpose').fill(item.purpose);
+  if (item.neededBy) await dialog.getByLabel('Needed by', { exact: true }).fill(item.neededBy);
   await dialog.getByRole('button', { name: 'Add item' }).click();
   await expect(dialog).toBeHidden();
   await expect(itemRow(page, item.name)).toContainText('Pending');

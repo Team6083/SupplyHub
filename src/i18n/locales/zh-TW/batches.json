@@ -184,7 +184,10 @@
     "externalUndoHelp": "要移除 {{name}} 的系統外處理標記嗎？必須填寫原因。",
     "gone": "這個品項已不存在。",
     "inactive": "{{name}}（已停用）",
-    "subgroupInactive": "這個子群組已停用，請選擇其他子群組。"
+    "subgroupInactive": "這個子群組已停用，請選擇其他子群組。",
+    "neededBy": "需要日期",
+    "approver": "核准人",
+    "editNeededBy": "修改需要日期"
   },
   "matchVendors": {
     "button": "重新對應供應商",
@@ -349,5 +352,12 @@
     "noItems": "請先新增至少一個品項再送出。",
     "submitConfirm": "要送出這份提案嗎？團隊管理員會收到通知，之後你就不能再編輯申請的資料。",
     "deleteConfirm": "要刪除這份草稿與其中的品項嗎？此操作無法復原。"
+  },
+  "neededBy": {
+    "overdue": "已逾期",
+    "soon": "7 天內",
+    "none": "沒有日期",
+    "clear": "清除需要日期",
+    "emptyHelp": "留空即移除日期。"
   }
 }

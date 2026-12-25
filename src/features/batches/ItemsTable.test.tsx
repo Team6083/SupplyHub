@@ -189,4 +189,14 @@ describe('ItemsTable', () => {
     view.rerender(table({ ...bolt, quantity: 6, version: bolt.version + 2 }));
     expect(input().value).toBe('6');
   });
+
+  it('sorts by the needed-by date with undated items last in both directions, and marks past ones', () => {
+    const rows = [item(1, { name: 'Bolt' }), item(2, { name: 'Arduino', neededBy: '2001-05-01' }), item(3, { name: 'Cable', neededBy: '2000-01-15' })];
+    renderUI(<ItemsTable items={rows} team={team()} nameOf={() => 'Alice'} />);
+    fireEvent.click(sortButton('Needed by'));
+    expect(names()).toEqual(['Cable', 'Arduino', 'Bolt']);
+    fireEvent.click(sortButton('Needed by'));
+    expect(names()).toEqual(['Arduino', 'Cable', 'Bolt']);
+    expect(screen.getAllByText('Overdue')).toHaveLength(2);
+  });
 });

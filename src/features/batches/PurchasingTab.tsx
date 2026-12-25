@@ -3,7 +3,8 @@ import { ProductLinkIcon } from '../../components/ProductLinkIcon';
 import { safeHttpUrl } from './itemForm';
 import { orderLabel } from '../labels';
 import { Alert, Card, Flex, Link, Stack, Text } from '@chakra-ui/react';
-import { DataTable, EmptyState, type DataColumn } from '@team6083/ui';
+import { DataTable, EmptyState, type DataColumn, type DataSort } from '@team6083/ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuShoppingCart } from 'react-icons/lu';
 import type { BatchItemWithLines as ItemWithLines } from '../../api/procurementHub/batches';
@@ -12,6 +13,8 @@ import { useBaseCurrency } from '../../api/procurementHub/meta';
 import { formatMoney } from '../money';
 import { RouteAnchor } from '../../components/RouteLinks';
 import { paths } from '../../paths';
+import { NeededBy } from './NeededBy';
+import { itemNeededState } from './neededDate';
 import { FulfillmentBadge } from './StatusBadges';
 
 type Col = DataColumn<ItemWithLines>;
@@ -23,6 +26,7 @@ type Col = DataColumn<ItemWithLines>;
 export function PurchasingTab({ batch, items }: { batch: Batch; items: ItemWithLines[] }) {
   const { t, i18n } = useTranslation('batches');
   const baseCurrency = useBaseCurrency();
+  const [sortBy, setSortBy] = useState<DataSort['by']>(null);
   const columns: Col[] = [
     { key: 'name', header: t('item.name'), priority: 'primary', cell: (i) => (
       <>
@@ -37,6 +41,11 @@ export function PurchasingTab({ batch, items }: { batch: Batch; items: ItemWithL
       </>
     ) },
     { key: 'fulfillment', header: t('item.fulfillment'), cell: (i) => (i.fulfillment ? <FulfillmentBadge value={i.fulfillment} /> : null) },
+    {
+      key: 'neededBy', header: t('item.neededBy'), sortValue: (i) => i.neededBy || null,
+      cell: (i) => (i.neededBy ? <NeededBy date={i.neededBy} state={itemNeededState(i)} /> : null),
+    },
+    { key: 'approver', header: t('item.approver'), priority: 'secondary', cell: (i) => i.approver?.displayName ?? null },
     { key: 'ordered', header: t('purchasingTab.ordered'), numeric: true, cell: (i) => `${i.orderedQuantity ?? '—'} / ${i.quantity}` },
     { key: 'received', header: t('purchasingTab.received'), numeric: true, cell: (i) => i.receivedQuantity ?? null },
     { key: 'toPurchase', header: t('purchasingTab.toPurchase'), numeric: true, cell: (i) => i.toPurchaseQuantity ?? null },
@@ -78,6 +87,7 @@ export function PurchasingTab({ batch, items }: { batch: Batch; items: ItemWithL
         rows={approved}
         getRowId={(i) => i.id}
         columns={columns}
+        sort={{ by: sortBy, onChange: setSortBy }}
         emptyCell="—"
       />
     </Stack>
