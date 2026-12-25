@@ -139,10 +139,12 @@ describe('line prices', () => {
 
   it('cannot open Edit line while the price of the line is being saved or has failed', async () => {
     const s = server();
-    await mount(s, { 'PUT /vendor-order-lines/l1': slow(s.routes['PUT /vendor-order-lines/l1'], 400) });
+    const o = await mount(s, { 'PUT /vendor-order-lines/l1': slow(s.routes['PUT /vendor-order-lines/l1'], 400) });
     await setPrice(1, '12');
     await openRowMenu(rowWith('Part 1'));
     expect((await screen.findByRole('menuitem', { name: 'Edit line' })).getAttribute('aria-disabled')).toBe('true');
+    // A save that ends after the test would record its version of the order during the next ones.
+    await waitFor(() => expect(o.qc.isMutating()).toBe(0));
   });
 
   it('reports a conflict for a first price typed before the order changed currency', async () => {
