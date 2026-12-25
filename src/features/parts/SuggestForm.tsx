@@ -41,7 +41,7 @@ function Editor({ part, target, current, text }: Props & { current: FilePart; te
   const { t } = useTranslation('parts');
   const { source } = target.managedBy;
   const { categories } = useCategories();
-  const { templates } = useTemplates();
+  const { templates, byId } = useTemplates();
   const { units } = useUnits();
   const form = useForm<PartValues>({ resolver: zodResolver(partSchema), defaultValues: fileValues(current) });
   const [inputs, setInputs] = useState(() => fileInputs(current));
@@ -51,14 +51,20 @@ function Editor({ part, target, current, text }: Props & { current: FilePart; te
   const ours = useMemo(() => sourceCategories(categories, source, current.category), [categories, source, current.category]);
   const byTemplateKey = useMemo(() => byKey(templates, source), [templates, source]);
   const chosen = useWatch({ control: form.control, name: 'categoryId' });
+  const isTemplate = useWatch({ control: form.control, name: 'isTemplate' });
   const { rows } = useCategoryTemplates(byKey(categories, source).get(chosen)?.id);
   const templatePart = usePartLookup(current.variantOf ? part.variantOfId : null).data;
 
+  // A variant takes values only for what its template part lists, a template part for none of those it lists itself.
+  const offered = current.variantOf
+    ? (templatePart?.variantParameters ?? []).flatMap((id) => byId.get(id) ?? [])
+    : rows.map((r) => r.template);
+  const listed = new Set(isTemplate ? current.variantParameters : []);
   const keys = [...new Set([
-    ...rows.flatMap((r) => (r.template.managedBy?.source === source ? [r.template.managedBy.key] : [])),
+    ...offered.flatMap((tpl) => (tpl.managedBy?.source === source && !listed.has(tpl.managedBy.key) ? [tpl.managedBy.key] : [])),
     ...current.parameters.map((p) => p.template),
     // A value typed for another category's parameter stays.
-    ...Object.keys(inputs).filter((k) => inputs[k]!.value.trim()),
+    ...Object.keys(inputs).filter((k) => inputs[k]!.value.trim() && !listed.has(k)),
   ])];
 
   const inherited = (templateId: string | undefined) => {

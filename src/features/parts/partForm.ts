@@ -79,6 +79,9 @@ export function parameterField(field: string, sent: PartCreate['parameters']): s
   return index === undefined ? undefined : sent?.[Number(index)]?.templateId;
 }
 
+/** What a template part's variants fill in. Parts of the older API have no list. */
+export const variantList = (part: Part): string[] => (part.variantParameters as string[] | undefined) ?? [];
+
 /**
  * A PATCH with only the fields that differ from `part` (`status` and `parameters` are never in a patch). A variant's
  * category is not editable, so it is never sent for one.
@@ -93,6 +96,8 @@ export function patchBody(part: Part, v: PartValues): PartPatch {
   if ((v.unit || null) !== part.unit) patch.unit = v.unit || null;
   if (v.trackingMode !== part.trackingMode) patch.trackingMode = v.trackingMode;
   if (v.isTemplate !== part.isTemplate) patch.isTemplate = v.isTemplate;
+  // Only a template part has a list, so it has to go in the same patch.
+  if (part.isTemplate && !v.isTemplate && variantList(part).length > 0) patch.variantParameters = [];
   if (v.isVirtual !== part.isVirtual) patch.isVirtual = v.isVirtual;
   if (v.isPurchaseable !== part.isPurchaseable) patch.isPurchaseable = v.isPurchaseable;
   if (v.isAssembly !== part.isAssembly) patch.isAssembly = v.isAssembly;

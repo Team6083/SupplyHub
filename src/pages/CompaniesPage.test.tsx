@@ -40,6 +40,13 @@ describe('CompaniesPage paging', () => {
     expect(where()).toBe('/companies');
   });
 
+  it('takes no search text longer than the API accepts', async () => {
+    page('/companies', () => ({ items: [], nextCursor: null }));
+    const box = (await screen.findByRole('textbox')) as HTMLInputElement;
+    fireEvent.change(box, { target: { value: 'x'.repeat(201) } });
+    expect(box.value).toHaveLength(200);
+  });
+
   it('shows no pager for a single page', async () => {
     page('/companies', () => ({ items: [company('a', 'Alpha')], nextCursor: null }));
     await screen.findByRole('link', { name: 'Alpha' });

@@ -1,7 +1,7 @@
 import { Button, Dialog, Stack } from '@chakra-ui/react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toaster } from '@team6083/ui';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { Part } from '../../api/partbook/generated/model';
@@ -11,6 +11,7 @@ import { unlockConflict } from '../../api/versioned';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { AppDialog, DialogFooter } from '../../components/ui/dialog';
 import { useServerFieldErrors } from '../../components/ui/form';
+import { templateName, useTemplates } from '../catalog/reference';
 import { PartFields } from './PartFields';
 import { partField, partSchema, partValues, patchBody, type PartValues } from './partForm';
 
@@ -42,6 +43,17 @@ function PartEditForm({ part, onDone, reload }: Props) {
   const update = useUpdatePart(part.id);
   const form = useForm<PartValues>({ resolver: zodResolver(partSchema), defaultValues: partValues(part) });
   const rest = useServerFieldErrors(form, update.error, partField);
+  // The list of what variants fill in has no field here. An entry is refused when the category is changed to one
+  // without it, so it is said under the category.
+  const listIssue = rest.find((issue) => /^variantParameters(\[\d+\])?$/.test(issue.field));
+  const { byId } = useTemplates();
+  const { setError } = form;
+  useEffect(() => {
+    if (!listIssue) return;
+    const index = /\[(\d+)\]/.exec(listIssue.field)?.[1];
+    const ids = index === undefined ? base.variantParameters : base.variantParameters.slice(Number(index), Number(index) + 1);
+    setError('categoryId', { type: 'server', message: t('variantParameterNotInCategory', { name: ids.map((id) => templateName(byId, id)).join(', ') }) });
+  }, [listIssue, base, byId, setError, t]);
   const { locked, loading, loadLatest } = useLoadLatest(
     partKey(part.id),
     reload,
@@ -63,7 +75,7 @@ function PartEditForm({ part, onDone, reload }: Props) {
       <Dialog.Body>
         <Stack gap="3">
           <PartFields form={form} categoryLocked={part.variantOfId !== null} />
-          <ErrorAlert error={update.error} locked={locked} issues={rest} onLoadLatest={() => void loadLatest()} loadingLatest={loading} />
+          <ErrorAlert error={update.error} locked={locked} issues={rest.filter((issue) => issue !== listIssue)} onLoadLatest={() => void loadLatest()} loadingLatest={loading} />
         </Stack>
       </Dialog.Body>
       <DialogFooter><Button size="sm" type="submit" loading={update.isPending} disabled={locked}>{t('common:actions.save')}</Button></DialogFooter>

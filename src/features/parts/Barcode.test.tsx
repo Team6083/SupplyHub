@@ -200,7 +200,7 @@ describe('Suggest a change to a supplier part with a barcode', () => {
       {
         ...base,
         'GET /parts/p1': {
-          id: 'p1', version: 2, name: 'Bracket', description: '', categoryId: 'a', unit: null, trackingMode: 'quantity', isTemplate: false, variantOfId: null,
+          id: 'p1', version: 2, name: 'Bracket', description: '', categoryId: 'a', unit: null, trackingMode: 'quantity', isTemplate: false, variantOfId: null, variantParameters: [],
           isVirtual: false, isPurchaseable: true, isAssembly: false, status: 'active', parameters: [], effectiveParameters: [], missingParameters: [],
           createdAt: at, updatedAt: at, managedBy: null,
         },

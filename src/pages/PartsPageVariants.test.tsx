@@ -16,7 +16,7 @@ const TPL = 'cccccccccccccccccccccccc';
 const SCREW = 'dddddddddddddddddddddddd';
 const category = (id: string, name: string) => ({ id, name, parentId: null, ancestorIds: [], version: 1, description: '', createdAt: at, updatedAt: at });
 const part = (id: string, name: string, over: Record<string, unknown> = {}) => ({
-  id, name, version: 1, description: '', categoryId: CAT, unit: null, trackingMode: 'quantity', isTemplate: false, variantOfId: null, isVirtual: false,
+  id, name, version: 1, description: '', categoryId: CAT, unit: null, trackingMode: 'quantity', isTemplate: false, variantOfId: null, variantParameters: [], isVirtual: false,
   isPurchaseable: true, isAssembly: false, status: 'active', parameters: [], effectiveParameters: [], missingParameters: [], createdAt: at, updatedAt: at, ...over,
 });
 const template = (total: number, matching: number) => part(SCREW, 'M3 screw', { isTemplate: true, variantCounts: { total, matching } });

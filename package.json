@@ -29,7 +29,7 @@
     "e2e:screenshots": "playwright test e2e/00-screenshots.spec.ts"
   },
   "config": {
-    "partbookOpenapi": "6c4a52f4dd1e030ca77e225464b8a546cfb6d80d",
+    "partbookOpenapi": "810e62b26548cff2e581b0726e18e4b0aa5c84c6",
     "procurementHubOpenapi": "1d02e3b7ba8e88c62187608dfee7f913d677fc71",
     "scantallyOpenapi": "a852608ee571f8a72fb35f06a442524a1d0c9b43"
   },

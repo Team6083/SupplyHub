@@ -46,7 +46,7 @@ export function CompanyPicker({ label, role, value, onChange, errorText, require
           {required && <Field.RequiredIndicator />}
         </Combobox.Label>
         <Combobox.Control>
-          <Combobox.Input placeholder={t('chooseCompany')} />
+          <Combobox.Input maxLength={200} placeholder={t('chooseCompany')} />
           <Combobox.IndicatorGroup>
             <Combobox.ClearTrigger />
             <Combobox.Trigger />

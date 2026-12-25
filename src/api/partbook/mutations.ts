@@ -75,6 +75,17 @@ function afterPartWrite(qc: ReturnType<typeof useQueryClient>, part: Part) {
   return invalidateLists(qc, PARTS, MPARTS, SPARTS, ...(part.variantOfId ? [`${PARTS}/${part.variantOfId}/variants`] : []));
 }
 
+/**
+ * A template part's list of what its variants fill in decides what those report as missing: its variants' list and
+ * every cached variant are stale. (The template part itself, also as a lookup, is the response just cached.)
+ */
+function afterVariantListWrite(qc: ReturnType<typeof useQueryClient>, templatePartId: string) {
+  return Promise.all([
+    invalidateLists(qc, `${PARTS}/${templatePartId}/variants`),
+    qc.invalidateQueries({ predicate: (q) => (q.state.data as Part | undefined)?.variantOfId === templatePartId }),
+  ]);
+}
+
 /** The conflict-lock key of a part: every write on its version (fields, parameters, status) shares it. */
 export const partKey = (id: string) => `part:${id}`;
 export const companyKey = (id: string) => `company:${id}`;
@@ -91,7 +102,7 @@ export function useUpdatePart(partId: string) {
   const qc = useQueryClient();
   return useGuardedMutation<Versioned & { patch: PartPatch }, Part>({
     mutationFn: ({ version, patch }) => writeVersioned(partKey(partId), version, (h) => updatePart(partId, patch, h)),
-    onSuccess: (part) => afterPartWrite(qc, part),
+    onSuccess: (part, { patch }) => Promise.all([afterPartWrite(qc, part), patch.variantParameters && afterVariantListWrite(qc, part.id)]),
     conflictKeys: () => [getGetPartQueryKey(partId)],
   });
 }

@@ -82,7 +82,8 @@ export function CompaniesPage({ creating = false }: { creating?: boolean }) {
         <RouteButton size="sm" to={paths.newCompany} aria-label={t('create')}><LuPlus /><Text as="span" hideBelow="md">{t('create')}</Text></RouteButton>
       )} />
       <FilterBar
-        search={{ value: text, onChange: setText, placeholder: t('search') }}
+        // The API takes no longer `q`, and the search box has no maxLength of its own to set.
+        search={{ value: text, onChange: (v) => setText(v.slice(0, 200)), placeholder: t('search') }}
         activeCount={type ? 1 : 0}
         onClear={() => update({ type: '' })}
       >

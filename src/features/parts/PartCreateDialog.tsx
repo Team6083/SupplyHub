@@ -10,7 +10,7 @@ import { useCreatePart } from '../../api/partbook/mutations';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { AppDialog, DialogFooter } from '../../components/ui/dialog';
 import { useServerFieldErrors } from '../../components/ui/form';
-import { useCategoryTemplates, useUnits } from '../catalog/reference';
+import { useTemplates, useUnits } from '../catalog/reference';
 import { ParameterInput } from './ParameterInput';
 import { PartFields } from './PartFields';
 import { createBody, parameterField, partField, partSchema, partValues, type ParamInput, type PartValues } from './partForm';
@@ -24,8 +24,8 @@ interface Props {
 }
 
 /**
- * The dialog for creating a part, or a variant of a template part. A variant also asks for the category's required
- * parameters that the template part has no value for; all other parameters are set on the part's page afterwards.
+ * The dialog for creating a part, or a variant of a template part. A variant also asks for the parameters its template
+ * part says variants fill in; it has no values of its own for any other, those it inherits.
  */
 export function PartCreateDialog({ templatePart, onClose, onCreated }: Props) {
   const { t } = useTranslation('parts');
@@ -45,12 +45,11 @@ function PartCreateForm({ templatePart, onCreated }: Pick<Props, 'templatePart' 
     defaultValues: partValues(null, templatePart ? { categoryId: templatePart.categoryId, unit: templatePart.unit ?? '', trackingMode: templatePart.trackingMode } : {}),
   });
   const rest = useServerFieldErrors(form, create.error, partField);
-  // Not `missingParameters`: the API reports none for a template part. Without the templates (yet), nothing is asked.
-  const { rows } = useCategoryTemplates(templatePart?.categoryId);
+  // Without the templates (yet), nothing is asked.
+  const { byId } = useTemplates();
   const { units } = useUnits();
-  const has = new Set(templatePart?.effectiveParameters.map((e) => e.templateId));
-  const asked = rows.filter((r) => r.required && !has.has(r.template.id)).map((r) => r.template);
-  // By template id, apart from the rows: what was typed stays however the templates load.
+  const asked = (templatePart?.variantParameters ?? []).flatMap((id) => byId.get(id) ?? []);
+  // By template id, apart from the templates: what was typed stays however the templates load.
   const [inputs, setInputs] = useState<Record<string, ParamInput>>({});
   const paramErrors: Record<string, string> = {};
   const otherIssues = rest.filter((issue) => {
