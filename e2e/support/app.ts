@@ -20,8 +20,8 @@ export interface Session {
 }
 
 /**
- * A new browser context for a user signed in by auth.setup.ts. Only the Keycloak SSO cookie is stored (tokens live in
- * memory), so this navigation itself goes through the silent sign-in redirect.
+ * A new browser context for a user signed in by auth.setup.ts. Its stored state has no tokens (those live in
+ * sessionStorage, which is not saved), so this navigation itself goes through the silent sign-in redirect.
  */
 export async function openAs(browser: Browser, user: UserKey, path = '/'): Promise<Session> {
   const context = await browser.newContext({ storageState: storageStatePath(user) });

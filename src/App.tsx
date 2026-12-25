@@ -5,7 +5,7 @@ import { ApiContext, type ApiClients } from './api/context';
 import { createPartbookClient } from './api/partbook/client';
 import { createQueryClient } from './api/queryClient';
 import { AppAuthProvider } from './auth/AuthGate';
-import { createUserManager } from './auth/oidc';
+import { userManagerFor } from './auth/oidc';
 import { createSession } from './auth/session';
 import { useRuntimeConfig } from './config';
 import { createAppRouter } from './router';
@@ -18,7 +18,7 @@ function AuthedApp() {
 /** The OIDC session, one API client per backend over the shared token, and the query cache. */
 export function App() {
   const config = useRuntimeConfig();
-  const manager = useMemo(() => createUserManager(config), [config]);
+  const manager = useMemo(() => userManagerFor(config), [config]);
   const session = useMemo(() => createSession(manager), [manager]);
   const queryClient = useMemo(() => createQueryClient(), []);
   const apis = useMemo<ApiClients>(() => {

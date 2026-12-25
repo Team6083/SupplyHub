@@ -11,7 +11,7 @@ const scope = z
   .min(1)
   .default(DEFAULT_SCOPE)
   .refine((s) => s.split(/\s+/).includes('openid'), { message: 'scope must include "openid"' })
-  // Tokens live in memory only; offline tokens are never requested.
+  // Tokens are kept per tab only; offline tokens, which outlive the SSO session, are never requested.
   .refine((s) => !s.split(/\s+/).includes('offline_access'), { message: 'scope must not include "offline_access"' });
 
 /** The origin of a backend: http(s)://host[:port], no path (requests go to <baseUrl>/api/v1/...). */

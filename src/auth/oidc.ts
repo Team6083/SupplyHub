@@ -1,5 +1,6 @@
-import { InMemoryWebStorage, UserManager, WebStorageStateStore, type SigninSilentArgs, type User } from 'oidc-client-ts';
+import { UserManager, WebStorageStateStore, type SigninSilentArgs, type User } from 'oidc-client-ts';
 import { BASE_PATH, withBase, type AppConfig } from '../config';
+import { TabStorage } from './tabStorage';
 
 /** Carried through the OIDC `state` so the callback can return to where sign-in started. */
 export interface SigninState {
@@ -12,9 +13,9 @@ export const CALLBACK_PATH = '/auth/callback';
 /**
  * Public client, Authorization Code flow with PKCE (oidc-client-ts always uses S256 for the
  * code flow):
- * - tokens live in memory only (userStore = InMemoryWebStorage); a full reload signs in again
- *   through the IdP's SSO session. The state store keeps the library default (sessionStorage):
- *   it only holds the PKCE verifier and SigninState across the redirect, never tokens.
+ * - the user with its tokens is kept per tab (userStore = TabStorage, sessionStorage), so a reload
+ *   does not go through the IdP. The state store keeps the library default (localStorage): it only
+ *   holds the PKCE verifier and SigninState across the redirect, never tokens.
  * - automaticSilentRenew renews with the refresh token only (RefreshOnlyUserManager); a failed
  *   renew surfaces as silentRenewError and the app falls back to signinRedirect.
  */
@@ -26,9 +27,21 @@ export function createUserManager(config: AppConfig, origin = window.location.or
     post_logout_redirect_uri: `${origin}${withBase('/', base)}`,
     response_type: 'code',
     scope: config.oidc.scope,
-    userStore: new WebStorageStateStore({ store: new InMemoryWebStorage() }),
+    userStore: new WebStorageStateStore({ store: new TabStorage() }),
     automaticSilentRenew: true,
   });
+}
+
+const managers = new WeakMap<AppConfig, UserManager>();
+
+/**
+ * One UserManager per config: each renews on its own timer, and a second one (StrictMode calls useMemo twice) would
+ * spend the same stored refresh token again.
+ */
+export function userManagerFor(config: AppConfig): UserManager {
+  const manager = managers.get(config) ?? createUserManager(config);
+  managers.set(config, manager);
+  return manager;
 }
 
 /**

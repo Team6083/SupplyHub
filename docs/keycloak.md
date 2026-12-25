@@ -2,7 +2,7 @@
 
 SupplyHub works with any OIDC provider that issues JWT access tokens; this guide uses Keycloak terms. The example origins are `https://app.example.org` (SupplyHub) and `https://sso.example.org/realms/example` (realm); replace them with your own.
 
-SupplyHub is a static single-page app. It signs users in with Authorization Code + PKCE (S256), keeps tokens **in memory only**, and sends one access token to every backend it talks to.
+SupplyHub is a static single-page app. It signs users in with Authorization Code + PKCE (S256), keeps tokens per tab in `sessionStorage` (see the security notes in [`SECURITY.md`](../SECURITY.md)), and sends one access token to every backend it talks to.
 
 | Client | Purpose |
 |---|---|
@@ -45,7 +45,7 @@ partbook reads them with its role settings, for example `ALLOWED_ROLES=partbook-
 
 ## 4. Token lifetimes
 
-- **Access token lifespan: 5 minutes.** The SPA renews in the background with the refresh token (no iframe); when renewal fails it signs in again once, never in a loop.
+- **Access token lifespan: 5 minutes.** The SPA renews in the background with the refresh token (no iframe), also after a reload that finds the access token expired; when renewal fails it signs in again once, never in a loop.
 - **Refresh token rotation on** (*Revoke Refresh Token* on, *Refresh Token Max Reuse* = 0).
 - No `offline_access`.
 - Idle time is governed by the realm's **SSO Session Idle** and **SSO Session Max**.

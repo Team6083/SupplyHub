@@ -49,8 +49,13 @@ function AuthGate({ session, children }: { session: Session; children: ReactNode
 
   const needsSignin = !auth.isLoading && !auth.isAuthenticated && !auth.activeNavigator && !auth.error;
   useEffect(() => {
-    if (needsSignin) startSignin();
-  }, [needsSignin, startSignin]);
+    if (!needsSignin) return;
+    // After a reload the stored access token may have expired: the refresh token renews it without a redirect. A
+    // successful renewal loads the user, which opens the gate. StrictMode's second run shares the one renewal.
+    void session.renew().then((token) => {
+      if (token === undefined) startSignin();
+    });
+  }, [needsSignin, session, startSignin]);
 
   const callbackError = auth.error?.source === 'signinCallback' ? auth.error.message : null;
   const failure = callbackError ?? redirectError;
