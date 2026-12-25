@@ -5,10 +5,12 @@ import { useTranslation } from 'react-i18next';
 import { LuPlus, LuUsers } from 'react-icons/lu';
 import { useMe } from '../api/procurementHub/me';
 import { useTeams } from '../api/procurementHub/teams';
+import { BackendSection } from '../auth/BackendSection';
 import { ErrorAlert } from '../components/ErrorAlert';
 import { ListSkeleton } from '../components/PageStates';
 import { RouteAnchor } from '../components/RouteLinks';
 import { MyTasksCard } from '../features/batches/MyTasksCard';
+import { PartSearchBox } from '../features/parts/PartSearchBox';
 import { CreateTeamModal } from '../features/teams/CreateTeamModal';
 import { RoleBadge } from '../features/teams/RoleBadges';
 import { paths } from '../paths';
@@ -24,6 +26,10 @@ export function HomePage() {
   return (
     <Stack gap="6">
       <TitleBar level={1} title={t('common:pages.home')} />
+
+      <BackendSection service="partbook">
+        <PartSearchBox />
+      </BackendSection>
 
       <MyTasksCard />
 

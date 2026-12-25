@@ -1,10 +1,10 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, RouterProvider, createMemoryRouter } from 'react-router';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { TeamContext } from '../features/teams/TeamContext';
 import i18n from '../i18n';
 import { routes } from '../router';
-import { apiError, batch, me, renderWithHub, team, type Routes } from '../test/fakeApi';
+import { apiError, batch, me, meAnswer, noAccessAnswer, renderWithHub, team, type Routes } from '../test/fakeApi';
 import { HomePage } from './HomePage';
 import { TeamOverview } from './TeamOverview';
 
@@ -131,6 +131,29 @@ describe('the home page', () => {
     home({ 'GET /teams': apiError(503, 'upstream_unavailable') });
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(screen.queryByText('There are no teams yet')).toBeNull();
+  });
+
+  it.each([
+    ['  M3 & #1 = 50% 螺絲+  ', 'M3 & #1 = 50% 螺絲+'],
+    ['   ', null],
+  ])('opens the part list from the search box with %j', async (typed, q) => {
+    const router = createMemoryRouter([{ path: '/', element: <HomePage /> }, { path: '/parts', element: <p /> }]);
+    renderWithHub(<RouterProvider router={router} />, { ...base, 'procurementHub GET /me': me(), 'partbook GET /me': meAnswer() });
+    const box = await screen.findByRole('searchbox', { name: 'Search name, MPN, SKU or barcode' });
+    fireEvent.change(box, { target: { value: typed } });
+    await act(async () => void fireEvent.submit(screen.getByRole('search')));
+    expect(router.state.location.pathname).toBe('/parts');
+    expect(new URLSearchParams(router.state.location.search).get('q')).toBe(q);
+    expect(router.state.historyAction).toBe('PUSH');
+  });
+
+  it('has no part search for someone the catalog denies, with the teams still listed', async () => {
+    const { calls, qc } = home({ 'procurementHub GET /me': me(), 'partbook GET /me': noAccessAnswer() });
+    expect(await screen.findByRole('link', { name: 'Robotics' })).toBeTruthy();
+    expect(screen.getByText("You're all caught up")).toBeTruthy();
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
+    expect(calls.some((c) => c.service === 'partbook' && c.path === '/me')).toBe(true);
+    expect(screen.queryByRole('search')).toBeNull();
   });
 
   it('at / shows a failed /me with a retry, then the home page', async () => {
