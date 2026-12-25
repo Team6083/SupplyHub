@@ -202,7 +202,7 @@ describe('CompaniesPage adding a vendor to the company list', () => {
     const dialog = await open();
     const value = (name: RegExp | string) => (dialog.getByLabelText(name) as HTMLInputElement).value;
     expect([value(/^Name/), value('Aliases'), value('Website'), value('Default currency'), value('Description')])
-      .toEqual(['Loose', 'LS', 'https://loose.example.org', 'TWD', '']);
+      .toEqual(['Loose', 'LS', 'https://loose.example.org', 'TWD', 'Ask for Kim']);
     const supplier = dialog.getByRole('checkbox', { name: 'Supplier' }) as HTMLInputElement;
     expect([supplier.checked, supplier.disabled]).toEqual([true, true]);
     fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
