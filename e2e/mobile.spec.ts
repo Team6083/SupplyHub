@@ -16,7 +16,7 @@ test('a maintainer searches and adds a company on a phone', async ({ browser, pl
   await seed.context.close();
 
   const { context, page } = await openAs(browser, 'maya', '/parts');
-  await page.getByPlaceholder('Search name, MPN or SKU').fill(`Rivet ${id}`);
+  await page.getByPlaceholder('Search name, MPN, SKU or barcode').fill(`Rivet ${id}`);
   await expect(page.getByRole('link', { name: `Rivet ${id}` })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
@@ -62,7 +62,7 @@ test('a tap on the variant count of a template part lists its variants', async (
   await seed.context.close();
 
   const { context, page } = await openAs(browser, 'peter', '/parts');
-  await page.getByPlaceholder('Search name, MPN or SKU').fill(`Spacer ${id}`);
+  await page.getByPlaceholder('Search name, MPN, SKU or barcode').fill(`Spacer ${id}`);
   const count = page.getByRole('link', { name: '2 variants' });
   await expect(count).toBeVisible();
   expect((await count.boundingBox())!.height).toBeGreaterThanOrEqual(32);

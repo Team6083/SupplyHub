@@ -32,6 +32,10 @@ export function SupplierPartFields({ form, part, onEdit, children }: Props) {
     <>
       <FormField label={t('sku')} helperText={t('skuOrUrlHelp')} errorText={fieldError(err.sku)}><Input maxLength={100} {...form.register('sku', { onChange: () => onEdit?.('sku') })} /></FormField>
       <FormField label={t('url')} errorText={fieldError(err.url)}><Input inputMode="url" {...form.register('url', { onChange: () => onEdit?.('url') })} /></FormField>
+      <FormField label={t('barcode')} errorText={fieldError(err.gtin)}>
+        {/* A barcode scanner types the digits and then Enter, which must not save the form. */}
+        <Input inputMode="numeric" {...form.register('gtin')} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} />
+      </FormField>
       <Stack direction={{ base: 'column', sm: 'row' }} gap="3">
         <FormField label={t('packQuantity')} required errorText={fieldError(err.packQuantity)}><Input {...form.register('packQuantity')} /></FormField>
         <Controller control={form.control} name="packUnit" render={({ field }) => (

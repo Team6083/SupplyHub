@@ -56,5 +56,6 @@
     "page": "第 {{page}} 頁"
   },
   "managedInGit": "由 git 管理",
-  "noMatches": "沒有符合的項目"
+  "noMatches": "沒有符合的項目",
+  "barcodeValue": "條碼 {{value}}"
 }

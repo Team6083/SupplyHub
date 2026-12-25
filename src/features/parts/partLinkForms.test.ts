@@ -81,3 +81,23 @@ describe('supplierPartPrefill', () => {
     expect(supplierPartValues({ ...spart, sku: 'S1' } as SupplierPart, supplierPartPrefill(m, true)).sku).toBe('S1');
   });
 });
+
+describe('barcode of a supplier part', () => {
+  const parse = (v: object) => supplierPartSchema.safeParse({ ...supplierPartValues(null), companyId: 'c', sku: 'A', ...v });
+  it('is optional and compacted by validation', () => {
+    expect(parse({}).data?.gtin).toBe('');
+    expect(parse({ gtin: ' 0 12345 67890 5 ' }).data?.gtin).toBe('012345678905');
+  });
+  it('is reported together with the other problems of the form', () => {
+    const issues = parse({ sku: '', gtin: '123' }).error?.issues.map((i) => i.path[0]);
+    expect(issues).toEqual(['gtin', 'sku']);
+  });
+  it('is not enough without an sku or a link, and is not prefilled', () => {
+    expect(parse({ sku: '', gtin: '96385074' }).success).toBe(false);
+    expect(supplierPartPrefill(mpart, true)).not.toHaveProperty('gtin');
+  });
+  it('maps the server field paths', () => {
+    expect(supplierPartField('gtin')).toBe('gtin');
+    expect(pairedSupplierPartField('supplierPart.gtin')).toBe('gtin');
+  });
+});

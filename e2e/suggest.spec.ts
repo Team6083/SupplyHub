@@ -102,3 +102,20 @@ test('changes to a managed company and supplier part are suggested as patches, a
   expect(writes).toEqual([]);
   await context.close();
 });
+
+test('a barcode suggested for a supplier part is written in quotes', async ({ browser, request }) => {
+  const { partId } = await applySource(request);
+  const { context, page } = await openAs(browser, 'maya');
+  await serveSourceFiles(context);
+
+  await page.goto(`/parts/${partId}`);
+  await page.getByRole('region', { name: 'Supplier parts' }).getByRole('button', { name: /actions|more/i }).first().click();
+  await page.getByRole('menuitem', { name: 'Suggest a change' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Suggest a change' });
+  await dialog.getByLabel('Barcode (UPC or EAN)').fill('012345678905');
+  await dialog.getByRole('button', { name: 'Review change' }).click();
+  const patch = await downloadPatch(page, dialog, 'l-bracket-m3-shop.patch');
+  expect(applied(SOURCE_PART_PATH, SOURCE_PART_FILE, patch))
+    .toBe(SOURCE_PART_FILE.replace('    packQuantity: 10\n', '    gtin: "012345678905"\n    packQuantity: 10\n'));
+  await context.close();
+});

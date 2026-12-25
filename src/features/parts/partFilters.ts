@@ -1,4 +1,5 @@
 import type { ListPartsParams, TrackingMode } from '../../api/partbook/generated/model';
+import { barcodeSearchText } from './barcode';
 
 /** A yes/no filter: '' for "any". */
 export type Tri = '' | 'true' | 'false';
@@ -125,7 +126,7 @@ export type PartsQuery = ListPartsParams & Record<`param.${string}`, string>;
 export function toListParams(f: PartFilters): PartsQuery {
   const bool = (v: Tri) => (v === '' ? undefined : v === 'true');
   const q: PartsQuery = {
-    q: f.q.trim() || undefined,
+    q: barcodeSearchText(f.q.trim()) || undefined,
     categoryId: f.categoryId || undefined,
     // Only meaningful (and only sent) with a category.
     includeSubcategories: f.categoryId && !f.includeSubcategories ? false : undefined,

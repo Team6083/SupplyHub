@@ -8,7 +8,7 @@ import type { ManufacturerPartListItem, SupplierPartListItem } from '../../api/p
 import { CursorPager } from '../../components/CursorPager';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { PageSkeleton } from '../../components/PageStates';
-import { PartLink, SiteLink, StatusBadge } from '../catalog/display';
+import { PartLink, SiteLink, SkuWithBarcode, StatusBadge } from '../catalog/display';
 
 /** The parts a company makes (its manufacturer parts), paged. A server older than `include` sends no `part`. */
 export function CompanyManufacturerParts({ companyId }: { companyId: string }) {
@@ -44,7 +44,7 @@ export function CompanySupplierParts({ companyId }: { companyId: string }) {
   const nextCursor = list.data?.nextCursor ?? null;
   const columns: DataColumn<SupplierPartListItem>[] = [
     { key: 'part', header: t('part'), priority: 'primary', cell: (s) => <HStack gap="2" wrap="wrap"><PartLink id={s.partId} name={s.part?.name} /><StatusBadge status={s.status} /></HStack> },
-    { key: 'sku', header: t('sku'), cell: (s) => s.sku },
+    { key: 'sku', header: t('sku'), cell: (s) => (s.gtin ? <SkuWithBarcode sku={s.sku} gtin={s.gtin} /> : s.sku) },
     { key: 'pack', header: t('pack'), cell: (s) => `${s.packQuantity}${s.packUnit ? ` ${s.packUnit}` : ''}` },
     { key: 'url', header: t('url'), priority: 'secondary', cell: (s) => (s.url ? <SiteLink url={s.url} label={t('openUrl')} /> : null) },
   ];

@@ -84,10 +84,10 @@ function plainSafe(value: string, flow: boolean): boolean {
   return isScalar(node) && node.type === 'PLAIN' && node.value === value && !node.comment && !doc.comment;
 }
 
-/** A one-line scalar, keeping the quoting of the value it replaces. */
-export function inline(value: string, oldType: Scalar['type'], flow: boolean): string {
+/** A one-line scalar, keeping the quoting of the value it replaces; `quoted` never writes one without quotes. */
+export function inline(value: string, oldType: Scalar['type'], flow: boolean, quoted = false): string {
   if (oldType === 'QUOTE_SINGLE' && !SPECIAL_RE.test(value)) return `'${value.replace(/'/g, "''")}'`;
-  if (oldType !== 'QUOTE_DOUBLE' && plainSafe(value, flow)) return value;
+  if (!quoted && oldType !== 'QUOTE_DOUBLE' && plainSafe(value, flow)) return value;
   return doubleQuoted(value);
 }
 
@@ -165,24 +165,24 @@ export function insertLines(s: string, pos: number, lines: string[], eol: string
 // Editing
 
 /** Replaces the value of a pair, keeping its quoting; `boolean` is written bare. */
-export function replaceValue(s: string, pair: YamlPair, eol: string, value: string, flow = false, boolean = false): string {
+export function replaceValue(s: string, pair: YamlPair, eol: string, value: string, flow = false, boolean = false, quoted = false): string {
   const old = pair.value;
   if (old == null || (isScalar(old) && rangeOf(old)[0] === rangeOf(old)[1])) {
     const at = colonAfter(s, pair.key);
-    return splice(s, at, at, ` ${boolean ? value : inline(value, undefined, flow)}`);
+    return splice(s, at, at, ` ${boolean ? value : inline(value, undefined, flow, quoted)}`);
   }
   if (!isScalar(old)) throw new FileError('field');
   if (boolean) return splice(s, ...rangeOf(old), value);
-  return replaceScalar(s, old, `${column(s, rangeOf(pair.key)[0])}  `, eol, value, flow);
+  return replaceScalar(s, old, `${column(s, rangeOf(pair.key)[0])}  `, eol, value, flow, quoted);
 }
 
 /** Replaces one scalar (a value or a list item); `indent` is that of the lines of a block. */
-function replaceScalar(s: string, old: Scalar, indent: string, eol: string, value: string, flow: boolean): string {
+function replaceScalar(s: string, old: Scalar, indent: string, eol: string, value: string, flow: boolean, quoted = false): string {
   const [from, to] = rangeOf(old);
   const wasBlock = old.type === 'BLOCK_LITERAL' || old.type === 'BLOCK_FOLDED';
   const restOfLine = s.slice(to).split('\n', 1)[0]!.trim();
-  const literal = flow || old.type === 'QUOTE_DOUBLE' || old.type === 'QUOTE_SINGLE' || (!wasBlock && restOfLine !== '') ? undefined : block(value, indent, eol);
-  const written = literal ?? inline(value, wasBlock ? undefined : old.type, flow);
+  const literal = quoted || flow || old.type === 'QUOTE_DOUBLE' || old.type === 'QUOTE_SINGLE' || (!wasBlock && restOfLine !== '') ? undefined : block(value, indent, eol);
+  const written = literal ?? inline(value, wasBlock ? undefined : old.type, flow, quoted);
   if (!wasBlock) return splice(s, from, to, written);
   // A block ends with its newline, and blank lines after it are not the value's to lose.
   const content = beforeBlankLines(s, to);
@@ -250,16 +250,16 @@ export function removeField(s: string, map: YAMLMap<unknown, unknown>, name: str
 export type Locate = (root: YamlMap) => YamlMap;
 export const theRoot: Locate = (root) => root;
 
-/** Sets a field of a mapping; `remove` takes the key out (or adds nothing). A boolean is written bare. */
+/** Sets a field of a mapping; `remove` takes the key out (or adds nothing). A boolean is written bare, `quoted` as in inline. */
 export function setField(
-  s: string, locate: Locate, order: readonly string[], name: string, value: string, remove: boolean, eol: string, boolean = false,
+  s: string, locate: Locate, order: readonly string[], name: string, value: string, remove: boolean, eol: string, boolean = false, quoted = false,
 ): string {
   const map = locate(parse(s));
   const pair = pairOf(map, name) as YamlPair | undefined;
   if (remove) return pair ? removeField(s, map, name) : s;
-  if (pair) return replaceValue(s, pair, eol, value, !!map.flow, boolean);
-  if (map.flow) return insertFlowField(s, map, order, name, boolean ? value : inline(value, undefined, true));
-  const written = (indent: string) => (boolean ? value : (block(value, `${indent}  `, eol) ?? inline(value, undefined, false)));
+  if (pair) return replaceValue(s, pair, eol, value, !!map.flow, boolean, quoted);
+  if (map.flow) return insertFlowField(s, map, order, name, boolean ? value : inline(value, undefined, true, quoted));
+  const written = (indent: string) => (boolean ? value : ((quoted ? undefined : block(value, `${indent}  `, eol)) ?? inline(value, undefined, false, quoted)));
   return insertField(s, map, order, name, (indent) => [`${indent}${name}: ${written(indent)}`], eol);
 }
 
@@ -403,6 +403,8 @@ export interface RecordSpec {
   order: readonly string[];
   /** Text fields, with their defaults. */
   texts: Readonly<Record<string, string>>;
+  /** Text fields that are not written without quotes; a quoted one keeps its style. */
+  quoted?: readonly string[];
   /** Boolean fields, with their defaults. */
   flags?: Readonly<Record<string, boolean>>;
   /** Fields that are lists of texts. */
@@ -429,7 +431,7 @@ export function editRecord(source: string, locate: Locate, spec: RecordSpec, nex
     for (const name of changed) {
       const value = next[name]!;
       if (Array.isArray(value)) out = setTextList(out, locate, spec.order, name, value, eol);
-      else if (typeof value === 'string') out = setField(out, locate, spec.order, name, value, value === spec.texts[name], eol);
+      else if (typeof value === 'string') out = setField(out, locate, spec.order, name, value, value === spec.texts[name], eol, false, spec.quoted?.includes(name));
       else {
         // A default is written only where the file already has the field.
         const absent = !pairOf(locate(parse(out)), name);

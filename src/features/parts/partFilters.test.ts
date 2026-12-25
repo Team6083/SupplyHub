@@ -116,3 +116,14 @@ describe('withCategory and activeFilterCount', () => {
     expect(activeFilterCount({ ...emptyFilters, categoryId: T1, includeSubcategories: false })).toBe(1);
   });
 });
+
+describe('a barcode in the search text', () => {
+  const sent = (q: string) => toListParams({ ...emptyFilters, q }).q;
+  it('is sent without its printed spaces, and any other text as typed', () => {
+    expect(sent(' 0 12345 67890 5 ')).toBe('012345678905');
+    expect(sent('0123-4567')).toBe('0123-4567');
+    expect(sent('M3 x 6')).toBe('M3 x 6');
+    // The URL keeps what was typed.
+    expect(toSearchParams({ ...emptyFilters, q: '0 12345 67890 5' }).get('q')).toBe('0 12345 67890 5');
+  });
+});

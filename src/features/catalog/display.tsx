@@ -1,4 +1,4 @@
-import { Badge, HStack, IconButton, Link as ChakraLink } from '@chakra-ui/react';
+import { Badge, HStack, IconButton, Link as ChakraLink, Stack, Text } from '@chakra-ui/react';
 import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuExternalLink } from 'react-icons/lu';
@@ -13,6 +13,17 @@ import { useCompanyLookup, usePartLookup } from './reference';
 export function StatusBadge({ status }: { status: PartStatus }) {
   const { t } = useTranslation();
   return status === 'active' ? null : <Badge variant="outline">{t('status.inactive')}</Badge>;
+}
+
+/** A supplier part's SKU, if any, with its product barcode on a muted line below. */
+export function SkuWithBarcode({ sku, gtin }: { sku: string | null; gtin: string }) {
+  const { t } = useTranslation();
+  return (
+    <Stack as="span" display="inline-flex" gap="0" align={{ base: 'flex-end', md: 'flex-start' }}>
+      {sku && <span>{sku}</span>}
+      <Text as="span" textStyle="xs" color="fg.muted" whiteSpace="nowrap">{t('barcodeValue', { value: gtin })}</Text>
+    </Stack>
+  );
 }
 
 /**

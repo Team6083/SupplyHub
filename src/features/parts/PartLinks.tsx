@@ -12,7 +12,7 @@ import { useCanWrite } from '../../auth/useAccess';
 import { ShowInactiveSwitch } from '../catalog/ShowInactiveSwitch';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { ListSkeleton } from '../../components/PageStates';
-import { CompanyLink, SiteLink, StatusBadge } from '../catalog/display';
+import { CompanyLink, SiteLink, SkuWithBarcode, StatusBadge } from '../catalog/display';
 import { isManaged, ManagedBadge } from '../catalog/ManagedBadge';
 import { useCompanyLookup } from '../catalog/reference';
 import { lazyForm, SuggestDialog } from '../catalog/SuggestDialog';
@@ -119,7 +119,7 @@ export function SupplierPartsSection({ part }: { part: Part }) {
 
   const columns: DataColumn<SupplierPart>[] = [
     { key: 'company', header: t('supplier'), priority: 'primary', cell: (s) => <HStack gap="2" wrap="wrap"><CompanyLink id={s.companyId} /><StatusBadge status={s.status} /><ManagedBadge record={s} link /></HStack> },
-    { key: 'sku', header: t('sku'), cell: (s) => s.sku },
+    { key: 'sku', header: t('sku'), cell: (s) => (s.gtin ? <SkuWithBarcode sku={s.sku} gtin={s.gtin} /> : s.sku) },
     { key: 'pack', header: t('pack'), cell: (s) => `${s.packQuantity} ${s.packUnit ?? part.unit ?? t('pieces')}` },
     { key: 'mpn', header: t('manufacturerPart'), priority: 'secondary', cell: (s) => mpn(s.manufacturerPartId) },
     { key: 'url', header: t('url'), priority: 'secondary', cell: (s) => (s.url ? <SiteLink url={s.url} label={t('openUrl')} /> : null) },

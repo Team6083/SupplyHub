@@ -62,7 +62,7 @@ supplierParts:
 describe('readLinkFile', () => {
   it('reads an item with its defaults, and what the form chooses from', () => {
     expect(readLinkFile(PART_FILE, 'supplierParts', SP)).toEqual({
-      record: { key: SP, company: 'acme', manufacturerPart: MP, sku: '311-10K', url: '', packQuantity: '100', packUnit: '', description: '' },
+      record: { key: SP, company: 'acme', manufacturerPart: MP, sku: '311-10K', url: '', gtin: '', packQuantity: '100', packUnit: '', description: '' },
       unit: '',
       manufacturerParts: [{ key: MP, mpn: '0805' }],
     });
@@ -135,5 +135,48 @@ describe('editLinkFile', () => {
     }
     const after = sp(PART_FILE.trimEnd(), { description: 'at the end' });
     expect(apply(PART_FILE.trimEnd(), gitPatch('p.yaml', PART_FILE.trimEnd(), after))).toBe(after);
+  });
+});
+
+describe('barcode in the file', () => {
+  const GTIN = '012345678905';
+  const added = PART_FILE.replace('    packQuantity: 100\n', `    gtin: "${GTIN}"\n    packQuantity: 100\n`);
+  const unquoted = added.replace(`"${GTIN}"`, GTIN);
+
+  it('is added in quotes before the pack quantity, and taken away again', () => {
+    expect(sp(PART_FILE, { gtin: GTIN })).toBe(added);
+    expect(sp(added, { gtin: '' })).toBe(PART_FILE);
+    expect(sp(TWO, { gtin: GTIN }, 's1')).toBe(TWO.replace('sku: no,', `sku: no, gtin: "${GTIN}",`));
+    expect(sp(TWO, { gtin: GTIN }, 's2')).toBe(TWO.replace('/x\n', `/x\n    gtin: "${GTIN}"\n`));
+  });
+
+  it('is quoted when a plain value is replaced, and keeps the style of a quoted one', () => {
+    for (const [before, after] of [
+      [GTIN, '"96385074"'],
+      [`"${GTIN}"`, '"96385074"'],
+      [`'${GTIN}'`, "'96385074'"],
+      ['null', '"96385074"'],
+      ['', '"96385074"'],
+      ['|-\n      012345678905', '"96385074"'],
+    ]) {
+      const source = added.replace(`gtin: "${GTIN}"`, `gtin: ${before}`.trimEnd());
+      const result = sp(source, { gtin: '96385074' });
+      expect(result).toContain(`gtin: ${after}\n`);
+      expect(readLinkFile(result, 'supplierParts', SP)!.record.gtin).toBe('96385074');
+    }
+    expect(sp(TWO.replace('sku: no,', `sku: no, gtin: ${GTIN},`), { gtin: '96385074' }, 's1')).toBe(TWO.replace('sku: no,', 'sku: no, gtin: "96385074",'));
+  });
+
+  it('leaves an unquoted one as it is when another field changes', () => {
+    expect(readLinkFile(unquoted, 'supplierParts', SP)!.record.gtin).toBe(GTIN);
+    expect(sp(unquoted, {})).toBe(unquoted);
+    expect(sp(unquoted, { packQuantity: '50' })).toBe(unquoted.replace('packQuantity: 100', 'packQuantity: 50'));
+  });
+
+  it('applies with git apply', () => {
+    for (const before of [PART_FILE, unquoted, PART_FILE.replace(/\n/g, '\r\n'), PART_FILE.trimEnd()]) {
+      const after = sp(before, { gtin: '96385074' });
+      expect(apply(before, gitPatch('p.yaml', before, after))).toBe(after);
+    }
   });
 });

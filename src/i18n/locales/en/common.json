@@ -56,5 +56,6 @@
     "page": "Page {{page}}"
   },
   "managedInGit": "Managed in git",
-  "noMatches": "No matches"
+  "noMatches": "No matches",
+  "barcodeValue": "Barcode {{value}}"
 }

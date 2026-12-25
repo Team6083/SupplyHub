@@ -95,21 +95,35 @@ test('a maintainer creates a company and a part and links them', async ({ browse
   await sdialog.getByLabel('SKU').fill(`SKU-${id}`);
   await sdialog.getByLabel('Pack quantity').fill('100');
   await sdialog.getByLabel('Manufacturer part').selectOption({ label: `HB-${id}` });
+  // The barcode as printed; the Enter a scanner types after it does not save the form.
+  const barcode = sdialog.getByLabel('Barcode (UPC or EAN)');
+  await barcode.fill('4 006381 333931');
+  await barcode.press('Enter');
+  await expect(sdialog).toBeVisible();
+  await expect(barcode).toHaveValue('4 006381 333931');
   await sdialog.getByRole('button', { name: 'Save' }).click();
   await expect(sdialog).toBeHidden();
   const srow = page.getByRole('region', { name: 'Supplier parts' }).getByRole('row', { name: new RegExp(`SKU-${id}`) });
   await expect(srow).toContainText('100');
   await expect(srow).toContainText(`HB-${id}`);
+  await expect(srow).toContainText('Barcode 4006381333931');
 
   // The search finds the part by a piece of its MPN, and by a piece of a SKU; the row says who makes it.
   await page.goto('/parts');
   const found = page.getByRole('row', { name: new RegExp(part) });
-  await page.getByPlaceholder('Search name, MPN or SKU').fill(`b-${id}`);
+  await page.getByPlaceholder('Search name, MPN, SKU or barcode').fill(`b-${id}`);
   await expect(page).toHaveURL(new RegExp(`[?&]q=b-${id}`));
   await expect(found).toContainText(`${company} · HB-${id}`);
-  await page.getByPlaceholder('Search name, MPN or SKU').fill(`ku-${id}`);
+  await page.getByPlaceholder('Search name, MPN, SKU or barcode').fill(`ku-${id}`);
   await expect(page).toHaveURL(new RegExp(`[?&]q=ku-${id}`));
   await expect(found).toBeVisible();
+  // And by the complete barcode, also when typed in its printed groups.
+  for (const q of ['4006381333931', '4 006381 333931']) {
+    await page.goto('/parts');
+    await page.getByPlaceholder('Search name, MPN, SKU or barcode').fill(q);
+    await expect(page).toHaveURL(/[?&]q=4/);
+    await expect(found).toBeVisible();
+  }
   await found.getByRole('link', { name: part }).click();
   await expect(page.getByRole('heading', { name: part, level: 1 })).toBeVisible();
 

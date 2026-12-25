@@ -10,10 +10,17 @@ import type {
 } from '../../api/partbook/generated/model';
 import { requiredText } from '../../components/ui/form';
 import { safeHttpUrl } from '../../lib/safeHttpUrl';
+import { barcodeProblem, compactBarcode } from './barcode';
 import { isPositiveNumber } from './numbers';
 
 const url = z.string().trim().max(2000, 'common:validation.tooLong').refine((v) => v === '' || safeHttpUrl(v) !== undefined, 'common:validation.url');
 const description = z.string().max(2000, 'common:validation.tooLong');
+
+const BARCODE_MESSAGES = { digits: 'parts:barcodeDigits', length: 'parts:barcodeLength', zeros: 'parts:barcodeZeros', checkDigit: 'parts:barcodeCheckDigit' };
+const barcode = z.string().transform(compactBarcode).superRefine((v, ctx) => {
+  const problem = v ? barcodeProblem(v) : undefined;
+  if (problem) ctx.addIssue({ code: 'custom', message: BARCODE_MESSAGES[problem] });
+});
 
 /** Manufacturer part: who makes it (a company that is a manufacturer) and its manufacturer part number. */
 export const manufacturerPartSchema = z.object({
@@ -60,6 +67,7 @@ export const supplierPartSchema = z
     manufacturerPartId: z.string(),
     sku: z.string().trim().max(100, 'common:validation.tooLong'),
     url,
+    gtin: barcode,
     packQuantity: z.string().trim().refine(isPositiveNumber, 'parts:packQuantityInvalid'),
     /** '' follows the part's unit. */
     packUnit: z.string(),
@@ -97,6 +105,7 @@ function supplierPartValuesOf(s: SupplierPart | null): SupplierPartValues {
     manufacturerPartId: s?.manufacturerPartId ?? '',
     sku: s?.sku ?? '',
     url: s?.url ?? '',
+    gtin: s?.gtin ?? '',
     packQuantity: s?.packQuantity ?? '1',
     packUnit: s?.packUnit ?? '',
     description: s?.description ?? '',
@@ -109,6 +118,8 @@ export function supplierPartCreateBody(v: SupplierPartValues): SupplierPartCreat
     manufacturerPartId: v.manufacturerPartId || null,
     sku: v.sku.trim() || null,
     url: v.url.trim() || null,
+    // Sent only when set or changed: a server older than the field refuses it (and sends none).
+    ...(v.gtin ? { gtin: v.gtin } : {}),
     packQuantity: v.packQuantity.trim(),
     packUnit: v.packUnit || null,
     ...(v.description.trim() ? { description: v.description.trim() } : {}),
@@ -135,6 +146,7 @@ export function supplierPartPatchBody(s: SupplierPart, v: SupplierPartValues): S
   if ((v.manufacturerPartId || null) !== s.manufacturerPartId) patch.manufacturerPartId = v.manufacturerPartId || null;
   if ((v.sku.trim() || null) !== s.sku) patch.sku = v.sku.trim() || null;
   if ((v.url.trim() || null) !== s.url) patch.url = v.url.trim() || null;
+  if ((v.gtin || null) !== (s.gtin ?? null)) patch.gtin = v.gtin || null;
   if (v.packQuantity.trim() !== s.packQuantity) patch.packQuantity = v.packQuantity.trim();
   if ((v.packUnit || null) !== s.packUnit) patch.packUnit = v.packUnit || null;
   if (v.description.trim() !== s.description) patch.description = v.description.trim() || null;

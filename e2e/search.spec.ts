@@ -23,9 +23,9 @@ test('searching parts by name and by a number parameter with a unit keeps the fi
   await expect(page.getByRole('heading', { name: 'Parts', level: 1 })).toBeVisible();
 
   // By name: the text is debounced into the URL.
-  await page.getByPlaceholder('Search name, MPN or SKU').fill(`M3 x`);
+  await page.getByPlaceholder('Search name, MPN, SKU or barcode').fill(`M3 x`);
   await expect(page).toHaveURL(/[?&]q=M3\+x(&|$)/);
-  await page.getByPlaceholder('Search name, MPN or SKU').fill(`${id}`);
+  await page.getByPlaceholder('Search name, MPN, SKU or barcode').fill(`${id}`);
   await expect(page.getByRole('link', { name: `M3 x 6 ${id}` })).toBeVisible();
   await expect(page.getByRole('link', { name: `M3 x 12 ${id}` })).toBeVisible();
   await expect(page.getByRole('link', { name: `M5 x 25 ${id}` })).toBeVisible();
@@ -74,7 +74,7 @@ test('a long part list has a pager, and the page is in the URL', async ({ browse
   await seed.context.close();
 
   const { context, page } = await openAs(browser, 'peter', '/parts');
-  await page.getByPlaceholder('Search name, MPN or SKU').fill(`Pager ${id}`);
+  await page.getByPlaceholder('Search name, MPN, SKU or barcode').fill(`Pager ${id}`);
   await expect(page.getByRole('link', { name: `Pager ${id} 00` })).toBeVisible();
   await expect(page.getByRole('link', { name: `Pager ${id} 26` })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Previous page' })).toBeDisabled();
@@ -107,7 +107,7 @@ test('the unpinned category sidebar stays unpinned after a reload, opens over th
   const rail = page.getByRole('button', { name: 'Categories', exact: true });
   const unpin = page.getByRole('button', { name: 'Collapse category sidebar' });
   const pin = page.getByRole('button', { name: 'Pin category sidebar' });
-  const search = page.getByPlaceholder('Search name, MPN or SKU');
+  const search = page.getByPlaceholder('Search name, MPN, SKU or barcode');
   await expect(tree).toBeVisible();
   await expect(rail).toBeHidden();
 

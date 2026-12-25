@@ -25,6 +25,8 @@ export interface FileSupplierPart {
   manufacturerPart: string;
   sku: string;
   url: string;
+  /** The product barcode. */
+  gtin: string;
   packQuantity: string;
   /** "" follows the part's unit. */
   packUnit: string;
@@ -43,8 +45,10 @@ const SPECS: Record<LinkList, RecordSpec> = {
     texts: { company: '', mpn: '', url: '', description: '' },
   },
   supplierParts: {
-    order: ['key', 'adopt', 'company', 'manufacturerPart', 'sku', 'url', 'packQuantity', 'packUnit', 'description'],
-    texts: { company: '', manufacturerPart: '', sku: '', url: '', packQuantity: '1', packUnit: '', description: '' },
+    order: ['key', 'adopt', 'company', 'manufacturerPart', 'sku', 'url', 'gtin', 'packQuantity', 'packUnit', 'description'],
+    texts: { company: '', manufacturerPart: '', sku: '', url: '', gtin: '', packQuantity: '1', packUnit: '', description: '' },
+    // Unquoted, other YAML tools read a barcode as a number and drop its leading zeros.
+    quoted: ['gtin'],
   },
 };
 
@@ -99,6 +103,7 @@ export const supplierFileValues = (s: FileSupplierPart): SupplierPartValues => (
   manufacturerPartId: s.manufacturerPart,
   sku: s.sku,
   url: s.url,
+  gtin: s.gtin,
   packQuantity: s.packQuantity,
   packUnit: s.packUnit,
   description: s.description,
@@ -118,6 +123,7 @@ export const suggestedSupplierPart = (file: FileSupplierPart, v: SupplierPartVal
   manufacturerPart: v.manufacturerPartId,
   sku: keptText(file.sku, v.sku),
   url: keptText(file.url, v.url),
+  gtin: keptText(file.gtin, v.gtin),
   packQuantity: keptText(file.packQuantity, v.packQuantity),
   packUnit: v.packUnit,
   description: keptText(file.description, v.description),
@@ -146,6 +152,7 @@ export function supplierPartDiffers(file: FileSupplierPart, s: SupplierPart, key
     file.manufacturerPart !== (s.manufacturerPartId ? keys.manufacturerPart(s.manufacturerPartId) : '') ||
     file.sku.trim() !== (s.sku ?? '') ||
     file.url.trim() !== (s.url ?? '') ||
+    file.gtin.trim() !== (s.gtin ?? '') ||
     file.packQuantity.trim() !== s.packQuantity ||
     keys.unit(file.packUnit) !== keys.unit(s.packUnit ?? '') ||
     file.description.trim() !== s.description.trim()

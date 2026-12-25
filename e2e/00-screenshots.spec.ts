@@ -80,7 +80,7 @@ async function seed(browser: Browser): Promise<Seed> {
   await company('Initech Supply', { isSupplier: true, defaultCurrency: 'TWD' });
 
   const mpart = await ensure(api, `/parts/${template.id}/manufacturer-parts?status=all`, `/parts/${template.id}/manufacturer-parts`, { companyId: acme, mpn: 'AF-M3-PAN' } as never, 'mpn');
-  await ensure(api, `/parts/${template.id}/supplier-parts?status=all`, `/parts/${template.id}/supplier-parts`, { companyId: acme, manufacturerPartId: mpart.id, sku: 'ACME-100', packQuantity: '100' } as never, 'sku');
+  await ensure(api, `/parts/${template.id}/supplier-parts?status=all`, `/parts/${template.id}/supplier-parts`, { companyId: acme, manufacturerPartId: mpart.id, sku: 'ACME-100', gtin: '4006381333931', packQuantity: '100' } as never, 'sku');
   // Parts with several makers and with long numbers, for the parts list.
   const made = async (partId: string, companyId: string, mpn: string) =>
     ensure(api, `/parts/${partId}/manufacturer-parts?status=all`, `/parts/${partId}/manufacturer-parts`, { companyId, mpn } as never, 'mpn');
@@ -186,6 +186,7 @@ for (const viewport of ['desktop', 'phone'] as const) {
     await adding.getByLabel('Link').fill('https://acme.example.org/parts/af-m3-csk');
     await adding.getByText('Also add it as a supplier part').click();
     await expect(adding.getByRole('group', { name: 'Supplier part' }).getByLabel('SKU')).toHaveValue('AF-M3-CSK');
+    await adding.getByLabel('Barcode (UPC or EAN)').fill('012345678905');
     await shot(page, 'manufacturer-part-with-supplier');
     await adding.getByRole('group', { name: 'Supplier part' }).getByLabel('Description').scrollIntoViewIfNeeded();
     await shot(page, 'manufacturer-part-with-supplier-end');
@@ -197,6 +198,17 @@ for (const viewport of ['desktop', 'phone'] as const) {
     await expect(page.getByRole('dialog', { name: 'Add supplier part' }).getByLabel('SKU')).toHaveValue('AF-M3-PAN');
     await shot(page, 'supplier-part-prefilled');
     await page.getByRole('button', { name: 'Cancel' }).click();
+
+    // A supplier part with a barcode, and the message for a mistyped one (not saved).
+    await page.getByRole('region', { name: 'Supplier parts' }).getByRole('row', { name: /ACME-100/ }).getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menuitem', { name: 'Edit' }).click();
+    const editing = page.getByRole('dialog', { name: 'Edit supplier part' });
+    await expect(editing.getByLabel('Barcode (UPC or EAN)')).toHaveValue('4006381333931');
+    await editing.getByLabel('Barcode (UPC or EAN)').fill('4006381333932');
+    await editing.getByRole('button', { name: 'Save' }).click();
+    await expect(editing.getByText('The check digit does not match')).toBeVisible();
+    await shot(page, 'supplier-part-edit-barcode');
+    await editing.getByRole('button', { name: 'Cancel' }).click();
 
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
     await expect(page.getByLabel('Name')).toBeVisible();

@@ -73,7 +73,7 @@ describe('PartsPage', () => {
   it('writes the search text into the URL once typing pauses, and searches with it', async () => {
     const { calls } = page('/parts', { 'GET /parts': { items: [], nextCursor: null } });
     await screen.findByText('No parts found.');
-    fireEvent.change(screen.getByPlaceholderText('Search name, MPN or SKU'), { target: { value: 'm3' } });
+    fireEvent.change(screen.getByPlaceholderText('Search name, MPN, SKU or barcode'), { target: { value: 'm3' } });
     await waitFor(() => expect(where()).toBe('/parts?q=m3'), { timeout: 2000 });
     await waitFor(() => expect(calls.some((c) => c.path === '/parts' && c.query.get('q') === 'm3')).toBe(true));
   });
@@ -111,7 +111,7 @@ describe('PartsPage', () => {
     expect(await screen.findByRole('link', { name: 'Second' })).toBeTruthy();
     expect(where()).toBe('/parts?cursor=c1');
     // Page 2 changing the search text goes back to the first page.
-    fireEvent.change(screen.getByPlaceholderText('Search name, MPN or SKU'), { target: { value: 'x' } });
+    fireEvent.change(screen.getByPlaceholderText('Search name, MPN, SKU or barcode'), { target: { value: 'x' } });
     await waitFor(() => expect(where()).toBe('/parts?q=x'), { timeout: 2000 });
   });
 
