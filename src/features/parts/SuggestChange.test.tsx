@@ -23,7 +23,7 @@ const template = (n: string, key: string, name: string, type: string, unit: stri
 
 const part = {
   id: 'p1', version: 2, name: 'L 型支架 – M3', description: '鋁合金／陽極處理，兩孔。', categoryId: id('a'), unit: null, trackingMode: 'quantity', isTemplate: false,
-  variantOfId: 'p0', isVirtual: false, isPurchaseable: true, isAssembly: false, status: 'active',
+  variantOfId: 'p0', variantParameters: [], isVirtual: false, isPurchaseable: true, isAssembly: false, status: 'active',
   parameters: [{ templateId: id('c'), value: '10.0', unit: 'mm' }, { templateId: id('d'), value: '0805', unit: null }, { templateId: id('e'), value: 'no', unit: null }],
   effectiveParameters: [], missingParameters: [], createdAt: at, updatedAt: at,
   managedBy: { source: 'sample', key: 'bracket-m3', path: 'parts/L brackets/M3.yaml' },
@@ -32,14 +32,16 @@ const part = {
 const routes = {
   'GET /me': meAnswer({ isMaintainer: true }),
   'GET /parts/p1': part,
-  'GET /parts/p0': { ...part, id: 'p0', variantOfId: null, isTemplate: true, parameters: [{ templateId: id('f'), value: 'Aluminium', unit: null }] },
+  'GET /parts/p0': { ...part, id: 'p0', variantOfId: null, isTemplate: true, variantParameters: [id('g')], parameters: [{ templateId: id('f'), value: 'Aluminium', unit: null }] },
   'GET /external-sources/sample': { name: 'sample', url: 'https://github.com/example-org/parts/blob/main', version: 1 },
   'GET /categories': { items: [category('a', 'Brackets', own('brackets')), category('b', 'Shelf supports', null)] },
   [`GET /categories/${id('a')}/parameters`]: { items: [{ templateId: id('c'), required: false }, { templateId: id('f'), required: false }] },
+  'GET /parts/p1/variants': { items: [], nextCursor: null },
   'GET /parameter-templates': {
     items: [
       template('c', 'length', 'Length', 'number', 'mm'), template('d', 'size-code', 'Size code', 'text', null),
       template('e', 'coated', 'Coating', 'text', null), template('f', 'material', 'Material', 'text', null),
+      template('g', 'finish', 'Finish', 'text', null),
     ],
   },
   'GET /units': { items: [{ symbol: 'mm', category: 'length', aliases: [], isBase: false }] },
@@ -196,12 +198,63 @@ describe('Suggest a change', () => {
   });
 
   it('offers only categories and parameters of the source, keeps a variant\'s category and hints the inherited value', async () => {
-    page();
+    page({ 'GET /parts/p0': { ...routes['GET /parts/p0'], variantParameters: [id('f')] } });
     const dialog = await open();
     await nameInput(dialog);
     const category = dialog.getByRole('combobox', { name: /Category/ }) as HTMLInputElement;
     expect(category.disabled).toBe(true);
     expect((dialog.getByLabelText('Material') as HTMLInputElement).placeholder).toBe('Aluminium');
+  });
+
+  it('offers a variant what its template part lists and what the file already has, nothing else', async () => {
+    page();
+    const dialog = await open();
+    await nameInput(dialog);
+    expect(await dialog.findByLabelText('Finish')).toBeTruthy();
+    expect(dialog.getByLabelText('Length')).toBeTruthy();
+    // In the category, but inherited from the template part.
+    expect(dialog.queryByLabelText('Material')).toBeNull();
+  });
+
+  const listingFile = PART_FILE.replace('variantOf: bracket\n', 'isTemplate: true\nvariantParameters:\n  - material # per size\n');
+  const listingPart = { ...part, variantOfId: null, isTemplate: true, variantParameters: [id('f')] };
+
+  it('does not offer a template part what its variants fill in, and leaves the list as it is', async () => {
+    sourceFetch.mockImplementation(answer(listingFile));
+    page({ 'GET /parts/p1': listingPart });
+    const dialog = await open();
+    await nameInput(dialog);
+    expect(dialog.getByLabelText('Length')).toBeTruthy();
+    expect(dialog.queryByLabelText('Material')).toBeNull();
+    fireEvent.change(dialog.getByLabelText(/^Name/), { target: { value: 'New name' } });
+    review(dialog);
+    const diff = await changes(dialog);
+    expect(diff).not.toContain('-variantParameters');
+    expect(diff).not.toContain('-  - material');
+  });
+
+  it('takes the list out of the file when the part stops being a template', async () => {
+    sourceFetch.mockImplementation(answer(listingFile));
+    page({ 'GET /parts/p1': listingPart });
+    const dialog = await open();
+    await nameInput(dialog);
+    fireEvent.click(dialog.getByRole('checkbox', { name: /Template part/ }));
+    expect(await dialog.findByLabelText('Material')).toBeTruthy();
+    review(dialog);
+    const diff = await changes(dialog);
+    expect(diff).toContain('-variantParameters:');
+    expect(diff).toContain('-  - material # per size');
+  });
+
+  it.each([
+    ['the same list', [id('f')], false],
+    ['another list', [id('g')], true],
+  ])('compares the list with the app\'s: %s', async (_, variantParameters, ahead) => {
+    sourceFetch.mockImplementation(answer('key: bracket-m3\nname: x\ncategory: brackets\nisTemplate: true\nvariantParameters: [material]\n'));
+    page({ 'GET /parts/p1': { ...listingPart, name: 'x', description: '', parameters: [], variantParameters } });
+    const dialog = await open();
+    await nameInput(dialog);
+    expect(!!dialog.queryByText(/not live yet/)).toBe(ahead);
   });
 
   it('does not offer a category of elsewhere, and keeps values when the category changes', async () => {

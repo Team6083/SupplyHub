@@ -27,7 +27,7 @@ const companies = [
 // The part is managed here, its rows are not: each record is judged on its own.
 const part = {
   id: 'p1', version: 2, name: 'Bracket', description: '', categoryId: 'a', unit: null, trackingMode: 'quantity', isTemplate: false,
-  variantOfId: null, isVirtual: false, isPurchaseable: true, isAssembly: false, status: 'active',
+  variantOfId: null, variantParameters: [], isVirtual: false, isPurchaseable: true, isAssembly: false, status: 'active',
   parameters: [], effectiveParameters: [], missingParameters: [], createdAt: at, updatedAt: at, managedBy: null,
 };
 const row = { partId: 'p1', status: 'active', description: '', version: 1, createdAt: at, updatedAt: at };

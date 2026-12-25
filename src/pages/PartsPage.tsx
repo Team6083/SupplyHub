@@ -138,7 +138,8 @@ export function PartsPage({ creating = false, templatePart = null }: { creating?
           <Stack gap="2">
             <FilterBar
               mb="0"
-              search={{ value: text, onChange: setText, placeholder: t('search') }}
+              // The API takes no longer `q`, and the search box has no maxLength of its own to set.
+              search={{ value: text, onChange: (v) => setText(v.slice(0, 200)), placeholder: t('search') }}
               activeCount={activeFilterCount(filters)}
               // The category is where the user is, not a filter: clearing keeps it, and the sort with it.
               onClear={() => apply({ ...emptyFilters, q: filters.q, categoryId: filters.categoryId, sort: filters.sort })}

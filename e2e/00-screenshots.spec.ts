@@ -57,7 +57,7 @@ async function seed(browser: Browser): Promise<Seed> {
 
   const part = (name: string, categoryId: string, extra: Record<string, unknown> = {}) => ensure(api, '/parts?status=all', '/parts', { name, categoryId, ...extra } as never);
   const template = await part('M3 machine screw', machine, {
-    description: 'Pan head, Phillips drive, zinc plated. Sold by the hundred.', isTemplate: true,
+    description: 'Pan head, Phillips drive, zinc plated. Sold by the hundred.', isTemplate: true, variantParameters: [length],
     parameters: [{ templateId: diameter, value: '3', unit: 'mm' }, { templateId: material, value: 'Steel' }],
   });
   for (const len of [6, 8, 10, 12, 16]) {
@@ -221,7 +221,7 @@ for (const viewport of ['desktop', 'phone'] as const) {
     await page.goto(`/parts/${ids.partId}`);
     await ready(page, 'M3 machine screw');
     await page.getByRole('button', { name: 'New variant' }).click();
-    // The template part has no length, which its category requires: the dialog asks for it.
+    // The template part's variants fill in the length: the dialog asks for it.
     await expect(page.getByRole('dialog', { name: /New variant of/ }).getByLabel('Length', { exact: true })).toBeVisible();
     await shot(page, 'part-new-variant');
 

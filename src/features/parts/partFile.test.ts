@@ -28,7 +28,7 @@ describe('readPartFile', () => {
   it('reads the fields with their defaults, keeping text as written', () => {
     expect(readPartFile(PART_FILE)).toEqual({
       key: 'bracket-m3', name: 'L 型支架 – M3', description: '鋁合金／陽極處理，兩孔。', category: 'brackets', variantOf: 'bracket', unit: '',
-      trackingMode: 'quantity', isTemplate: false, isVirtual: false, isPurchaseable: true, isAssembly: false,
+      trackingMode: 'quantity', isTemplate: false, isVirtual: false, isPurchaseable: true, isAssembly: false, variantParameters: [],
       parameters: [
         { template: 'length', value: '10.0', unit: 'mm' },
         { template: 'size-code', value: '0805', unit: '' },
@@ -161,5 +161,20 @@ describe('editPartFile', () => {
     ['a template listed twice', 'key: a\nparameters:\n  - {template: t, value: 1}\n  - {template: t, value: 2}\n', 'field'],
   ])('refuses %s', (_, source, expected) => {
     expect(code(() => readPartFile(source))).toBe(expected);
+  });
+});
+
+describe('variantParameters', () => {
+  const file = 'key: a\nname: A\ncategory: c\nisTemplate: true\nvariantParameters:\n  - length\n  - size-code\nparameters:\n  - template: coated\n    value: no\n';
+
+  it('is read, and kept as written when something else changes', () => {
+    expect(readPartFile(file).variantParameters).toEqual(['length', 'size-code']);
+    expect(editPartFile(file, { ...readPartFile(file), name: 'B' })).toBe(file.replace('name: A', 'name: B'));
+  });
+
+  it('is removed with the template flag, also when empty', () => {
+    const off = (source: string) => editPartFile(source, { ...readPartFile(source), isTemplate: false, variantParameters: [] });
+    expect(off(file)).toBe(file.replace('isTemplate: true\nvariantParameters:\n  - length\n  - size-code\n', 'isTemplate: false\n'));
+    expect(off('key: a\nisTemplate: true\nvariantParameters: []\n')).toBe('key: a\nisTemplate: false\n');
   });
 });

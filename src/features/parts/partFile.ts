@@ -5,7 +5,7 @@
 import { isMap, isSeq, type YAMLMap, type YAMLSeq } from 'yaml';
 import {
   afterLine, column, dashIndent, dashLine, editText, FileError as PartFileError, flag, inline, insertField, insertLines, isNull, lastEnd, lineStart, pairEnd,
-  pairOf, parse, rangeOf, removeField, removeLines, replaceValue, same, setField, shape, splice, text, theRoot, withoutBom,
+  pairOf, parse, rangeOf, removeField, removeLines, replaceValue, same, setField, setTextList, shape, splice, text, textList, theRoot, withoutBom,
   type YamlMap, type YamlPair,
 } from '../../lib/yamlEdit';
 import { TRACKING_MODES } from './partForm';
@@ -31,6 +31,8 @@ export interface FilePart {
   isVirtual: boolean;
   isPurchaseable: boolean;
   isAssembly: boolean;
+  /** Keys of the parameter templates the variants of a template part fill in. */
+  variantParameters: string[];
   parameters: FileParameter[];
 }
 
@@ -39,11 +41,11 @@ export { PartFileError };
 /** The order of a part file's fields. */
 const ORDER = [
   'key', 'adopt', 'name', 'description', 'category', 'variantOf', 'unit', 'trackingMode', 'isTemplate', 'isVirtual',
-  'isPurchaseable', 'isAssembly', 'parameters', 'manufacturerParts', 'supplierParts',
+  'isPurchaseable', 'isAssembly', 'variantParameters', 'parameters', 'manufacturerParts', 'supplierParts',
 ];
 const TEXTS = ['name', 'description', 'category', 'unit', 'trackingMode'] as const;
 const FLAGS = ['isTemplate', 'isVirtual', 'isPurchaseable', 'isAssembly'] as const;
-const EDITED: string[] = [...TEXTS, ...FLAGS, 'parameters'];
+const EDITED: string[] = [...TEXTS, ...FLAGS, 'variantParameters', 'parameters'];
 const DEFAULTS = { description: '', unit: '', trackingMode: 'quantity', isTemplate: false, isVirtual: false, isPurchaseable: true, isAssembly: false } as const;
 
 function parametersOf(root: YAMLMap<unknown, unknown>): FileParameter[] {
@@ -76,6 +78,7 @@ function fields(root: YAMLMap<unknown, unknown>): FilePart {
     isVirtual: flag(root, 'isVirtual', false),
     isPurchaseable: flag(root, 'isPurchaseable', true),
     isAssembly: flag(root, 'isAssembly', false),
+    variantParameters: textList(root, 'variantParameters'),
     parameters: parametersOf(root),
   };
 }
@@ -173,7 +176,7 @@ function intact(before: string, after: string, next: FilePart): boolean {
   const others = (root: YamlMap) => root.items.filter((p) => !EDITED.includes(String(p.key.value))).map((p) => [p.key.value, shape(p.value)]);
   const untouched = (root: YamlMap, name: string) => shape(pairOf(root, name)?.value);
   const oldFields = fields(old);
-  const kept = [...TEXTS, ...FLAGS].filter((name) => oldFields[name] === next[name]);
+  const kept = [...TEXTS, ...FLAGS, 'variantParameters' as const].filter((name) => same(oldFields[name], next[name]) && !(name === 'variantParameters' && oldFields.isTemplate && !next.isTemplate));
   return (
     same(sorted(fields(edited)), sorted(next)) &&
     same(others(old), others(edited)) &&
@@ -200,6 +203,13 @@ export function editPartFile(source: string, next: FilePart): string {
       // A default is written only where the file already has the field.
       const absent = !pairOf(parse(out), name);
       out = setField(out, theRoot, ORDER, name, String(target[name]), absent && target[name] === DEFAULTS[name], eol, true);
+    }
+    // A part that stops being a template loses the field, also an empty one.
+    if (current.isTemplate && !target.isTemplate && target.variantParameters.length === 0) {
+      const root = parse(out);
+      if (pairOf(root, 'variantParameters')) out = removeField(out, root, 'variantParameters');
+    } else {
+      out = setTextList(out, theRoot, ORDER, 'variantParameters', target.variantParameters, eol);
     }
     return setParameters(out, current.parameters, target.parameters, eol);
   }, (before, after) => intact(before, after, target));

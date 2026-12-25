@@ -10,7 +10,9 @@ test('variants are listed under their template part, and one by one when asked',
   const seed = await openWithToken(browser, 'maya');
   const api = partbookAs(request, seed.token);
   const catalog = await seedCatalog(api, id);
-  const template = (await api<{ id: string }>('POST', '/parts', { name: `Standoff ${id}`, categoryId: catalog.categoryId, isTemplate: true })).body;
+  const template = (await api<{ id: string }>('POST', '/parts', {
+    name: `Standoff ${id}`, categoryId: catalog.categoryId, isTemplate: true, variantParameters: [catalog.lengthTemplateId],
+  })).body;
   for (const length of ['6', '12', '25']) {
     await api('POST', '/parts', {
       name: `Standoff ${id} x ${length}`, categoryId: catalog.categoryId, variantOfId: template.id,

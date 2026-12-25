@@ -4,7 +4,7 @@ import { createBody, parameterField, partField, partSchema, partValues, patchBod
 
 const part = {
   id: 'p1', version: 4, name: 'M3 screw', description: 'Pan head', categoryId: 'c1', unit: null, trackingMode: 'quantity',
-  isTemplate: false, variantOfId: null, isVirtual: false, isPurchaseable: true, isAssembly: false, status: 'active',
+  isTemplate: false, variantOfId: null, variantParameters: [] as string[], isVirtual: false, isPurchaseable: true, isAssembly: false, status: 'active',
 } as Part;
 
 describe('patchBody', () => {
@@ -20,6 +20,13 @@ describe('patchBody', () => {
   });
   it('clears the unit with null', () => {
     expect(patchBody({ ...part, unit: 'mm' }, { ...partValues(part), unit: '' })).toEqual({ unit: null });
+  });
+  it('empties the list of what variants fill in with the patch that stops the part being a template', () => {
+    const template = { ...part, isTemplate: true, variantParameters: ['len'] } as Part;
+    expect(patchBody(template, { ...partValues(template), isTemplate: false })).toEqual({ isTemplate: false, variantParameters: [] });
+    expect(patchBody(template, { ...partValues(template), name: 'x' })).toEqual({ name: 'x' });
+    const empty = { ...template, variantParameters: [] };
+    expect(patchBody(empty, { ...partValues(empty), isTemplate: false })).toEqual({ isTemplate: false });
   });
   it('never sends the category of a variant', () => {
     const variant = { ...part, variantOfId: 't1' } as Part;

@@ -16,7 +16,7 @@ const SUB = 'bbbbbbbbbbbbbbbbbbbbbbbb';
 const TPL = 'cccccccccccccccccccccccc';
 const category = (id: string, name: string, parentId: string | null, ancestorIds: string[]) => ({ id, name, parentId, ancestorIds, version: 1, description: '', createdAt: at, updatedAt: at });
 const part = (id: string, name: string) => ({
-  id, name, version: 1, description: '', categoryId: SUB, unit: null, trackingMode: 'quantity', isTemplate: false, variantOfId: null, isVirtual: false,
+  id, name, version: 1, description: '', categoryId: SUB, unit: null, trackingMode: 'quantity', isTemplate: false, variantOfId: null, variantParameters: [], isVirtual: false,
   isPurchaseable: true, isAssembly: false, status: 'active', parameters: [], effectiveParameters: [], missingParameters: [], createdAt: at, updatedAt: at,
 });
 
@@ -77,6 +77,13 @@ describe('PartsPage', () => {
     fireEvent.change(screen.getByPlaceholderText('Search name, MPN, SKU or barcode'), { target: { value: 'm3' } });
     await waitFor(() => expect(where()).toBe('/parts?q=m3'), { timeout: 2000 });
     await waitFor(() => expect(calls.some((c) => c.path === '/parts' && c.query.get('q') === 'm3')).toBe(true));
+  });
+
+  it('takes no search text longer than the API accepts', async () => {
+    page('/parts', { 'GET /parts': { items: [], nextCursor: null } });
+    const box = (await screen.findByPlaceholderText('Search name, MPN, SKU or barcode')) as HTMLInputElement;
+    fireEvent.change(box, { target: { value: 'x'.repeat(201) } });
+    expect(box.value).toHaveLength(200);
   });
 
   it('keeps the number filter of the chosen category in the URL', async () => {
@@ -160,12 +167,12 @@ describe('the create dialog opened by URL', () => {
         ...reference,
         'GET /me': meAnswer({ isMaintainer: true }),
         'GET /parts': { items: [], nextCursor: null },
-        'GET /parts/p1': { ...part('p1', 'Screw template'), isTemplate: true },
+        'GET /parts/p1': { ...part('p1', 'Screw template'), isTemplate: true, variantParameters: [TPL] },
         [`GET /categories/${SUB}/parameters`]: { items: [{ templateId: TPL, required: true }] },
       },
     );
 
-  it('asks a variant for what its category requires', async () => {
+  it('asks a variant for what its template part lists', async () => {
     open('/parts/new?variantOf=p1');
     expect(await within(await screen.findByRole('dialog')).findByLabelText('Length')).toBeTruthy();
   });

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { fakeApi } from '../../test/fakeApi';
 import { ApiContext } from '../context';
-import { getListManufacturerPartsQueryKey, getListPartsQueryKey, getListSupplierPartsQueryKey } from './generated/endpoints';
+import { getGetPartQueryKey, getListManufacturerPartsQueryKey, getListPartsQueryKey, getListPartVariantsQueryKey, getListSupplierPartsQueryKey } from './generated/endpoints';
 import type { ManufacturerPart, SupplierPart } from './generated/model';
 import { useCreateManufacturerPart, useManufacturerPartWrite, useSupplierPartWrite, useUpdateCompany, useUpdatePart } from './mutations';
 
@@ -58,5 +58,25 @@ describe('lists a write makes stale', () => {
 
   it('a renamed part: the lists by company too, which include its name', async () => {
     expect(await staleAfter(() => useUpdatePart('p1'), { version: 1, patch: { name: 'M4 screw' } })).toEqual(['parts', 'mparts', 'sparts']);
+  });
+
+  it('a changed list of what variants fill in: the cached variants and their list, not other parts', async () => {
+    const api = fakeApi({ 'PATCH /parts/p1': { id: 'p1', variantOfId: null, variantParameters: ['len'], version: 2 } });
+    const qc = new QueryClient();
+    const keys = {
+      variant: getGetPartQueryKey('v1'), other: getGetPartQueryKey('v2'), list: getListPartVariantsQueryKey('p1'), otherList: getListPartVariantsQueryKey('p9'),
+    };
+    qc.setQueryData<object>(keys.variant, { id: 'v1', variantOfId: 'p1' });
+    qc.setQueryData<object>(keys.other, { id: 'v2', variantOfId: 'p9' });
+    qc.setQueryData(keys.list, { items: [], nextCursor: null });
+    qc.setQueryData(keys.otherList, { items: [], nextCursor: null });
+    const { result } = renderHook(() => useUpdatePart('p1'), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={qc}><ApiContext.Provider value={{ partbook: api.partbook }}>{children}</ApiContext.Provider></QueryClientProvider>
+      ),
+    });
+    await result.current.mutateAsync({ version: 1, patch: { variantParameters: ['len'] } });
+    expect(Object.entries(keys).filter(([, key]) => qc.getQueryState(key)!.isInvalidated).map(([name]) => name)).toEqual(['variant', 'list']);
+    expect(qc.getQueryData(getGetPartQueryKey('p1'))).toMatchObject({ variantParameters: ['len'] });
   });
 });

@@ -1,7 +1,7 @@
 /** Between a part file, the form that suggests a change to it, and what the app shows of the part. Pure. */
 import type { Category, ParameterTemplate, Part, Unit } from '../../api/partbook/generated/model';
 import type { FileParameter, FilePart } from './partFile';
-import type { ParamInput, PartValues } from './partForm';
+import { variantList, type ParamInput, type PartValues } from './partForm';
 
 /** The records of one external source by their keys there, which is how its files refer to them. */
 export function byKey<T extends { managedBy?: { source: string; key: string } | null }>(records: readonly T[], source: string): Map<string, T> {
@@ -69,6 +69,8 @@ export function suggestedPart(
   const description = values.description.trim();
   const old = new Map(file.parameters.map((p) => [p.template, p]));
   const keys = new Set([...old.keys(), ...Object.keys(inputs)]);
+  // A template part takes no value for what its variants fill in.
+  const listed = new Set(values.isTemplate ? file.variantParameters : []);
   return {
     ...file,
     name: name === file.name.trim() ? file.name : name,
@@ -81,7 +83,10 @@ export function suggestedPart(
     isVirtual: values.isVirtual,
     isPurchaseable: values.isPurchaseable,
     isAssembly: values.isAssembly,
+    // Only a template part has the list.
+    variantParameters: file.isTemplate && !values.isTemplate ? [] : file.variantParameters,
     parameters: [...keys].flatMap((key) => {
+      if (listed.has(key) && !old.has(key)) return [];
       const input = inputs[key];
       return (input ? parameter(key, old.get(key), input, templates.get(key)) : old.get(key)) ?? [];
     }),
@@ -106,6 +111,7 @@ export function differsFromApp(file: FilePart, part: Part, { categories, templat
     const template = templates.find((t) => t.managedBy?.key === p.template && t.managedBy.source === part.managedBy?.source);
     return { key: p.template, value: p.value, unit: unit(p.unit || numberUnit(template)) };
   }));
+  const listed = variantList(part).map((id) => templateById.get(id)?.managedBy?.key ?? id);
   return (
     file.name.trim() !== part.name ||
     file.description.trim() !== part.description.trim() ||
@@ -116,6 +122,7 @@ export function differsFromApp(file: FilePart, part: Part, { categories, templat
     file.isVirtual !== part.isVirtual ||
     file.isPurchaseable !== part.isPurchaseable ||
     file.isAssembly !== part.isAssembly ||
+    JSON.stringify(listed) !== JSON.stringify(file.variantParameters) ||
     app !== written
   );
 }
