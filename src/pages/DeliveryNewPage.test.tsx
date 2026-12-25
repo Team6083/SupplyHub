@@ -257,7 +257,9 @@ describe('new delivery with chosen vendor orders', () => {
     await within(dialog).findByRole('checkbox', { name: /VO-13/ });
     type(within(dialog).getByRole('textbox', { name: 'Search order, vendor or their order number' }), 'so-998');
     expect(within(dialog).queryByRole('checkbox', { name: /VO-13/ })).toBeNull();
-    fireEvent.click(within(dialog).getByRole('checkbox', { name: /VO-12/ }));
+    const order = within(dialog).getByRole('checkbox', { name: /VO-12/ });
+    fireEvent.click(order);
+    await waitFor(() => expect(order.closest('label')?.getAttribute('data-state')).toBe('checked'));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Use these orders' }));
 
     expect((await quantity(1)).value).toBe('');
