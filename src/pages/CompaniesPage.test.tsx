@@ -209,7 +209,7 @@ describe('CompaniesPage adding a vendor to the company list', () => {
     await closed();
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Vendors not in the company list' })).toBeNull());
     expect(sent(calls, 'POST')).toEqual([{
-      name: 'Loose', aliases: ['LS'], website: 'https://loose.example.org', description: '', defaultCurrency: 'TWD', isSupplier: true, isManufacturer: false,
+      name: 'Loose', aliases: ['LS'], website: 'https://loose.example.org', description: 'Ask for Kim', defaultCurrency: 'TWD', isSupplier: true, isManufacturer: false,
     }]);
     expect(sent(calls, 'PUT')).toEqual([linkBody]);
     expect(calls.find((c) => c.method === 'PUT')!.headers['if-match']).toBe('"1"');

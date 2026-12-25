@@ -33,7 +33,7 @@ function Inner({ vendor, onClose }: { vendor: Vendor; onClose: () => void }) {
     return (
       <CompanyForm
         company={null} supplierRequired quiet onCancel={onClose}
-        initial={{ name: vendor.name, aliases: vendor.aliases.join('\n'), website: vendor.website, currency: vendor.defaultCurrency, roles: ['supplier'] }}
+        initial={{ name: vendor.name, aliases: vendor.aliases.join('\n'), website: vendor.website, description: vendor.notes, currency: vendor.defaultCurrency, roles: ['supplier'] }}
         onSaved={(c) => { setCompany(c); linker.link(base, c.id, onClose); }}
       />
     );
@@ -59,8 +59,8 @@ function Inner({ vendor, onClose }: { vendor: Vendor; onClose: () => void }) {
 }
 
 /**
- * Adds a vendor to the company list; open while `vendor` is set. The company form starts with the vendor's details (not
- * its notes, which are purchasing's own), and the new company is then linked to the vendor.
+ * Adds a vendor to the company list; open while `vendor` is set. The company form starts with the vendor's details, its
+ * notes as the description, and the new company is then linked to the vendor.
  */
 export function AddCompanyDialog({ vendor, onClose }: { vendor: Vendor | null; onClose: () => void }) {
   const { t } = useTranslation('admin');
