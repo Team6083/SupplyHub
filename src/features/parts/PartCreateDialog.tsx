@@ -71,21 +71,23 @@ function PartCreateForm({ templatePart, onCreated }: Pick<Props, 'templatePart' 
     <form onSubmit={submit} noValidate>
       <Dialog.Body>
         <Stack gap="3">
-          <PartFields form={form} categoryLocked={!!templatePart} categoryHelp={t('categoryLockedNew')} />
-          {asked.length > 0 && (
-            <Stack gap="3" role="group" aria-label={t('parameters')}>
-              <Stack gap="1">
-                <Text textStyle="sm" fontWeight="medium">{t('parameters')}</Text>
-                <Text textStyle="xs" color="fg.muted">{t('variantParametersNote')}</Text>
+          <PartFields form={form} categoryLocked={!!templatePart} categoryHelp={t('categoryLockedNew')}>
+            {/* Near the top: at the end they would be out of sight. */}
+            {asked.length > 0 && (
+              <Stack gap="3" role="group" aria-label={t('parameters')}>
+                <Stack gap="1">
+                  <Text textStyle="sm" fontWeight="medium">{t('parameters')}</Text>
+                  <Text textStyle="xs" color="fg.muted">{t('variantParametersNote')}</Text>
+                </Stack>
+                {asked.map((template) => (
+                  <ParameterInput
+                    key={template.id} template={template} units={units} value={inputs[template.id] ?? { value: '', unit: '' }}
+                    onChange={(next) => setInputs((all) => ({ ...all, [template.id]: next }))} errorText={paramErrors[template.id]}
+                  />
+                ))}
               </Stack>
-              {asked.map((template) => (
-                <ParameterInput
-                  key={template.id} template={template} units={units} value={inputs[template.id] ?? { value: '', unit: '' }}
-                  onChange={(next) => setInputs((all) => ({ ...all, [template.id]: next }))} errorText={paramErrors[template.id]}
-                />
-              ))}
-            </Stack>
-          )}
+            )}
+          </PartFields>
           <ErrorAlert error={create.error} issues={otherIssues} />
         </Stack>
       </Dialog.Body>

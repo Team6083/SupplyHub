@@ -1,6 +1,7 @@
 import { CheckboxCard, Fieldset, Input, SimpleGrid, Stack, Textarea } from '@chakra-ui/react';
 import type { Control, UseFormReturn } from 'react-hook-form';
 import { Controller } from 'react-hook-form';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormField } from '../../components/ui/field';
 import { useFieldError } from '../../components/ui/form';
@@ -20,12 +21,14 @@ interface Props {
   categories?: readonly Category[];
   /** Helper text of the category field while it can be changed. */
   categoryNote?: string;
+  /** Shown right after the category. */
+  children?: ReactNode;
 }
 
 const FLAGS = ['isTemplate', 'isVirtual', 'isPurchaseable', 'isAssembly'] as const;
 
 /** The fields of a part itself (not its parameters), shared by creating and editing. */
-export function PartFields({ form, categoryLocked = false, categoryHelp, categories: offered, categoryNote }: Props) {
+export function PartFields({ form, categoryLocked = false, categoryHelp, categories: offered, categoryNote, children }: Props) {
   const { t } = useTranslation('parts');
   const all = useCategories();
   const categories = offered ?? all.categories;
@@ -42,6 +45,7 @@ export function PartFields({ form, categoryLocked = false, categoryHelp, categor
           helperText={categoryLocked ? (categoryHelp ?? t('categoryLocked')) : categoryNote}
         />
       )} />
+      {children}
       <SimpleGrid columns={{ base: 1, md: 2 }} gap="3">
         <Controller control={form.control as Control<PartValues>} name="unit" render={({ field }) => (
           <SelectField
