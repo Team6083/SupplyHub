@@ -110,6 +110,11 @@ describe('ItemsTable', () => {
     expect(screen.getByText('Related to #1')).toBeTruthy();
   });
 
+  it('says nothing about a related item that is no longer in the batch', () => {
+    renderUI(<ItemsTable items={[item(2, { name: 'Nut', relatedItemId: 'moved-away' })]} team={team()} nameOf={() => 'Alice'} />);
+    expect(screen.queryByText(/Related to/)).toBeNull();
+  });
+
   it('leaves the requester out for viewers who cannot see names', () => {
     renderUI(<ItemsTable items={items} team={team()} nameOf={() => 'Alice'} showRequester={false} />);
     expect(screen.queryByRole('columnheader', { name: /Requester/ })).toBeNull();

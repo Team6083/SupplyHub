@@ -4,12 +4,13 @@ import { PAGE_SIZE } from '../cursorPager';
 import { deleteBatch, matchBatchVendors, submitBatchProposal } from './generated/endpoints';
 import { AUDIT_PAGE_SIZE, keys } from './keys';
 import type {
-  AssignmentsRequest, AuditEvent, Batch, BatchAction, Item, ItemRequest, ItemWithLines, MatchVendorsResult, MyTasks, Page, PatchBatchRequest, ReviewRequest, ReviewResult,
+  AssignmentsRequest, AuditEvent, Batch, BatchAction, BatchStatus, Item, ItemRequest, ItemWithLines, MatchVendorsResult, MoveItemsRequest, MoveItemsResult, MyTasks,
+  Page, PatchBatchRequest, ReviewRequest, ReviewResult,
 } from './types';
 import { useHubMutation } from './useHubMutation';
 import { ifMatch, writeVersioned } from '../versioned';
 import type { Requests } from './client';
-import { batchKey, itemKey, reviewKey } from './recordKeys';
+import { batchKey, itemKey, moveKey, reviewKey } from './recordKeys';
 
 interface Versioned {
   version: number;
@@ -38,6 +39,27 @@ export function useBatchPage(filters: BatchFilters, cursor: string | undefined) 
         query: { teamId: filters.teamId || undefined, status: filters.status || undefined, q: filters.q?.trim() || undefined, cursor, limit: PAGE_SIZE },
         signal,
       }),
+  });
+}
+
+/** Every batch of the team in one of these statuses, for choosing among them: all pages of each. */
+export function useTeamBatches(teamId: string, statuses: BatchStatus[]) {
+  const api = useHubApi();
+  return useQuery({
+    queryKey: keys.batches({ teamId, statuses }),
+    queryFn: async ({ signal }) => {
+      const ofStatus = async (status: BatchStatus) => {
+        const out: Batch[] = [];
+        let cursor: string | undefined;
+        do {
+          const page = await api.get<Page<Batch>>('/batches', { query: { teamId, status, cursor, limit: 100 }, signal });
+          out.push(...page.items);
+          cursor = page.nextCursor ?? undefined;
+        } while (cursor);
+        return out;
+      };
+      return (await Promise.all(statuses.map(ofStatus))).flat();
+    },
   });
 }
 
@@ -227,6 +249,21 @@ export function useMatchVendors(batchId: string) {
       let result: MatchVendorsResult | undefined;
       await writeVersioned(batchKey(batchId), version, async (headers) => (result = await matchBatchVendors(batchId, headers)).batch);
       qc.setQueryData(keys.batch(batchId), result!.batch);
+      return result!;
+    },
+  });
+}
+
+/**
+ * POST /batches/{id}/items/move: all or nothing, each item with its own version in the body. A 412 names the stale ones
+ * (`details.items`) and locks moves out of this batch until Load latest.
+ */
+export function useMoveItems(batchId: string) {
+  const api = useHubApi();
+  return useHubMutation<MoveItemsRequest, MoveItemsResult>({
+    mutationFn: async (body) => {
+      let result: MoveItemsResult | undefined;
+      await writeVersioned(moveKey(batchId), 0, async () => (result = await api.post<MoveItemsResult>(`/batches/${batchId}/items/move`, body)).batch);
       return result!;
     },
   });

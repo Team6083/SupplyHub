@@ -20,12 +20,13 @@ import { ResubmitDialog } from './ResubmitDialog';
 import { ItemFormModal } from './ItemFormModal';
 import { ItemsTable } from './ItemsTable';
 import { MatchVendorsButton } from './MatchVendorsButton';
+import { MoveItemsDialog } from './MoveItemsDialog';
 import { NeededByModal } from './NeededByModal';
 import { groupKey } from './grouping';
 import { countsTowardEstimate } from './filters';
 import { itemRowActions, type ItemDialog, type ItemForm } from './itemRowActions';
 import { ReviewBar } from './ReviewBar';
-import { canAdmin, canAddItem, canMatchVendors, canModifyItem, canReview, inPurchasing, isMember, showResubmit, type Caller } from './rules';
+import { canAdmin, canAddItem, canMatchVendors, canModifyItem, canMoveItem, canReview, inPurchasing, isMember, showResubmit, type Caller } from './rules';
 import { distinct, useItemFilters, withChosen } from './useItemFilters';
 import { useItemGrouping } from './useItemGrouping';
 import { useQuantitySave, type QuantityFailure } from './useQuantitySave';
@@ -100,6 +101,9 @@ export function ItemsTab({ batch, team, caller, items, nameOf, defaultSubgroupId
   const selectedEstimate = useEstimateText(selected, rates);
   const decidable = selected.filter((i) => i.status === 'pending');
   const clearSelection = () => setPicked([]);
+  const movable = selected.filter((i) => canMoveItem(i, batch, caller));
+  const offerMove = items.some((i) => canMoveItem(i, batch, caller));
+  const [moving, setMoving] = useState<Item[] | null>(null);
 
   // Changes to items.
   const action = useItemAction();
@@ -181,7 +185,7 @@ export function ItemsTab({ batch, team, caller, items, nameOf, defaultSubgroupId
     { decisions: deciding.items.map((i) => ({ itemId: i.id, decision: deciding.decision, version: i.version, ...(comment ? { comment } : {}) })) },
     { onSuccess: () => { closeDialog('decide'); if (deciding.fromSelection) clearSelection(); } },
   );
-  const rowActions = (it: Item) => itemRowActions(it, { batch, caller, items, t, openDialog, openForm: setForm, approve: (i) => approve([i]) });
+  const rowActions = (it: Item) => itemRowActions(it, { batch, caller, items, t, openDialog, openForm: setForm, approve: (i) => approve([i]), openMove: setMoving });
   const anyActions = items.some((i) => rowActions(i).length > 0);
 
   // A decision's error: a conflict (with its stale items) or a failed approval; the dialog shows its own.
@@ -274,6 +278,14 @@ export function ItemsTab({ batch, team, caller, items, nameOf, defaultSubgroupId
 
       <SelectionBar count={selected.length} onClear={clearSelection}>
         <Text textStyle="sm" color="fg.muted" fontVariantNumeric="tabular-nums">{selectedEstimate}</Text>
+        {offerMove && (
+          <>
+            {movable.length < selected.length && (
+              <Text textStyle="sm" color="fg.muted">{movable.length ? t('move.partly', { movable: movable.length, total: selected.length }) : t('move.noneMovable')}</Text>
+            )}
+            <Button size="sm" variant="outline" disabled={movable.length === 0} onClick={() => setMoving(selected)}>{t('move.action')}</Button>
+          </>
+        )}
         {internal && batch.status === 'reviewing' && (
           <ReviewBar
             batch={batch} caller={caller} selected={decidable} alert={reviewAlert} locked={reviewLatest.locked}
@@ -284,6 +296,7 @@ export function ItemsTab({ batch, team, caller, items, nameOf, defaultSubgroupId
         )}
       </SelectionBar>
 
+      <MoveItemsDialog batch={batch} caller={caller} items={moving} onClose={() => setMoving(null)} onMoved={(ids) => setPicked((p) => p.filter((id) => !ids.includes(id)))} />
       <ItemFormModal purposeOptional={canAdmin(caller)} onSaved={(saved) => clearQtyError(saved.id)} open={form !== null} onClose={() => setForm(null)} batch={batch} team={team} defaultSubgroupId={defaultSubgroupId} item={form?.item} resubmittable={!!form?.item && showResubmit(form.item, batch, caller)} prefill={form?.copyFrom} relatedTo={form?.relatedTo} />
       <ResubmitDialog {...itemProps} item={resubmitting} loading={action.isPending} error={resubmitting ? action.error : null} onClose={() => closeDialog('resubmit')}
         onConfirm={(note) => resubmitting && action.mutate({ item: resubmitting, action: 'resubmit', note }, { onSuccess: () => closeDialog('resubmit') })} />

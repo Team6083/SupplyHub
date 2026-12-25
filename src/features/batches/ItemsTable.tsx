@@ -140,7 +140,8 @@ export function ItemsTable({ items, allItems = items, team, nameOf, showRequeste
               )}
             </Flex>
             {it.purpose && <NoteLine color="fg.muted" text={it.purpose} />}
-            {it.relatedItemId && <NoteLine color="fg.muted" text={t('item.relatedTo', { seq: seqById.get(it.relatedItemId) ?? '?' })} />}
+            {/* A related item that moved to another batch has no number here (the backend keeps the link). */}
+            {it.relatedItemId && seqById.has(it.relatedItemId) && <NoteLine color="fg.muted" text={t('item.relatedTo', { seq: seqById.get(it.relatedItemId) })} />}
             {it.status === 'returned' && it.review?.comment && <NoteLine color="fg.warning" text={t('item.returnedComment', { comment: it.review.comment })} />}
             {it.resubmitNote && it.status === 'pending' && <NoteLine color="fg.info" text={t('item.resubmitNoteLine', { note: it.resubmitNote })} />}
             {it.status === 'rejected' && it.review?.comment && <NoteLine color="fg.error" text={t('item.rejectedComment', { comment: it.review.comment })} />}

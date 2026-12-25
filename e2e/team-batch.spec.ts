@@ -4,6 +4,7 @@ import { openAs, reloadSignedIn, type Session } from './support/app';
 import { addItem, expectBatchStatus, itemRow, localInputInDays, openRowMenu, selectionBar, checkedStatuses, showStatuses } from './support/batch';
 import { runId, users, type UserKey } from './support/env';
 import { addToGroup, ensureTeamGroup, removeFromGroup } from './support/keycloak';
+import { inDays } from './support/purchasing';
 
 // One story (without CSV and email): a team with
 // SSO-mapped members, a proposed batch that is opened, collected, reviewed and ordered, and the
@@ -328,4 +329,38 @@ test('removing the SSO group ends that membership but keeps a manual one', async
     await expect(row).toContainText('Member', { timeout: 2_000 });
     await expect(row).not.toContainText('Managed by SSO', { timeout: 2_000 });
   }).toPass({ timeout: 20_000 });
+});
+
+// Its own batches, so nothing above depends on it.
+test('the team admin moves an item to another batch', async ({ browser, playwright }) => {
+  const request = await playwright.request.newContext();
+  const { context, page, token } = await openWithToken(browser, 'tara', batchPath);
+  const api = apiAs(request, token);
+  const teamId = (await api<{ teamId: string }>('GET', batchPath)).body.teamId;
+  const me = (await api<{ id: string }>('GET', '/me')).body.id;
+  const create = (title: string) => api<{ id: string }>('POST', `/teams/${teamId}/batches`, { title });
+  const targetTitle = `Move target ${id}`;
+  const target = (await create(targetTitle)).body.id;
+  let source = await create(`Move source ${id}`);
+  const sourcePath = `/batches/${source.body.id}`;
+  source = await api('PATCH', sourcePath, { deadline: inDays(2) }, source.etag);
+  source = await api('PUT', `${sourcePath}/assignments`, { approvers: [me], purchasers: [] }, source.etag);
+  await api('POST', `${sourcePath}/transitions`, { action: 'open' }, source.etag);
+  const name = `Bearing ${id}`;
+  await api('POST', `${sourcePath}/items`, { name, quantity: 1, estimatedUnitPrice: { amount: '1', currency: 'USD' }, priority: 3, purpose: 'e2e' });
+
+  await page.goto(sourcePath);
+  await openRowMenu(page, name);
+  await page.getByRole('menuitem', { name: 'Move to another batch' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Move to another batch' });
+  await dialog.getByRole('combobox', { name: 'Move to' }).selectOption(target);
+  await dialog.getByRole('button', { name: 'Move 1 item' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(itemRow(page, name)).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'View batch' }).click();
+  await expect(page).toHaveURL(`/batches/${target}`);
+  await expect(itemRow(page, name)).toContainText('Pending');
+  await context.close();
+  await request.dispose();
 });

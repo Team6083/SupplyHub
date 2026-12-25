@@ -1,5 +1,5 @@
 import type { BatchItem as Item } from '../../api/procurementHub/batches';
-import type { Batch, BatchAction, Me, RoleOrNone } from '../../api/procurementHub/types';
+import type { Batch, BatchAction, BatchStatus, Me, RoleOrNone } from '../../api/procurementHub/types';
 import { isFinished } from './neededDate';
 
 /** The caller's standing relative to one batch's team. */
@@ -213,3 +213,45 @@ export function canMatchVendors(b: Batch, c: Caller, items: Pick<Item, 'status' 
   if (c.archived || isClosed(b) || !(canAdmin(c) || c.isPurchaser) || (isProposalDraft(b) && !isProposer(b, c))) return false;
   return items.some((i) => !i.vendorId && !!i.vendorName && i.status !== 'withdrawn' && i.status !== 'rejected' && i.plannedQuantity === 0);
 }
+
+type Movable = Pick<Item, 'requesterId' | 'status' | 'firstReviewedAt' | 'createdAt'>;
+
+/** Why an item stays where it is: already decided or withdrawn, someone else's, or the batch no longer allows it. */
+export type MoveRefusal = 'decided' | 'notYours' | 'batch';
+
+/**
+ * Mirrors backend canMove: a pending or returned item, moved by its requester while they could edit or withdraw it, or
+ * by a team or system admin until the review is confirmed.
+ */
+export function moveRefusal(it: Movable, b: Pick<Batch, 'status' | 'statusChangedAt' | 'createdBy'>, c: Caller): MoveRefusal | null {
+  if (it.status !== 'pending' && it.status !== 'returned') return 'decided';
+  if (c.archived) return 'batch';
+  if (canModifyItem(it, b, c)) return null;
+  if (!canAdmin(c)) return it.requesterId === c.userId ? 'batch' : 'notYours';
+  if (isProposalDraft(b) && b.createdBy !== c.userId) return 'batch';
+  return ['draft', 'proposed', 'collecting', 'reviewing'].includes(b.status) ? null : 'batch';
+}
+
+export const canMoveItem = (it: Movable, b: Pick<Batch, 'status' | 'statusChangedAt' | 'createdBy'>, c: Caller) => moveRefusal(it, b, c) === null;
+
+/** The batch statuses that can ever take moved items from this caller (drafts: admins only). */
+export const moveTargetStatuses = (c: Caller): BatchStatus[] => ['collecting', 'proposed', 'proposal_draft', ...(canAdmin(c) ? ['draft' as const] : [])];
+
+/**
+ * Mirrors backend Move and moveTarget: another batch of the same team that takes these items from this caller. Only the
+ * caller's own items may go to a proposal draft, which nobody else sees.
+ */
+export function moveTargets(batches: Batch[], source: Pick<Batch, 'id' | 'teamId'>, c: Caller, items: Pick<Item, 'requesterId'>[]): Batch[] {
+  if (c.archived) return [];
+  const allOwn = items.every((i) => i.requesterId === c.userId);
+  return batches.filter((b) => {
+    if (b.id === source.id || b.teamId !== source.teamId) return false;
+    if (b.status === 'draft') return canAdmin(c);
+    if (b.status === 'proposed') return b.createdBy === c.userId;
+    if (b.status === 'proposal_draft') return b.createdBy === c.userId && allOwn;
+    return b.status === 'collecting' && (isMember(c) || canAdmin(c));
+  });
+}
+
+/** Mirrors backend createBatch: who may move items into a new batch of the team. */
+export const canMoveToNewBatch = (c: Caller) => !c.archived && (canAdmin(c) || isMember(c));

@@ -3,7 +3,7 @@ import type { Batch, Item } from '../../api/procurementHub/types';
 import { filterItems } from './filters';
 import { safeHttpUrl, itemFormSchema, toItemRequest, emptyItemForm } from './itemForm';
 import { auditActionKey } from '../../components/AuditTimeline';
-import { availableActions, canAddItem, canAddRelatedItem, canCopyItem, canDeleteItem, canForceReject, canMarkUnpurchasable, canSetNeededBy, canUndoUnpurchasable, canModifyItem, canManageDraft, canResubmitItem, canReview, isEditedSinceReturn, showResubmit, type Caller } from './rules';
+import { availableActions, canAddItem, canAddRelatedItem, canCopyItem, canDeleteItem, canForceReject, canMarkUnpurchasable, canSetNeededBy, canUndoUnpurchasable, canModifyItem, canManageDraft, canMoveItem, canMoveToNewBatch, canResubmitItem, moveRefusal, moveTargetStatuses, moveTargets, canReview, isEditedSinceReturn, showResubmit, type Caller } from './rules';
 
 const asm = (n: number) => ({ approvers: n ? ['a1'] : [], purchasers: n ? ['p1'] : [] });
 const batch = (o: Partial<Batch> = {}): Batch =>
@@ -255,5 +255,57 @@ describe('related items during review', () => {
     expect(canAddRelatedItem({ ...r, requesterId: 'x' }, batch({ status: 'reviewing' }), caller({ teamRole: 'admin' }))).toBe(true);
     expect(canAddRelatedItem({ ...r, status: 'pending' as never }, batch({ status: 'reviewing' }), caller())).toBe(false);
     expect(canAddRelatedItem(r, batch({ status: 'collecting' }), caller())).toBe(false);
+  });
+});
+
+describe('moving items', () => {
+  const admin = caller({ userId: 'adm', teamRole: 'admin' });
+  const statuses = ['draft', 'proposal_draft', 'proposed', 'collecting', 'reviewing', 'purchasing', 'completed', 'cancelled'] as const;
+  const allowed = (i: Item, c: Caller) => statuses.filter((status) => canMoveItem(i, batch({ status, createdBy: 'u1' }), c));
+
+  it('lets requesters move their own items while they could edit or withdraw them', () => {
+    expect(allowed(item(), caller())).toEqual(['proposal_draft', 'proposed', 'collecting']);
+    expect(allowed(item({ status: 'returned' }), caller())).toEqual(['reviewing']);
+    expect(allowed(item(), caller({ userId: 'other' }))).toEqual([]);
+    expect(moveRefusal(item(), batch({ status: 'collecting' }), caller({ userId: 'other' }))).toBe('notYours');
+    expect(moveRefusal(item(), batch({ status: 'reviewing' }), caller())).toBe('batch');
+  });
+
+  it('lets team and system admins move any undecided item until the review is confirmed', () => {
+    expect(allowed(item(), admin)).toEqual(['draft', 'proposed', 'collecting', 'reviewing']);
+    expect(allowed(item({ status: 'returned' }), caller({ userId: 'sys', teamRole: undefined, isSystemAdmin: true }))).toEqual(['draft', 'proposed', 'collecting', 'reviewing']);
+    expect(allowed(item(), caller({ teamRole: 'admin', archived: true }))).toEqual([]);
+  });
+
+  it('keeps decided and withdrawn items', () => {
+    for (const status of ['approved', 'rejected', 'withdrawn'] as const) {
+      expect(moveRefusal(item({ status }), batch({ status: 'collecting' }), admin)).toBe('decided');
+    }
+  });
+
+  const targets = [
+    batch({ id: 'b', status: 'collecting' }), batch({ id: 'other-team', teamId: 't2', status: 'collecting' }),
+    batch({ id: 'collecting', status: 'collecting' }), batch({ id: 'draft', status: 'draft' }), batch({ id: 'reviewing', status: 'reviewing' }),
+    batch({ id: 'mine', status: 'proposed', createdBy: 'u1' }), batch({ id: 'theirs', status: 'proposed', createdBy: 'x' }),
+    batch({ id: 'my-draft', status: 'proposal_draft', createdBy: 'u1' }), batch({ id: 'their-draft', status: 'proposal_draft', createdBy: 'x' }),
+  ];
+  const ids = (c: Caller, requesters: string[]) => moveTargets(targets, { id: 'b', teamId: 't' }, c, requesters.map((requesterId) => ({ requesterId }))).map((b) => b.id);
+
+  it('offers the other batches of the team that accept this user', () => {
+    expect(ids(caller(), ['u1'])).toEqual(['collecting', 'mine', 'my-draft']);
+    expect(ids(caller({ teamRole: 'admin' }), ['u1'])).toEqual(['collecting', 'draft', 'mine', 'my-draft']);
+    expect(ids(caller({ teamRole: undefined }), ['u1'])).toEqual(['mine', 'my-draft']);
+    expect(moveTargetStatuses(caller())).not.toContain('draft');
+    expect(moveTargetStatuses(admin)).toContain('draft');
+  });
+
+  it("sends only the caller's own items to a proposal draft", () => {
+    expect(ids(caller({ teamRole: 'admin' }), ['u1', 'x'])).toEqual(['collecting', 'draft', 'mine']);
+  });
+
+  it('offers a new batch to members and admins', () => {
+    expect(canMoveToNewBatch(caller())).toBe(true);
+    expect(canMoveToNewBatch(caller({ teamRole: undefined }))).toBe(false);
+    expect(canMoveToNewBatch(caller({ teamRole: undefined, isSystemAdmin: true }))).toBe(true);
   });
 });

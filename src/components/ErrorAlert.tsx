@@ -27,10 +27,12 @@ interface Props {
   invalidText?: string | null;
   /** The items of a review request, to name the stale ones when the server answers 412 with `details.items`. */
   items?: { id: string; seqNo: number; name: string }[];
+  /** Replaces the text above the stale items, which speaks of review decisions. */
+  staleText?: string;
 }
 
 /** Localized error box. For invalid_request the field errors that have no form field are listed too. */
-export function ErrorAlert({ error: own, onLoadLatest, loadingLatest, issues, locked, invalidText, items }: Props) {
+export function ErrorAlert({ error: own, onLoadLatest, loadingLatest, issues, locked, invalidText, items, staleText }: Props) {
   const { t } = useTranslation();
   const standard = useApiErrorMessage();
   const error = locked && !isVersionConflict(own) ? new ConflictLockedError() : own;
@@ -47,7 +49,7 @@ export function ErrorAlert({ error: own, onLoadLatest, loadingLatest, issues, lo
         <Alert.Description>{invalid && invalidText ? invalidText : errorMessage(t, error, standard)}</Alert.Description>
         {stale.length > 0 && (
           <>
-            <Alert.Description>{t('errors:staleItems')}</Alert.Description>
+            <Alert.Description>{staleText ?? t('errors:staleItems')}</Alert.Description>
             <List.Root textStyle="sm" mt="1" ps="4">
               {stale.map((id) => {
                 const it = items?.find((i) => i.id === id);

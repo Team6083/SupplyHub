@@ -224,7 +224,38 @@
     "reason": "原因",
     "forceHelp": "要強制駁回 {{name}} 嗎？必須填寫原因。"
   },
+  "move": {
+    "action": "移到其他申請",
+    "items": "將移動 {{count}} 個品項：",
+    "more": "另外還有 {{count}} 個",
+    "staying": "以下品項不會移動：",
+    "refusal": {
+      "decided": "已有審核決定或已撤回",
+      "notYours": "由其他人申請",
+      "batch": "此申請已不允許移動",
+      "gone": "已不在此申請中"
+    },
+    "partly": "所選 {{total}} 個中有 {{movable}} 個可以移動",
+    "noneMovable": "所選品項都無法移動",
+    "effect": "移動後的品項會取得新編號並回到待審核，先前的審核結果會清除。與未一起移動的品項之間的關聯會移除。",
+    "target": "移到",
+    "choose": "請選擇申請",
+    "newBatch": "新增申請",
+    "noTarget": "沒有可以接收這些品項的現有申請，將新增一個申請。",
+    "nowhere": "沒有可以移入這些品項的申請。",
+    "draftsLeftOut": "未列出你的提案草稿：只有你自己的品項可以移入。",
+    "newDraft": "新申請會建立為草稿。",
+    "newProposalDraft": "新申請會先存成只有你看得到的提案草稿，準備好後再以提案方式送出。",
+    "submit": "移動 {{count}} 個品項",
+    "stale": "沒有移動任何品項：以下品項在你載入後已被其他人修改。",
+    "done": "已移動 {{count}} 個品項",
+    "view": "查看申請"
+  },
   "timeline": {
+    "movedTo": "移到申請 #{{number}}",
+    "movedFrom": "來自申請 #{{number}}",
+    "movedToUnnumbered": "移到尚未編號的申請",
+    "movedFromUnnumbered": "來自尚未編號的申請",
     "empty": "尚無事件",
     "system": "系統",
     "generic": "事件：{{action}}",

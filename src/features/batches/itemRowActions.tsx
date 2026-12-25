@@ -2,11 +2,11 @@ import { Stack, Text } from '@chakra-ui/react';
 import type { RowAction } from '@team6083/ui';
 import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
-import { LuBan, LuCalendarDays, LuCheck, LuCopy, LuPencil, LuPlus, LuRotateCcw, LuTrash2, LuUndo2, LuX } from 'react-icons/lu';
+import { LuBan, LuCalendarDays, LuCheck, LuCopy, LuFolderInput, LuPencil, LuPlus, LuRotateCcw, LuTrash2, LuUndo2, LuX } from 'react-icons/lu';
 import type { BatchItem as Item } from '../../api/procurementHub/batches';
 import type { Batch } from '../../api/procurementHub/types';
 import {
-  canAddRelatedItem, canCopyItem, canDeleteItem, canForceReject, canMarkExternal, canMarkUnpurchasable, canModifyItem, canReview, canSetNeededBy, canUndoExternal, canUndoReview, canUndoUnpurchasable,
+  canAddRelatedItem, canCopyItem, canDeleteItem, canForceReject, canMarkExternal, canMarkUnpurchasable, canModifyItem, canMoveItem, canReview, canSetNeededBy, canUndoExternal, canUndoReview, canUndoUnpurchasable,
   showResubmit, type Caller,
 } from './rules';
 
@@ -28,6 +28,7 @@ interface Context {
   openDialog: (d: ItemDialog) => void;
   openForm: (f: ItemForm) => void;
   approve: (item: Item) => void;
+  openMove: (items: Item[]) => void;
 }
 
 const hinted = (label: string, hint: string): ReactNode => (
@@ -38,7 +39,7 @@ const hinted = (label: string, hint: string): ReactNode => (
 );
 
 /** The actions in an item's row menu, in menu order. */
-export function itemRowActions(it: Item, { batch, caller, items, t, openDialog, openForm, approve }: Context): RowAction[] {
+export function itemRowActions(it: Item, { batch, caller, items, t, openDialog, openForm, approve, openMove }: Context): RowAction[] {
   const out: RowAction[] = [];
   if (showResubmit(it, batch, caller)) {
     out.push({ value: 'resubmit', icon: <LuRotateCcw />, label: t('item.resubmit'), onSelect: () => openDialog({ kind: 'resubmit', item: it }) });
@@ -81,6 +82,9 @@ export function itemRowActions(it: Item, { batch, caller, items, t, openDialog, 
   // Pending items are rejected with the review decision above; force-reject is for returned items that wait for the requester.
   if (canForceReject(it, batch, caller) && it.status === 'returned') {
     out.push({ value: 'force-reject', icon: <LuX />, label: hinted(t('review.forceReject'), t('review.forceRejectHint')), danger: true, onSelect: () => openDialog({ kind: 'force-reject', item: it }) });
+  }
+  if (canMoveItem(it, batch, caller)) {
+    out.push({ value: 'move', icon: <LuFolderInput />, label: t('move.action'), onSelect: () => openMove([it]) });
   }
   if (canCopyItem(batch, caller, items) && (batch.status !== 'reviewing' || it.status === 'withdrawn')) {
     out.push({ value: 'copy', icon: <LuCopy />, label: t('item.copy'), onSelect: () => openForm({ copyFrom: it }) });

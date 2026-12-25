@@ -6,6 +6,8 @@
 export const batchKey = (id: string) => `hub-batch:${id}`;
 /** Review decisions carry their items' versions, not the batch's, so they lock apart from the batch's own writes. */
 export const reviewKey = (batchId: string) => `hub-review:${batchId}`;
+/** A move carries its items' versions too, and locks apart from reviews. */
+export const moveKey = (batchId: string) => `hub-move:${batchId}`;
 export const itemKey = (id: string) => `hub-item:${id}`;
 export const teamKey = (id: string) => `hub-team:${id}`;
 export const memberKey = (teamId: string, userId: string) => `hub-member:${teamId}:${userId}`;
