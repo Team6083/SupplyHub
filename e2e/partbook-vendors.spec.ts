@@ -134,9 +134,9 @@ test('a part chosen from the catalog fills a new item', async ({ browser, playwr
   const dialog = page.getByRole('dialog', { name: 'Add item' });
   await dialog.getByRole('textbox', { name: 'Find a part' }).fill(partName);
   await dialog.getByRole('button', { name: partName }).click();
-  await expect(dialog.getByLabel('Name', { exact: true })).toHaveValue(partName);
-  await expect(dialog.getByLabel('SKU', { exact: true })).toHaveValue(`PB-${id}`);
-  await expect(dialog.getByLabel('Vendor', { exact: true })).toHaveValue(vendorId);
+  await expect(dialog.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue(partName);
+  await expect(dialog.getByRole('textbox', { name: 'SKU', exact: true })).toHaveValue(`PB-${id}`);
+  await expect(dialog.getByRole('combobox', { name: 'Vendor', exact: true })).toHaveValue(vendorId);
   await dialog.getByLabel('Unit price').fill('4');
   await dialog.getByLabel('Purpose').fill('Catalog pick');
   await dialog.getByRole('button', { name: 'Add item' }).click();
