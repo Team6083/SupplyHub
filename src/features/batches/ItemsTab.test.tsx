@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { toaster } from '@team6083/ui';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { useItems } from '../../api/procurementHub/batches';
 import { keys } from '../../api/procurementHub/keys';
 import i18n from '../../i18n';
@@ -316,5 +317,24 @@ describe('ItemsTab match vendors', () => {
     cleanup();
     showItems([item(1, { status: 'approved' })], caller('member', 'someone'));
     expect(button()).toBeNull();
+  });
+});
+
+describe('ItemsTab Load latest', () => {
+  it('says so and closes the dialog when the item is gone', async () => {
+    const info = vi.spyOn(toaster, 'info');
+    show(caller(), ordering, { 'POST /items/i1/unpurchasable': apiError(412, 'version_conflict'), 'GET /batches/b1/items': { items: [] } });
+    await showAllStatuses();
+    await closeMenu();
+    await openRowMenu(rowWith('Wheel'));
+    await chooseMenuItem('Mark unpurchasable');
+    const dialog = await screen.findByRole('dialog', { name: 'Mark unpurchasable' });
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Sold out' } });
+    await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Mark unpurchasable' })); });
+    await act(async () => { fireEvent.click(await within(dialog).findByRole('button', { name: 'Load latest' })); });
+    await waitFor(() => expect(info).toHaveBeenCalledWith({ title: 'This item no longer exists.' }));
+    // jsdom keeps a closed dialog in the tree.
+    await waitFor(() => expect(dialog.getAttribute('data-state')).toBe('closed'));
+    info.mockRestore();
   });
 });

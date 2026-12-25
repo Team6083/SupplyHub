@@ -11,7 +11,6 @@ import { problemKey } from '../api/procurementHub/recordKeys';
 import { useLoadLatest, useUnlockOnLeave } from '../api/useLoadLatest';
 import { unlockConflict } from '../api/versioned';
 import type { DeliveryLine, Problem, VendorOrderLine } from '../api/procurementHub/types';
-import { useVendorOrder } from '../api/procurementHub/vendorOrders';
 import { ErrorAlert } from '../components/ErrorAlert';
 import { RouteAnchor } from '../components/RouteLinks';
 import { shortDate, shortDay } from '../features/dates';
@@ -128,12 +127,6 @@ function Problems({ canPurchase, baseDigits }: { canPurchase: boolean; baseDigit
   );
 }
 
-/** The close dialog needs the order in the cache (its version is the If-Match), so it waits for it. */
-function CloseFromList({ line, baseDigits, onClose }: { line: VendorOrderLine | null; baseDigits: number; onClose: () => void }) {
-  const order = useVendorOrder(line?.vendorOrderId);
-  return <CloseLineModal orderId={line?.vendorOrderId ?? ''} version={order.data?.version ?? 0} line={order.data ? line : null} baseDigits={baseDigits} onClose={onClose} />;
-}
-
 /** Short lines without open problems: wait, or close the missing quantity. */
 function LinesToClose({ canPurchase, baseDigits }: { canPurchase: boolean; baseDigits: number }) {
   const { t } = useTranslation('receiving');
@@ -161,7 +154,7 @@ function LinesToClose({ canPurchase, baseDigits }: { canPurchase: boolean; baseD
           rowActions={canPurchase ? rowActions : undefined} empty={emptyState(t('toClose.empty'))}
         />
       )}
-      <CloseFromList line={closing} baseDigits={baseDigits} onClose={() => setClosing(null)} />
+      <CloseLineModal orderId={closing?.vendorOrderId ?? ''} version={closing?.vendorOrderVersion ?? 0} line={closing} baseDigits={baseDigits} onClose={() => setClosing(null)} />
     </Stack>
   );
 }

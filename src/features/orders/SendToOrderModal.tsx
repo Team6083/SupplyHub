@@ -18,9 +18,11 @@ interface Props {
   otherTeamCount: number;
   onClose: () => void;
   onDone: (orderId: string) => void;
+  /** An item was added to the chosen order, whether or not the rest follow. */
+  onAdded?: (itemId: string) => void;
 }
 
-function Form({ items, vendorId: initialVendor, otherTeamCount, onDone, errorRef, onTarget }: Omit<Props, 'onClose'> & { errorRef: RefObject<unknown>; onTarget: (orderId: string) => void }) {
+function Form({ items, vendorId: initialVendor, otherTeamCount, onDone, onAdded, errorRef, onTarget }: Omit<Props, 'onClose'> & { errorRef: RefObject<unknown>; onTarget: (orderId: string) => void }) {
   const { t } = useTranslation('purchasing');
   const vendors = useVendors().data ?? [];
   const supported = useMeta().data?.supportedCurrencies ?? [];
@@ -34,7 +36,12 @@ function Form({ items, vendorId: initialVendor, otherTeamCount, onDone, errorRef
   const create = useCreateOrder();
   const addTo = useAddItemsToOrder();
   const vendor = vendors.find((v) => v.id === vendorId);
-  const itemIds = items.map((i) => i.id);
+  // Items already on an order are never sent again (the server would refuse the retry).
+  const [added, setAdded] = useState<string[]>([]);
+  const [tried, setTried] = useState<QueueItem[]>([]);
+  const left = items.filter((i) => !added.includes(i.id));
+  const itemIds = left.map((i) => i.id);
+  const notAdded = tried.filter((i) => !added.includes(i.id));
   const busy = create.isPending || addTo.isPending;
   // Only an existing order is versioned. One that is no longer a draft has to be picked again.
   const lock = useOrderLock(target === 'new' ? '' : target, (latest) => setPicked(latest.status === 'draft' ? { id: latest.id, version: latest.version } : null), addTo.reset);
@@ -52,14 +59,20 @@ function Form({ items, vendorId: initialVendor, otherTeamCount, onDone, errorRef
       create.mutate({ vendorId, currency: currency || undefined, itemIds }, { onSuccess: (o) => onDone(o.id) });
       return;
     }
-    if (picked && !lock.locked) addTo.mutate({ orderId: picked.id, version: picked.version, itemIds }, { onSuccess: (o) => onDone(o.id) });
+    if (!picked || lock.locked) return;
+    setTried(left);
+    const added = (itemId: string) => {
+      setAdded((cur) => [...cur, itemId]);
+      onAdded?.(itemId);
+    };
+    addTo.mutate({ orderId: picked.id, version: picked.version, itemIds, onAdded: added }, { onSuccess: (o) => onDone(o.id) });
   };
 
   return (
     <>
       <Dialog.Body>
         <Stack gap="3">
-          <Text>{t('send.items', { count: items.length })}</Text>
+          <Text>{t('send.items', { count: left.length })}</Text>
           {otherTeamCount > 1 && (
             <Alert.Root status="info">
               <Alert.Indicator />
@@ -77,6 +90,7 @@ function Form({ items, vendorId: initialVendor, otherTeamCount, onDone, errorRef
           {target === 'new' && (
             <SelectField label={t('details.currency')} value={currency} onChange={setCurrency} placeholder={t('send.defaultCurrency', { currency: vendor?.defaultCurrency ?? '' })} options={supported} disabled={!vendorId} />
           )}
+          {addTo.error && notAdded.length > 0 && <Text textStyle="sm" color="fg.error">{t('send.notAdded', { names: notAdded.map((i) => i.name).join(', ') })}</Text>}
           <ErrorAlert error={create.error ?? addTo.error} {...lock} />
         </Stack>
       </Dialog.Body>

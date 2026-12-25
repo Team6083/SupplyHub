@@ -1,4 +1,5 @@
 import { Alert, Button, Dialog, Group, IconButton, Input, GridItem, Menu, NativeSelect, Portal, Separator, SimpleGrid, Stack, Text, Textarea } from '@chakra-ui/react';
+import { toaster } from '@team6083/ui';
 import { ComponentProps, useEffect, useRef, useState, type ClipboardEvent } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm, useWatch } from 'react-hook-form';
@@ -12,7 +13,8 @@ import { useMeta } from '../../api/procurementHub/meta';
 import { itemKey } from '../../api/procurementHub/recordKeys';
 import { useLoadLatest } from '../../api/useLoadLatest';
 import { unlockConflict } from '../../api/versioned';
-import type { Batch, Item, Team } from '../../api/procurementHub/types';
+import type { BatchItem as Item } from '../../api/procurementHub/batches';
+import type { Batch, Team } from '../../api/procurementHub/types';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { AppDialog, DialogFooter } from '../../components/ui/dialog';
 import { FormField } from '../../components/ui/field';
@@ -49,24 +51,35 @@ function Inner({ onClose, batch, team, defaultSubgroupId, item: opened, prefill,
   const purposeOptional = mayOmitPurpose || item?.purpose === '';
   const { t } = useTranslation('batches');
   const meta = useMeta();
-  const vendors = useVendors();
+  const vendors = useVendors(true);
   const add = useAddItem(batch.id);
   const patch = usePutItem();
   const resubmit = useItemAction();
   const currencies = meta.data?.supportedCurrencies ?? [];
   const base = meta.data?.baseCurrency ?? currencies[0] ?? '';
-  const activeDefault = team?.subgroups.some((g) => g.id === defaultSubgroupId && g.active) ? defaultSubgroupId : '';
-  const fresh = prefill ? itemToForm(prefill) : emptyItemForm(base, activeDefault);
+  const isActive = (subgroupId: string) => !!team?.subgroups.some((g) => g.id === subgroupId && g.active);
+  const activeDefault = isActive(defaultSubgroupId) ? defaultSubgroupId : '';
+  const copied = prefill && itemToForm(prefill);
+  // A copy does not take over an inactive subgroup: the server refuses it.
+  const fresh = copied ? { ...copied, subgroupId: isActive(copied.subgroupId) ? copied.subgroupId : '' } : emptyItemForm(base, activeDefault);
   const form = useForm<ItemForm>({
     resolver: zodResolver(makeItemFormSchema(purposeOptional)),
     defaultValues: item ? itemToForm(item) : { ...fresh, priority: closestPriority(team?.enabledPriorities, fresh.priority) },
   });
   const vendorChoice = useWatch({ control: form.control, name: 'vendorId' });
+  const subgroupChoice = useWatch({ control: form.control, name: 'subgroupId' });
   const reloadItems = useReloadItems(batch.id);
   const { locked, loading, loadLatest } = useLoadLatest(
     itemKey(opened?.id ?? ''),
-    async () => (await reloadItems())?.find((i) => i.id === opened?.id),
-    (latest) => {
+    async () => {
+      const list = await reloadItems();
+      return list && { item: list.find((i) => i.id === opened?.id) };
+    },
+    ({ item: latest }) => {
+      if (!latest) {
+        toaster.info({ title: t('item.gone') });
+        return onClose();
+      }
       setItem(latest);
       form.reset(itemToForm(latest));
     },
@@ -173,6 +186,10 @@ function Inner({ onClose, batch, team, defaultSubgroupId, item: opened, prefill,
   // For a returned item the main button saves and resubmits; plain save is in the menu beside it.
   const submit = submitWith(!!(item && resubmittable));
   const subgroups = (team?.subgroups ?? []).filter((g) => g.active || g.id === item?.subgroupId);
+  const inactiveChosen = subgroups.some((g) => g.id === subgroupChoice && !g.active);
+  // Inactive vendors are offered only to an item that already has one.
+  const offeredVendors = (vendors.data ?? []).filter((v) => v.active || v.id === (item ?? prefill)?.vendorId);
+  const named = (name: string, active: boolean) => (active ? name : t('item.inactive', { name }));
   return (
     <>
       <Dialog.Body>
@@ -219,7 +236,7 @@ function Inner({ onClose, batch, team, defaultSubgroupId, item: opened, prefill,
                         const currency = vendors.data?.find((v) => v.id === id)?.defaultCurrency;
                         if (currency && currencies.includes(currency)) form.setValue('currency', currency, { shouldDirty: true });
                       }}
-                      options={[...(vendors.data ?? []).map((v) => ({ value: v.id, label: v.name })), { value: 'other', label: t('item.vendorOther') }]} />
+                      options={[...offeredVendors.map((v) => ({ value: v.id, label: named(v.name, v.active) })), { value: 'other', label: t('item.vendorOther') }]} />
                   )} />
                   <FormField label={t('item.sku')} helperText={mark('sku')}>
                     <Input {...form.register('sku')} />
@@ -285,7 +302,7 @@ function Inner({ onClose, batch, team, defaultSubgroupId, item: opened, prefill,
                 <SelectField label={t('item.priority')} name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} options={offeredPriorities(team?.enabledPriorities, item && String(item.priority)).map((k) => ({ value: k, label: `${k} - ${label(k)}` }))} />
               )} />
               <Controller control={form.control} name="subgroupId" render={({ field }) => (
-                <SelectField label={t('item.subgroup')} placeholder={t('item.noSubgroup')} name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} options={subgroups.map((g) => ({ value: g.id, label: g.name }))} />
+                <SelectField label={t('item.subgroup')} helperText={inactiveChosen ? t('item.subgroupInactive') : undefined} placeholder={t('item.noSubgroup')} name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} options={subgroups.map((g) => ({ value: g.id, label: named(g.name, g.active) }))} />
               )} />
             </SimpleGrid>
             <FormField label={t('item.purpose')} required={!purposeOptional} errorText={fieldError(err.purpose)}>

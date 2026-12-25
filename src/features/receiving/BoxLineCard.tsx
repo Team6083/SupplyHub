@@ -9,8 +9,9 @@ import { ErrorAlert } from '../../components/ErrorAlert';
 import { FormField } from '../../components/ui/field';
 import { SelectField } from '../../components/ui/select';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
-import { allocate, parseCount, type Slot } from './allocate';
+import { parseCount, type allocate, type Slot } from './allocate';
 import { CandidateLabel } from './CandidateLabel';
+import { byteLength, MAX_NAME_BYTES, MAX_PROBLEM_NOTE_BYTES, MAX_SKU_BYTES } from './limits';
 
 export interface BoxLineDraft {
   key: string;
@@ -27,36 +28,41 @@ export interface BoxLineDraft {
 export const emptyLine = (key: string): BoxLineDraft => ({ key, sku: '', name: '', good: '1', problem: '0', problemType: '', problemNote: '', chosen: [] });
 
 /** What is wrong with a line before it can be saved, as receiving: translation keys. */
-export function lineErrors(l: BoxLineDraft): { what?: string; good?: string; problem?: string; problemType?: string } {
+export function lineErrors(l: BoxLineDraft): { what?: string; sku?: string; name?: string; good?: string; problem?: string; problemType?: string; problemNote?: string } {
   const good = parseCount(l.good);
   const problem = parseCount(l.problem);
   return {
     what: !l.sku.trim() && !l.name.trim() ? 'box.whatRequired' : undefined,
+    sku: byteLength(l.sku.trim()) > MAX_SKU_BYTES ? 'box.skuTooLong' : undefined,
+    name: byteLength(l.name.trim()) > MAX_NAME_BYTES ? 'box.nameTooLong' : undefined,
     good: good === null ? 'box.countInvalid' : good + (problem ?? 0) < 1 ? 'box.atLeastOne' : undefined,
     problem: problem === null ? 'box.countInvalid' : undefined,
     problemType: (problem ?? 0) > 0 && !l.problemType ? 'box.problemTypeRequired' : undefined,
+    // Only sent with a problem quantity.
+    problemNote: (problem ?? 0) > 0 && byteLength(l.problemNote.trim()) > MAX_PROBLEM_NOTE_BYTES ? 'box.problemNoteTooLong' : undefined,
   };
 }
 
 interface Props {
   index: number;
   line: BoxLineDraft;
+  /** What this line's chosen order lines get, after the lines before it (allocateBox). */
+  allocation: ReturnType<typeof allocate>;
   showErrors: boolean;
   onChange: (l: BoxLineDraft) => void;
   onRemove?: () => void;
 }
 
 /** One line of the box: what it is, how many, any damaged or wrong units, and live candidates to match it to. */
-export function BoxLineCard({ index, line, showErrors, onChange, onRemove }: Props) {
+export function BoxLineCard({ index, line, allocation, showErrors, onChange, onRemove }: Props) {
   const { t } = useTranslation('receiving');
   const sku = useDebouncedValue(line.sku, 300);
   const name = useDebouncedValue(line.name, 300);
   const candidates = useMatchCandidates(sku, name);
   const set = (patch: Partial<BoxLineDraft>) => onChange({ ...line, ...patch });
   const errors = showErrors ? lineErrors(line) : {};
-  const good = parseCount(line.good) ?? 0;
   const problem = parseCount(line.problem) ?? 0;
-  const { matches, left } = allocate(line.chosen, good, problem);
+  const { matches, left } = allocation;
   const shown: Candidate[] = candidates.data ?? [];
 
   // A restored draft may pick order lines that are no longer open or now lack a different amount: once the candidates
@@ -83,10 +89,10 @@ export function BoxLineCard({ index, line, showErrors, onChange, onRemove }: Pro
       <Card.Body>
         <Stack gap="3">
           <SimpleGrid columns={{ base: 1, md: 2 }} gap="3">
-            <FormField label={t('box.sku')} errorText={errors.what && t(errors.what)}>
+            <FormField label={t('box.sku')} errorText={(errors.what && t(errors.what)) || (errors.sku && t(errors.sku))}>
               <Input value={line.sku} autoComplete="off" enterKeyHint="next" onChange={(e) => set({ sku: e.currentTarget.value, chosen: [] })} />
             </FormField>
-            <FormField label={t('box.name')}>
+            <FormField label={t('box.name')} errorText={errors.name && t(errors.name)}>
               <Input value={line.name} autoComplete="off" onChange={(e) => set({ name: e.currentTarget.value, chosen: [] })} />
             </FormField>
           </SimpleGrid>
@@ -108,7 +114,7 @@ export function BoxLineCard({ index, line, showErrors, onChange, onRemove }: Pro
             )}
           </SimpleGrid>
           {problem > 0 && (
-            <FormField label={t('box.problemNote')}>
+            <FormField label={t('box.problemNote')} errorText={errors.problemNote && t(errors.problemNote)}>
               <Input value={line.problemNote} onChange={(e) => set({ problemNote: e.currentTarget.value })} />
             </FormField>
           )}

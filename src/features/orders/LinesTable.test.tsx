@@ -1,10 +1,12 @@
 import { cleanup, screen } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import i18n from '../../i18n';
 import { renderWithHub } from '../../test/fakeApi';
 import type { VendorOrder, VendorOrderLine } from '../../api/procurementHub/types';
 import { LinesTable } from './LinesTable';
+import { usePriceSaves } from './usePriceSaves';
 
 beforeAll(() => void i18n.changeLanguage('en'));
 afterEach(cleanup);
@@ -16,10 +18,14 @@ const line = (n: number, over: Partial<VendorOrderLine>): VendorOrderLine => ({
   separateBase: null, totalBase: null, createdAt: at, updatedAt: at, vendorOrderVersion: 1, vendorOrderNumber: 1, problems: [], ...over,
 });
 
+function Table(props: Omit<ComponentProps<typeof LinesTable>, 'prices'>) {
+  return <LinesTable {...props} prices={usePriceSaves(props.order.id)} />;
+}
+
 describe('LinesTable', () => {
   it('links the line name to its product page only when it has a safe URL', () => {
     const order = { id: 'vo1', status: 'draft', currency: 'USD', totals: { provisional: false, sharedBase: null, separateBase: null, netBase: null }, lines: [line(1, { productUrl: 'https://shop.example.org/a' }), line(2, {})] } as unknown as VendorOrder;
-    renderWithHub(<MemoryRouter><LinesTable order={order} baseCurrency="USD" teamName={() => 'Team'} canWrite={false} onEdit={() => {}} onRemove={() => {}} onClose={() => {}} onReopen={() => {}} /></MemoryRouter>, {});
+    renderWithHub(<MemoryRouter><Table order={order} baseCurrency="USD" teamName={() => 'Team'} canWrite={false} onEdit={() => {}} onRemove={() => {}} onClose={() => {}} onReopen={() => {}} /></MemoryRouter>, {});
     expect(screen.getByRole('link', { name: 'Part 1' }).getAttribute('href')).toBe('https://shop.example.org/a');
     expect(screen.queryByRole('link', { name: 'Part 2' })).toBeNull();
   });
@@ -28,7 +34,7 @@ describe('LinesTable', () => {
     const order = { id: 'vo1', status: 'draft', currency: 'USD', totals: { provisional: false, sharedBase: null, separateBase: null, netBase: null }, lines: [
       line(1, { estimatedUnitPrice: { amount: '12.5', currency: 'USD' } }), line(2, { estimatedUnitPrice: { amount: '1500', currency: 'JPY' } }), line(3, {}),
     ] } as unknown as VendorOrder;
-    renderWithHub(<MemoryRouter><LinesTable order={order} baseCurrency="USD" teamName={() => 'Team'} canWrite onEdit={() => {}} onRemove={() => {}} onClose={() => {}} onReopen={() => {}} /></MemoryRouter>, {});
+    renderWithHub(<MemoryRouter><Table order={order} baseCurrency="USD" teamName={() => 'Team'} canWrite onEdit={() => {}} onRemove={() => {}} onClose={() => {}} onReopen={() => {}} /></MemoryRouter>, {});
     const input = (e: Element) => e.getAttribute('placeholder');
     const hints = Array.from(document.querySelectorAll('[data-scope="editable"][data-part="input"]')).map(input);
     const previews = Array.from(document.querySelectorAll('[data-scope="editable"][data-part="preview"]')).map((e) => e.textContent);

@@ -174,3 +174,38 @@ describe('DeliveryView after someone else changed the delivery', () => {
     expect(button(next, 'Mark no match needed').disabled).toBe(false);
   });
 });
+
+describe('DeliveryView saving matches and marking the rest', () => {
+  it('does not report a conflict on the retry when only the second request failed', async () => {
+    let version = 5;
+    let failMark = true;
+    const current = () => delivery({ version, lines: [line({ matchState: version > 5 ? 'partial' : 'unmatched' })] });
+    const router = createMemoryRouter([{ path: '/deliveries/:id', element: <DeliveryView id="d1" /> }], { initialEntries: ['/deliveries/d1'] });
+    const { calls } = renderWithHub(<RouterProvider router={router} />, {
+      'GET /me': me({ isReceiver: true }),
+      'GET /deliveries/d1': current,
+      'GET /delivery-lines/dl1/suggestions': { items: [candidate] },
+      'PUT /delivery-lines/dl1/matches': (_b: unknown, _u: URL, headers: Record<string, string>) => {
+        if (headers['if-match'] !== `"${version}"`) return apiError(412, 'version_conflict');
+        version += 1;
+        return current();
+      },
+      'POST /delivery-lines/dl1/no-match': () => {
+        if (failMark) return apiError(500, 'internal');
+        version += 1;
+        return current();
+      },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Match' }));
+    const dialog = await screen.findByRole('dialog');
+    // The damaged unit does not fit the order line, which offers marking the rest.
+    fireEvent.change(await within(dialog).findByLabelText('Problem units for VO-12 line #1'), { target: { value: '1' } });
+    fireEvent.click(button(dialog, 'Save, rest not needed'));
+    await waitFor(() => expect(calls.some((c) => c.path.endsWith('/no-match'))).toBe(true));
+    await waitFor(() => expect(button(dialog, 'Save, rest not needed').disabled).toBe(false));
+    failMark = false;
+    fireEvent.click(button(dialog, 'Save, rest not needed'));
+    await closed(dialog);
+    expect(calls.filter((c) => c.method === 'PUT').map((c) => c.headers['if-match'])).toEqual(['"5"', '"6"']);
+  });
+});

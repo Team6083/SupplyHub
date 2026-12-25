@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Item } from '../../api/procurementHub/types';
+import type { BatchItem as Item } from '../../api/procurementHub/batches';
 import { safeHttpUrl } from '../../lib/safeHttpUrl';
 import { currencyFractionDigits, fractionDigits } from '../money';
 

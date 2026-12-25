@@ -26,6 +26,8 @@ export const keys = {
   matchCandidates: (sku: string, name: string) => [k('purchasing'), 'match-candidates', sku, name] as const,
   orders: (filters: object) => [k('vendor-order-list'), filters] as const,
   order: (id: string | undefined) => [k('vendor-order'), id] as const,
+  /** Not from the server: a write said it reset cost splits, and the user has not closed the warning yet. */
+  orderSplitsReset: (id: string | undefined) => [k('vendor-order'), id, 'splits-reset'] as const,
   orderAudit: (id: string | undefined) => [k('vendor-order'), id, 'audit'] as const,
   linesToClose: [k('vendor-order-lines'), 'to-close'] as const,
   deliveries: (filters: object) => [k('delivery-list'), filters] as const,

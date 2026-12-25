@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { usePutItem } from '../../api/procurementHub/batches';
-import type { Batch, Item } from '../../api/procurementHub/types';
+import type { BatchItem as Item } from '../../api/procurementHub/batches';
+import type { Batch } from '../../api/procurementHub/types';
 import { itemToForm, toItemRequest } from './itemForm';
 import { showResubmit, type Caller } from './rules';
 

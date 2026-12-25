@@ -48,6 +48,8 @@ interface Props {
   supported: string[];
   baseDigits: number;
   headingAs?: 'h2' | 'h3';
+  /** Whether the form holds edits that are not saved. */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 /**
@@ -58,7 +60,7 @@ interface Props {
  * nothing is typed, or when these fields did not change (a line edit, say). When they did change under typed input,
  * the input is kept and saving is off until Load latest replaces it, as after a conflict.
  */
-export function DetailsForm({ order, vendors, supported, baseDigits, headingAs = 'h2' }: Props) {
+export function DetailsForm({ order, vendors, supported, baseDigits, headingAs = 'h2', onDirtyChange }: Props) {
   const { t } = useTranslation('purchasing');
   const baseCurrency = useBaseCurrency();
   const put = usePutOrder(order.id);
@@ -76,6 +78,10 @@ export function DetailsForm({ order, vendors, supported, baseDigits, headingAs =
     form.reset(toForm(latest));
   }, put.reset);
   const dirty = form.formState.isDirty;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false);
+  }, [dirty, onDirtyChange]);
   const newer = order.version > base.version && !put.isPending;
   const sameFields = JSON.stringify(toForm(order)) === JSON.stringify(toForm(base));
   const outdated = newer && dirty && !sameFields;
@@ -92,10 +98,17 @@ export function DetailsForm({ order, vendors, supported, baseDigits, headingAs =
 
   const submit = form.handleSubmit((v) => {
     if (locked) return;
-    put.mutate({ ...toBody(v), version: base.version }, {
+    // Once the order is no longer a draft these two cannot change, and there is no field to see them in.
+    const body = draft ? toBody(v) : { ...toBody(v), vendorId: order.vendorId, currency: order.currency };
+    put.mutate({ ...body, version: base.version }, {
       onSuccess: (saved) => {
         setBase(saved);
+        // What was typed while the save was on its way stays, as unsaved input.
+        const now = form.getValues();
         form.reset(toForm(saved));
+        for (const key of Object.keys(now) as (keyof Details)[]) {
+          if (JSON.stringify(now[key]) !== JSON.stringify(v[key])) form.setValue(key, now[key], { shouldDirty: true });
+        }
         toaster.success({ title: t('details.saved') });
       },
     });

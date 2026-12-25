@@ -129,12 +129,15 @@ describe('order writes after someone else changed the order', () => {
     const o = await open();
     type(field('Vendor order number'), 'MINE');
     o.change({ paymentNote: 'their note' });
-    await click(button('Mark as placed'));
+    // Another write on the page meets the conflict (placing is off while the details form has unsaved edits).
+    await act(async () => { fireEvent.focus(screen.getByLabelText(/^Unit price of line 1:/)); });
+    await act(async () => { fireEvent.change(screen.getByLabelText('Unit price of line 1'), { target: { value: '11' } }); });
+    await act(async () => { fireEvent.blur(screen.getByLabelText('Unit price of line 1')); });
     await screen.findAllByText(conflictText);
-    // The first Load latest on the page is the one under the actions.
+    // The first Load latest on the page is the one above the lines.
     await click(screen.getAllByRole('button', { name: 'Load latest' })[0]!);
     // Their change is to these fields: the typed input stays, and saving waits for this form's own Load latest.
-    await waitFor(() => expect(button('Mark as placed').disabled).toBe(false));
+    await waitFor(() => expect((screen.getByLabelText('Unit price of line 1') as HTMLInputElement).disabled).toBe(false));
     await within(details()).findByText(conflictText);
     expect(field('Vendor order number').value).toBe('MINE');
     expect(button('Save', details()).disabled).toBe(true);
@@ -148,7 +151,10 @@ describe('order writes after someone else changed the order', () => {
     const o = await open();
     type(field('Vendor order number'), 'MINE');
     o.change({ lines: [line(1, { quantity: 5 }), line(2)] });
-    await click(button('Mark as placed'));
+    // Another write on the page meets the conflict (placing is off while the details form has unsaved edits).
+    await act(async () => { fireEvent.focus(screen.getByLabelText(/^Unit price of line 1:/)); });
+    await act(async () => { fireEvent.change(screen.getByLabelText('Unit price of line 1'), { target: { value: '11' } }); });
+    await act(async () => { fireEvent.blur(screen.getByLabelText('Unit price of line 1')); });
     await screen.findAllByText(conflictText);
     await click(screen.getAllByRole('button', { name: 'Load latest' })[0]!);
     await waitFor(() => expect(button('Save', details()).disabled).toBe(false));

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Item, Team } from '../../api/procurementHub/types';
+import type { BatchItem as Item } from '../../api/procurementHub/batches';
+import type { Team } from '../../api/procurementHub/types';
 import { PRIORITIES, priorityLabel } from '../teams/priority';
 import { GROUP_BYS, loadGroupBy, orderByGroup, saveGroupBy, type GroupBy } from './grouping';
 

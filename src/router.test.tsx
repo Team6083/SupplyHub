@@ -18,8 +18,10 @@ function stub(name: string) {
 }
 vi.mock('./components/AppFrame', () => ({ AppFrame: ({ children }: { children: ReactNode }) => children }));
 // The purchasing pages: their gate and roles let everyone through here; `/` follows what the test says about access.
-const access = vi.hoisted(() => ({ status: 'denied' }));
-vi.mock('./auth/useAccess', () => ({ useBackendAccess: () => access }));
+const access = vi.hoisted(() => ({ status: 'denied', partbook: 'granted' }));
+vi.mock('./auth/useAccess', () => ({
+  useBackendAccess: (service: string) => (service === 'partbook' ? { status: access.partbook } : { status: access.status, error: new Error('boom'), retry: () => {} }),
+}));
 vi.mock('./auth/PurchasingGate', async () => {
   const { Outlet } = await import('react-router');
   return { PurchasingGate: () => <Outlet />, RoleGuard: ({ children }: { children: ReactNode }) => children };
@@ -79,6 +81,7 @@ beforeAll(() => {
 
 afterEach(() => {
   access.status = 'denied';
+  access.partbook = 'granted';
   cleanup();
   window.history.replaceState(null, '', '/');
 });
@@ -146,6 +149,28 @@ describe('routes', () => {
     const router = renderAt('/');
     expect(router.state.location.pathname).toBe('/parts');
     expect(page()).toBe('parts /parts');
+  });
+
+  it('sends / to /parts when purchasing fails and the catalog is granted', () => {
+    access.status = 'error';
+    const router = renderAt('/');
+    expect(router.state.location.pathname).toBe('/parts');
+  });
+
+  it('waits at / for the catalog when purchasing fails first', () => {
+    access.status = 'error';
+    access.partbook = 'pending';
+    const router = renderAt('/');
+    expect(router.state.location.pathname).toBe('/');
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it.each(['denied', 'error'])('shows the purchasing error with Retry at / when the catalog is %s', (partbook) => {
+    access.status = 'error';
+    access.partbook = partbook;
+    const router = renderAt('/');
+    expect(router.state.location.pathname).toBe('/');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
   it('keeps the query string for pages that read it', () => {

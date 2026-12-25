@@ -24,7 +24,7 @@ const routes: Routes = {
   'GET /deliveries': { items: [], nextCursor: null },
   'POST /deliveries': { id: 'd1' },
   'scantally GET /jobs': { jobs: [job('j-old', 'Older shelf', 30), job('j-new', 'Newer box', 2)], nextCursor: null },
-  'GET /jobs/j-new/summary': { frozen: true, lines: [line({ quantity: 2 }), line({ location: 'L2', quantity: 3 }), unknown('471000'), unknown('471999'), line({ sku: 'HALF', quantity: 0.5 })] },
+  'GET /jobs/j-new/summary': { frozen: true, lines: [line({ quantity: 2 }), line({ location: 'L2', quantity: 3 }), unknown('471000'), unknown('471999'), line({ sku: 'NONE', quantity: 0 })] },
 };
 
 function open(extra: Routes = {}, render = renderWithScan) {
@@ -69,7 +69,7 @@ describe('filling a new delivery from scan results', () => {
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Search by name' }), { target: { value: '' } });
 
     await pick(dialog);
-    await within(dialog).findByText('HALF: 0.5');
+    await within(dialog).findByText('NONE: 0');
     expect(within(dialog).getByText('Quantity 5')).toBeTruthy();
     await apply(dialog);
 
@@ -117,6 +117,40 @@ describe('filling a new delivery from scan results', () => {
     expect(screen.getByRole('region', { name: 'Line 6' })).toBeTruthy();
   });
 
+  it('counts the form and the chosen items against 200 lines, and lets any item be left for another delivery', async () => {
+    const items = Array.from({ length: 200 }, (_, i) => line({ lineKey: `sku:S${i}`, sku: `S${i}`, displayName: '' }));
+    open({ 'GET /jobs/j-new/summary': { frozen: true, lines: items } });
+    await action();
+    fireEvent.change(inLine(1, 'Name'), { target: { value: 'Glue' } });
+    const dialog = await openDialog();
+    await pick(dialog);
+    await within(dialog).findByText(/201 lines/);
+    const add = () => within(dialog).getByRole('button', { name: 'Add to the form' }) as HTMLButtonElement;
+    expect(add().disabled).toBe(true);
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Select none' }));
+    expect(within(dialog).queryByText(/201 lines/)).toBeNull();
+    expect(add().disabled).toBe(true);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Select all' }));
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /^S7\D/ }));
+    await waitFor(() => expect(add().disabled).toBe(false));
+    expect(within(dialog).queryByText(/201 lines/)).toBeNull();
+  }, 30_000);
+
+  it('offers nothing from an earlier answer when asking for the results again fails', async () => {
+    let fail = false;
+    open({ 'GET /jobs/j-new/summary': () => (fail ? apiError(500, 'internal') : { frozen: true, lines: [line({})] }) });
+    const dialog = await openDialog();
+    await pick(dialog);
+    await within(dialog).findByText('Servo');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Choose another' }));
+    fail = true;
+    await pick(dialog);
+    await within(dialog).findByRole('alert');
+    expect(within(dialog).queryByText('Servo')).toBeNull();
+    expect((within(dialog).getByRole('button', { name: 'Add to the form' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('says so when there are no finished jobs', async () => {
     open({ 'scantally GET /jobs': { jobs: [], nextCursor: null } });
     const dialog = await openDialog();
@@ -147,7 +181,7 @@ describe('filling a new delivery from scan results', () => {
   });
 
   it('shows a refused token in the dialog', async () => {
-    open({ 'scantally GET /jobs': apiError(401, 'unauthorized') });
+    open({ 'scantally GET /jobs': apiError(401, 'unauthenticated') });
     const dialog = await openDialog();
     await within(dialog).findByText(/did not accept your sign-in/);
   });

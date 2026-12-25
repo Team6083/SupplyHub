@@ -8,14 +8,15 @@ import { useCreateDelivery } from '../api/procurementHub/deliveries';
 import { ErrorAlert } from '../components/ErrorAlert';
 import { FormField } from '../components/ui/field';
 import { todayLocal } from '../features/dates';
-import { allocate, parseCount } from '../features/receiving/allocate';
+import { allocateBox, parseCount } from '../features/receiving/allocate';
 import { BoxLineCard, emptyLine, lineErrors, type BoxLineDraft } from '../features/receiving/BoxLineCard';
 import { RoleGuard } from '../auth/PurchasingGate';
 import { usePurchasingRoles } from '../auth/usePurchasingRoles';
 import { useMe } from '../api/procurementHub/me';
+import { MAX_DELIVERY_LINES } from '../features/receiving/limits';
 import { clearDraft, loadDraft, useDraftAutosave } from '../features/receiving/deliveryDraft';
 import { ScanImport } from '../features/receiving/ScanImport';
-import { appendNote, mergeLines, toDraftLines, type ScanItem } from '../features/receiving/scanImport';
+import { appendNote, keptLines, mergeLines, toDraftLines, type ScanItem } from '../features/receiving/scanImport';
 import { paths } from '../paths';
 
 function NewDelivery({ userId }: { userId: string }) {
@@ -53,7 +54,9 @@ function NewDelivery({ userId }: { userId: string }) {
     setLines((prev) => mergeLines(prev, added));
     setNote((prev) => appendNote(prev, noteLine));
   };
-  const invalid = lines.some((l) => Object.values(lineErrors(l)).some(Boolean));
+  const tooMany = lines.length > MAX_DELIVERY_LINES;
+  const invalid = tooMany || lines.some((l) => Object.values(lineErrors(l)).some(Boolean));
+  const allocations = allocateBox(lines.map((l) => ({ chosen: l.chosen, good: parseCount(l.good) ?? 0, problem: parseCount(l.problem) ?? 0 })));
 
   const save = () => {
     setShowErrors(true);
@@ -63,10 +66,10 @@ function NewDelivery({ userId }: { userId: string }) {
         receivedAt: receivedAt || undefined,
         source: source.trim(),
         note: note.trim(),
-        lines: lines.map((l) => {
+        lines: lines.map((l, i) => {
           const good = parseCount(l.good) ?? 0;
           const problem = parseCount(l.problem) ?? 0;
-          const { matches } = allocate(l.chosen, good, problem);
+          const matches = allocations[i]?.matches ?? [];
           return {
             sku: l.sku.trim(), name: l.name.trim(), goodQuantity: good, problemQuantity: problem,
             problemType: problem > 0 ? l.problemType : '', problemNote: problem > 0 ? l.problemNote.trim() : '',
@@ -80,7 +83,7 @@ function NewDelivery({ userId }: { userId: string }) {
 
   return (
     <Stack gap="4">
-      <TitleBar level={1} title={t('box.title')} description={t('box.intro')} end={<ScanImport note={note} onImport={importScan} />} />
+      <TitleBar level={1} title={t('box.title')} description={t('box.intro')} end={<ScanImport note={note} lineCount={keptLines(lines).length} onImport={importScan} />} />
       {showRestored && (
         <Alert.Root status="info" size="sm" alignItems="center">
           <Alert.Indicator />
@@ -109,11 +112,17 @@ function NewDelivery({ userId }: { userId: string }) {
 
       {lines.map((l, i) => (
         <BoxLineCard
-          key={l.key} index={i} line={l} showErrors={showErrors} onChange={update(i)}
+          key={l.key} index={i} line={l} allocation={allocations[i]!} showErrors={showErrors} onChange={update(i)}
           onRemove={lines.length > 1 ? () => setLines(lines.filter((_, j) => j !== i)) : undefined}
         />
       ))}
 
+      {tooMany && (
+        <Alert.Root status="error" size="sm" role="alert">
+          <Alert.Indicator />
+          <Alert.Description>{t('box.tooManyLines', { count: lines.length, max: MAX_DELIVERY_LINES })}</Alert.Description>
+        </Alert.Root>
+      )}
       <ErrorAlert error={create.error} />
       <HStack justify="space-between" wrap="wrap" gap="2">
         <Button size="sm" variant="outline" onClick={add}><LuPlus />{t('box.addLine')}</Button>

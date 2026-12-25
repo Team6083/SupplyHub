@@ -1,4 +1,5 @@
-import type { Batch, BatchAction, Item, Me, RoleOrNone } from '../../api/procurementHub/types';
+import type { BatchItem as Item } from '../../api/procurementHub/batches';
+import type { Batch, BatchAction, Me, RoleOrNone } from '../../api/procurementHub/types';
 
 /** The caller's standing relative to one batch's team. */
 export interface Caller {
@@ -173,7 +174,7 @@ export const inPurchasing = (b: Pick<Batch, 'reviewConfirmation'>) => !!b.review
 /** Mirrors backend MarkUnpurchasable: purchasers only, approved item of a review-confirmed batch, not yet marked. */
 /** Only while something is left to purchase: the mark means "do not purchase the rest". */
 export function canMarkUnpurchasable(it: Pick<Item, 'status' | 'unpurchasable' | 'toPurchaseQuantity'>, b: Pick<Batch, 'reviewConfirmation'>, c: Caller): boolean {
-  return !c.archived && c.isPurchaser && inPurchasing(b) && it.status === 'approved' && !it.unpurchasable && it.toPurchaseQuantity > 0;
+  return !c.archived && c.isPurchaser && inPurchasing(b) && it.status === 'approved' && !it.unpurchasable && (it.toPurchaseQuantity ?? 0) > 0;
 }
 
 export function canUndoUnpurchasable(it: Pick<Item, 'status' | 'unpurchasable'>, b: Pick<Batch, 'reviewConfirmation'>, c: Caller): boolean {

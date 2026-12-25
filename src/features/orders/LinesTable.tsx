@@ -3,11 +3,10 @@ import { InlineEdit } from '../../components/InlineEdit';
 import { currencyFractionDigits, formatMoney, validateAmount } from '../money';
 import { HStack, IconButton, Link, Stack, Text } from '@chakra-ui/react';
 import { DataTable, ToggleTip, type DataColumn, type RowAction } from '@team6083/ui';
-import { useRef, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { LuInfo, LuPackage, LuPencil, LuTrash2, LuTriangleAlert, LuUndo2, LuX } from 'react-icons/lu';
-import { usePutLine } from '../../api/procurementHub/vendorOrders';
 import type { VendorOrder, VendorOrderLine } from '../../api/procurementHub/types';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { safeHttpUrl } from '../batches/itemForm';
@@ -15,60 +14,48 @@ import { RouteAnchor } from '../../components/RouteLinks';
 import { paths } from '../../paths';
 import { LineStatusBadge, ProvisionalTip } from './StatusBadges';
 import { StatusBadge } from '../../components/StatusBadge';
-import { useOnUnlock, useOrderLock } from './useOrderLock';
+import type { PriceSaves } from './usePriceSaves';
 
 const TOTALS = Symbol('totals');
 type Row = VendorOrderLine | typeof TOTALS;
-type PutLine = ReturnType<typeof usePutLine>;
 
 /**
  * The unit price as an editable text: click it to type, and it saves on Enter or when it loses focus (Escape cancels).
  * A failed save keeps the typed value and says so in a word; the error itself shows once, above the table. While the
  * order is locked by a conflict the price cannot be edited, and Load latest replaces what was typed.
  */
-function PriceCell({ order, line, put, locked }: { order: VendorOrder; line: VendorOrderLine; put: PutLine; locked: boolean }) {
+function PriceCell({ order, line, prices }: { order: VendorOrder; line: VendorOrderLine; prices: PriceSaves }) {
   const { t } = useTranslation('purchasing');
-  const [value, setValue] = useState(line.unitPrice ?? '');
-  const [shown, setShown] = useState(line.unitPrice ?? '');
-  // Follow the server's price unless the user has typed something else.
-  if ((line.unitPrice ?? '') !== shown) {
-    setShown(line.unitPrice ?? '');
-    if (value === shown) setValue(line.unitPrice ?? '');
-  }
-  // The order as the user saw it when they started typing: its version goes with the save if, meanwhile, someone else
-  // has changed this price (which the server then refuses). Other changes to the order do not stand in the way.
-  const typedOn = useRef<{ version: number; price: string | null } | null>(null);
-  const revert = () => {
-    typedOn.current = null;
-    setValue(line.unitPrice ?? '');
-  };
-  useOnUnlock(locked, revert);
-  const type = (typed: string) => {
-    typedOn.current ??= { version: order.version, price: line.unitPrice };
-    setValue(typed);
-  };
+  const edit = prices.edits[line.id];
+  const locked = prices.lock.locked;
+  const saved = line.unitPrice ?? '';
+  const value = edit?.draft ?? saved;
+  const revert = () => prices.revert(line.id);
+  const type = (typed: string) => prices.type(line, typed, { version: order.version, price: line.unitPrice, currency: order.currency });
   // A price is wrong when it is malformed; an empty price is only wrong on a placed order, which needs one on every line.
   const problem = (typed: string) => {
     const next = typed.trim();
     return next ? validateAmount(next, { digits: currencyFractionDigits(order.currency) }) : order.status === 'placed' ? 'format' : null;
   };
   const error = problem(value);
-  // A save queued behind a conflicting one is refused too, though the mutation only remembers the last.
-  const failed = (!!put.error && put.variables?.line.id === line.id) || (locked && value !== (line.unitPrice ?? ''));
+  const failed = edit?.status === 'failed' || (locked && value !== saved);
   const save = (typed: string) => {
     const next = typed.trim();
     if (locked) return;
-    if (next === (line.unitPrice ?? '')) {
-      typedOn.current = null;
+    // Compared with what was last submitted, which the line does not show yet while that save is on its way.
+    const pending = edit?.status === 'pending';
+    if (next === (pending ? edit.sent : saved)) {
+      if (!pending) revert();
       return;
     }
     // A price that cannot be saved is not kept on screen: an empty one on a placed order goes back to the saved price.
     if (!next && problem(next)) { revert(); return; }
     if (problem(next)) return;
-    const seen = typedOn.current;
-    typedOn.current = null;
-    const version = seen && seen.price !== line.unitPrice ? seen.version : order.version;
-    put.mutate({ line, body: { teamId: line.teamId, name: line.name, sku: line.sku, quantity: line.quantity, unitPrice: next || null }, version });
+    // If someone else changed this price or the currency since typing began, the version typed on is sent, which the
+    // server refuses. Other changes to the order do not stand in the way.
+    const seen = edit?.typedOn;
+    const version = seen && (seen.price !== line.unitPrice || seen.currency !== order.currency) ? seen.version : order.version;
+    prices.save(line, { teamId: line.teamId, name: line.name, sku: line.sku, quantity: line.quantity, unitPrice: next || null }, version);
   };
   const est = line.estimatedUnitPrice;
   // An empty price reads "not set" (grey), so it is never mistaken for a price; the item's estimate is only the hint
@@ -93,19 +80,18 @@ interface Props {
   baseCurrency: string;
   teamName: (id: string) => string;
   canWrite: boolean;
+  prices: PriceSaves;
   onEdit: (l: VendorOrderLine) => void;
   onRemove: (l: VendorOrderLine) => void;
   onClose: (l: VendorOrderLine) => void;
   onReopen: (l: VendorOrderLine) => void;
 }
 
-export function LinesTable({ order, baseCurrency, teamName, canWrite, onEdit, onRemove, onClose, onReopen }: Props) {
+export function LinesTable({ order, baseCurrency, teamName, canWrite, prices, onEdit, onRemove, onClose, onReopen }: Props) {
   const { t, i18n } = useTranslation('purchasing');
   const navigate = useNavigate();
-  const put = usePutLine(order.id);
-  const lock = useOrderLock(order.id, undefined, put.reset);
-  // Load latest elsewhere on the page also settles this table's rejected price.
-  useOnUnlock(lock.locked, put.reset);
+  // One error for the table; it stays as long as any of its lines has one.
+  const error = order.lines.map((l) => prices.edits[l.id]?.error).find(Boolean);
   const editable = canWrite && order.status !== 'cancelled';
   const placed = order.status === 'placed';
   // Base-currency amounts; provisional ones (computed from a reference rate) are marked.
@@ -133,7 +119,7 @@ export function LinesTable({ order, baseCurrency, teamName, canWrite, onEdit, on
     { key: 'qty', header: t('line.quantity'), numeric: true, cell: (l) => l.quantity },
     {
       key: 'price', header: t('line.unitPriceShort'), numeric: true,
-      cell: (l) => (editable ? <PriceCell order={order} line={l} put={put} locked={lock.locked} /> : formatMoney(l.unitPrice, order.currency, i18n.language)),
+      cell: (l) => (editable ? <PriceCell order={order} line={l} prices={prices} /> : formatMoney(l.unitPrice, order.currency, i18n.language)),
     },
     ...(placed
       ? [{
@@ -175,7 +161,8 @@ export function LinesTable({ order, baseCurrency, teamName, canWrite, onEdit, on
     const out: RowAction[] = [];
     if (l.batchId) out.push({ value: 'batch', icon: <LuPackage />, label: t('line.openBatch'), onSelect: () => void navigate(paths.batch(l.batchId!)) });
     if (!editable) return out;
-    if (order.status === 'draft' || placed) out.push({ value: 'edit', icon: <LuPencil />, label: t('line.edit'), onSelect: () => onEdit(l) });
+    // Edit sends the whole line, so it waits until the line's price is saved.
+    if (order.status === 'draft' || placed) out.push({ value: 'edit', icon: <LuPencil />, label: t('line.edit'), disabled: !!prices.edits[l.id]?.status, onSelect: () => onEdit(l) });
     if (order.status === 'draft') out.push({ value: 'remove', icon: <LuTrash2 />, label: t('line.remove'), danger: true, onSelect: () => onRemove(l) });
     if (placed && l.closure) out.push({ value: 'reopen', icon: <LuUndo2 />, label: t('close.reopen'), onSelect: () => onReopen(l) });
     if (placed && !l.closure && l.receivedQuantity < l.expectedQuantity && l.openProblemQuantity === 0) {
@@ -197,7 +184,7 @@ export function LinesTable({ order, baseCurrency, teamName, canWrite, onEdit, on
   return (
     <Stack gap="2">
       {/* A conflict met elsewhere locks the prices too; only this table's own failures are shown here. */}
-      <ErrorAlert error={put.error} {...lock} locked={lock.locked && !!put.error} />
+      <ErrorAlert error={error} {...prices.lock} locked={prices.lock.locked && !!error} />
       <DataTable
         aria-label={t('line.title')} rows={rows} columns={cols} getRowId={(l) => (l === TOTALS ? 'totals' : l.id)}
         rowActions={(r) => (r === TOTALS ? [] : rowActions(r))}

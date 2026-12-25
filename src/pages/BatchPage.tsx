@@ -125,7 +125,7 @@ export function BatchPage() {
         </Tabs.Content>
       </Tabs.Root>
       {/* Stays while open, so a refetch that takes the right away does not drop what was typed. */}
-      {(editing || canEditBatch(batch, caller) || manageDraft) && <EditBatchModal open={editing} batch={batch} members={names.members} onClose={() => setEditing(false)} />}
+      {(editing || canEditBatch(batch, caller) || manageDraft) && <EditBatchModal open={editing} batch={batch} members={names.members} membersLoaded={names.membersLoaded} nameOf={names.name} onClose={() => setEditing(false)} />}
     </Stack>
   );
 }

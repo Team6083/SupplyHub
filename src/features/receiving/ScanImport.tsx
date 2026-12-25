@@ -14,11 +14,14 @@ import { FormField } from '../../components/ui/field';
 import { paths } from '../../paths';
 import { shortDate } from '../dates';
 import { deliveryLabel } from '../labels';
-import { filterJobs, previewSummary, sortJobs, type ScanItem } from './scanImport';
+import { MAX_DELIVERY_LINES, MAX_SKU_BYTES } from './limits';
+import { filterJobs, previewSummary, sortJobs, type ScanItem, type SkippedItem } from './scanImport';
 
 interface Props {
   /** The form's note: a job named there is already in the form. */
   note: string;
+  /** How many lines of the form stay when the chosen items are added. */
+  lineCount: number;
   /** Adds the chosen items to the form, with the line that records where they came from. */
   onImport: (items: ScanItem[], noteLine: string) => void;
 }
@@ -72,11 +75,11 @@ const Loading = () => (
 );
 
 /** The dialog's content: the job list, then the picked job's preview. */
-function Picker({ note, onImport, onDone }: Props & { onDone: () => void }) {
+function Picker({ note, lineCount, onImport, onDone }: Props & { onDone: () => void }) {
   const [job, setJob] = useState<Job | null>(null);
   const [filter, setFilter] = useState('');
   return job ? (
-    <Preview job={job} note={note} onBack={() => setJob(null)} onImport={(items, line) => { onImport(items, line); onDone(); }} />
+    <Preview job={job} note={note} lineCount={lineCount} onBack={() => setJob(null)} onImport={(items, line) => { onImport(items, line); onDone(); }} />
   ) : (
     <JobList filter={filter} onFilter={setFilter} onPick={setJob} />
   );
@@ -129,15 +132,62 @@ function ItemText({ item }: { item: ScanItem }) {
   );
 }
 
-function Preview({ job, note, onBack, onImport }: { job: Job; note: string; onBack: () => void; onImport: Props['onImport'] }) {
+/** One group of the preview, every item with its own checkbox. */
+function ItemList({ title, help, items, excluded, onToggle }: { title: string; help?: string; items: ScanItem[]; excluded: ReadonlySet<string>; onToggle: (key: string, on: boolean) => void }) {
+  return (
+    <Stack as="section" gap="2" aria-label={title}>
+      <Text textStyle="sm" fontWeight="medium">{title}</Text>
+      {help && <Text textStyle="sm" color="fg.muted">{help}</Text>}
+      {items.map((i) => (
+        <Checkbox.Root key={i.key} size="sm" alignItems="flex-start" checked={!excluded.has(i.key)} onCheckedChange={(e) => onToggle(i.key, !!e.checked)}>
+          <Checkbox.HiddenInput />
+          <Checkbox.Control mt="0.5" />
+          <Checkbox.Label flex="1" minW="0"><ItemText item={i} /></Checkbox.Label>
+        </Checkbox.Root>
+      ))}
+    </Stack>
+  );
+}
+
+/** What is not imported, one warning per reason. */
+function Skipped({ items }: { items: SkippedItem[] }) {
+  const { t } = useTranslation('receiving');
+  const reasons = [
+    { reason: 'quantity', text: t('scan.skipped') },
+    { reason: 'skuTooLong', text: t('scan.skippedSku', { max: MAX_SKU_BYTES }) },
+    { reason: 'noSplit', text: t('scan.skippedSplit') },
+  ] as const;
+  return reasons.map(({ reason, text }) => {
+    const listed = items.filter((s) => s.reason === reason);
+    if (listed.length === 0) return null;
+    return (
+      <Alert.Root key={reason} status="warning" size="sm">
+        <Alert.Indicator />
+        <Alert.Content>
+          <Alert.Description>{text}</Alert.Description>
+          <List.Root textStyle="sm" ps="4">
+            {listed.map((s) => (
+              <List.Item key={s.key} wordBreak="break-all">{reason === 'quantity' ? t('scan.skippedLine', { label: s.label, quantity: s.quantity }) : s.label}</List.Item>
+            ))}
+          </List.Root>
+        </Alert.Content>
+      </Alert.Root>
+    );
+  });
+}
+
+function Preview({ job, note, lineCount, onBack, onImport }: { job: Job; note: string; lineCount: number; onBack: () => void; onImport: Props['onImport'] }) {
   const { t } = useTranslation('receiving');
   const summary = useJobSummary(job.id);
   const earlier = useDeliveriesMentioning(job.id);
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
-  // Only a frozen (closed) result is used, and not one left in the cache while it is asked again.
-  const fresh = summary.isFetching ? undefined : summary.data;
+  // Only a frozen (closed) result is used, and not one left in the cache while it is asked again or after that failed.
+  const fresh = summary.isFetching || summary.isError ? undefined : summary.data;
   const preview = fresh?.frozen ? previewSummary(fresh.lines) : null;
-  const chosen = preview ? [...preview.matched, ...preview.unresolved.filter((i) => !excluded.has(i.key))] : [];
+  const items = preview ? [...preview.matched, ...preview.unresolved] : [];
+  const chosen = items.filter((i) => !excluded.has(i.key));
+  const total = lineCount + chosen.length;
+  const tooMany = chosen.length > 0 && total > MAX_DELIVERY_LINES;
   const toggle = (key: string, on: boolean) => {
     const next = new Set(excluded);
     if (on) next.delete(key);
@@ -179,41 +229,29 @@ function Preview({ job, note, onBack, onImport }: { job: Job; note: string; onBa
           {fresh && !fresh.frozen && <Text textStyle="sm">{t('scan.reopened')}</Text>}
           {preview && preview.matched.length + preview.unresolved.length === 0 && <Text textStyle="sm">{t('scan.nothing')}</Text>}
 
-          {!!preview?.matched.length && (
-            <Stack as="section" gap="2" aria-label={t('scan.matched')}>
-              <Text textStyle="sm" fontWeight="medium">{t('scan.matched')}</Text>
-              {preview.matched.map((i) => <HStack key={i.key}><ItemText item={i} /></HStack>)}
-            </Stack>
+          {items.length > 0 && (
+            <HStack gap="2">
+              <Button size="sm" variant="outline" onClick={() => setExcluded(new Set())}>{t('scan.selectAll')}</Button>
+              <Button size="sm" variant="outline" onClick={() => setExcluded(new Set(items.map((i) => i.key)))}>{t('scan.selectNone')}</Button>
+            </HStack>
           )}
+          {!!preview?.matched.length && <ItemList title={t('scan.matched')} items={preview.matched} excluded={excluded} onToggle={toggle} />}
           {!!preview?.unresolved.length && (
-            <Stack as="section" gap="2" aria-label={t('scan.unresolved')}>
-              <Text textStyle="sm" fontWeight="medium">{t('scan.unresolved')}</Text>
-              <Text textStyle="sm" color="fg.muted">{t('scan.unresolvedHelp')}</Text>
-              {preview.unresolved.map((i) => (
-                <Checkbox.Root key={i.key} size="sm" alignItems="flex-start" checked={!excluded.has(i.key)} onCheckedChange={(e) => toggle(i.key, !!e.checked)}>
-                  <Checkbox.HiddenInput />
-                  <Checkbox.Control mt="0.5" />
-                  <Checkbox.Label flex="1" minW="0"><ItemText item={i} /></Checkbox.Label>
-                </Checkbox.Root>
-              ))}
-            </Stack>
+            <ItemList title={t('scan.unresolved')} help={t('scan.unresolvedHelp')} items={preview.unresolved} excluded={excluded} onToggle={toggle} />
           )}
-          {!!preview?.skipped.length && (
-            <Alert.Root status="warning" size="sm">
-              <Alert.Indicator />
-              <Alert.Content>
-                <Alert.Description>{t('scan.skipped')}</Alert.Description>
-                <List.Root textStyle="sm" ps="4">
-                  {preview.skipped.map((s) => <List.Item key={s.key} wordBreak="break-all">{t('scan.skippedLine', { label: s.label, quantity: s.quantity })}</List.Item>)}
-                </List.Root>
-              </Alert.Content>
-            </Alert.Root>
-          )}
+          {preview && <Skipped items={preview.skipped} />}
         </Stack>
       </Dialog.Body>
+      {/* Outside the scrolling body, so it is seen while choosing. */}
+      {tooMany && (
+        <Alert.Root status="warning" size="sm" role="alert" px="6">
+          <Alert.Indicator />
+          <Alert.Description>{t('scan.tooMany', { count: total, max: MAX_DELIVERY_LINES })}</Alert.Description>
+        </Alert.Root>
+      )}
       <DialogFooter>
         {/* Waits for the duplicate check too, so its warning is seen before the lines are added. */}
-        <Button size="sm" disabled={chosen.length === 0 || earlier.isFetching} onClick={() => onImport(chosen, t('scan.note', { name: job.name, id: job.id }))}>
+        <Button size="sm" disabled={chosen.length === 0 || tooMany || earlier.isFetching} onClick={() => onImport(chosen, t('scan.note', { name: job.name, id: job.id }))}>
           {t('scan.apply')}
         </Button>
       </DialogFooter>

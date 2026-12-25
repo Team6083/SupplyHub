@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Requests } from './client';
 import { useHubApi } from './useHubApi';
 import { PAGE_SIZE } from '../cursorPager';
@@ -93,9 +93,19 @@ function useOrderMutation<TVars>(orderId: string, call: (api: Requests, vars: TV
     mutationFn: async ({ version, ...vars }) => {
       const order = await writeVersioned(orderKey(orderId), version, (headers) => call(api, vars as TVars, headers));
       qc.setQueryData(keys.order(orderId), order);
+      // Only this answer says so; the refetch that follows does not.
+      if (order.allocationsReset) qc.setQueryData(keys.orderSplitsReset(orderId), true);
       return order;
     },
   });
+}
+
+/** Whether a write on the order reset the splits of cost entries, until `dismiss`. */
+export function useSplitsReset(orderId: string) {
+  const qc = useQueryClient();
+  const key = keys.orderSplitsReset(orderId);
+  const q = useQuery<boolean>({ queryKey: key, queryFn: skipToken });
+  return { splitsReset: q.data ?? false, dismiss: () => void qc.setQueryData(key, false) };
 }
 
 export interface LineBody {
@@ -177,17 +187,20 @@ export function useCreateOrder() {
 /**
  * Adds items to an existing draft order, one line each. The first write takes the order's version from the summary
  * the user picked; each later one the version the previous write returned. Queued behind other writes on the order.
+ * It stops at the first item that fails; `onAdded` has been told of those before it.
  */
 export function useAddItemsToOrder() {
   const api = useHubApi();
-  return useHubMutation<{ orderId: string; version: number; itemIds: string[] }, VendorOrder>({
-    mutationFn: ({ orderId, version, itemIds }) =>
-      writeVersioned(orderKey(orderId), version, async (first) => {
+  return useHubMutation<{ orderId: string; version: number; itemIds: string[]; onAdded?: (itemId: string) => void }, VendorOrder>({
+    mutationFn: ({ orderId, version, itemIds, onAdded }) =>
+      writeVersioned(orderKey(orderId), version, async (first, wrote) => {
         let headers = first;
         let cur: VendorOrder | undefined;
         for (const itemId of itemIds) {
           cur = await api.post<VendorOrder>(`/vendor-orders/${orderId}/lines`, { itemId }, { headers });
           headers = ifMatch(cur.version);
+          wrote(cur);
+          onAdded?.(itemId);
         }
         return cur as VendorOrder;
       }),

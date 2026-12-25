@@ -1,4 +1,4 @@
-import type { Item } from '../../api/procurementHub/types';
+import type { BatchItem as Item } from '../../api/procurementHub/batches';
 import { FULFILLMENT_ORDER, STATUS_ORDER } from './ItemsTable';
 
 /** The ways to group items; not grouped is null. */

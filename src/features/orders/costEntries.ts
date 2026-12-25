@@ -102,17 +102,21 @@ export function manualRemaining(amount: string, manual: Record<string, string>, 
   return toFixed(left, left.s);
 }
 
+/** Whether an entry has an actual base-currency amount: the field is shown, checked and sent only then. */
+export const hasActual = (settlement: EntryValues['settlement'], currency: string, baseCurrency: string | undefined) =>
+  settlement === 'separate' && currency !== baseCurrency;
+
 /**
  * All client-side checks of the dialog (the server stays authoritative): sign by type, digits of the currency,
  * the base-currency actual amount, the required note and the allocation. `lineIds` are the order's lines (manual mode lists them all).
  */
-export function entryIssues(v: EntryValues, order: Pick<VendorOrder, 'currency' | 'status'>, baseDigits: number, lineIds: string[]): Issue[] {
+export function entryIssues(v: EntryValues, order: Pick<VendorOrder, 'currency' | 'status'>, baseDigits: number, lineIds: string[], baseCurrency?: string): Issue[] {
   const out: Issue[] = [];
-  const { currency } = effective(v, order.currency);
+  const { settlement, currency } = effective(v, order.currency);
   const bad = (path: Issue['path'], message: string) => out.push({ path, message });
   const amountErr = validateAmount(v.amount, rulesFor(v.type, currencyFractionDigits(currency)));
   if (amountErr) bad(['amount'], amountIssue(amountErr));
-  if (v.actual.trim()) {
+  if (hasActual(settlement, currency, baseCurrency) && v.actual.trim()) {
     const e = validateAmount(v.actual, rulesFor(v.type, baseDigits));
     if (e) bad(['actual'], amountIssue(e));
   }
@@ -138,20 +142,22 @@ export function entryIssues(v: EntryValues, order: Pick<VendorOrder, 'currency' 
   return out;
 }
 
-/** The request body for the dialog's values (call after entryIssues returned nothing). */
-export function bodyOf(v: EntryValues, order: Pick<VendorOrder, 'currency'>, baseCurrency: string): CostEntryBody {
+/**
+ * The request body for the dialog's values (call after entryIssues returned nothing). A manual split takes its amounts
+ * from `lineIds`, the order's lines: what was typed for a line that has since gone is not sent.
+ */
+export function bodyOf(v: EntryValues, order: Pick<VendorOrder, 'currency'>, baseCurrency: string, lineIds: string[] = Object.keys(v.manual)): CostEntryBody {
   const { settlement, currency } = effective(v, order.currency);
-  const separate = settlement === 'separate';
   const actual = v.actual.trim();
   let allocation: CostAllocation = { mode: 'all' };
   if (v.mode === 'teams') allocation = { mode: 'teams', teamIds: v.teamIds };
   if (v.mode === 'lines') allocation = { mode: 'lines', lineIds: v.lineIds };
   if (v.mode === 'manual') {
-    allocation = { mode: 'manual', amounts: Object.entries(v.manual).filter(([, a]) => a.trim()).map(([lineId, a]) => ({ lineId, amount: a.trim() })) };
+    allocation = { mode: 'manual', amounts: lineIds.flatMap((lineId) => { const amount = v.manual[lineId]?.trim(); return amount ? [{ lineId, amount }] : []; }) };
   }
   return {
     type: v.type, settlement, currency, amount: v.amount.trim(),
-    actualAmountBase: separate && currency !== baseCurrency && actual ? actual : null,
+    actualAmountBase: hasActual(settlement, currency, baseCurrency) && actual ? actual : null,
     refundMethod: v.type === 'refund' ? v.refundMethod : null,
     allocation, note: v.note.trim(),
   };

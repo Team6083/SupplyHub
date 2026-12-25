@@ -57,7 +57,12 @@
     "whatRequired": "請輸入 SKU 或品名。",
     "countInvalid": "請輸入整數。",
     "atLeastOne": "至少要有一個。",
-    "problemTypeRequired": "請選擇問題類型。"
+    "problemTypeRequired": "請選擇問題類型。",
+    "skuTooLong": "太長：SKU 最多 100 位元組。",
+    "nameTooLong": "太長：品名最多 300 位元組（一個中文字占 3 位元組）。",
+    "problemNoteTooLong": "太長：問題說明最多 1000 位元組（一個中文字占 3 位元組）。",
+    "tooManyLines_one": "共 {{count}} 筆，一箱最多 {{max}} 筆。請移除一些，另外登記一箱。",
+    "tooManyLines_other": "共 {{count}} 筆，一箱最多 {{max}} 筆。請移除一些，另外登記一箱。"
   },
   "candidates": {
     "title": "對應到明細（選填）",
@@ -170,6 +175,12 @@
     "quantity": "數量 {{count}}",
     "skipped": "未帶入（數量不是 1 以上的整數）",
     "skippedLine": "{{label}}：{{quantity}}",
+    "skippedSku": "未帶入（SKU 超過 {{max}} 位元組）",
+    "skippedSplit": "未帶入（沒有記錄各條碼的數量）",
+    "selectAll": "全選",
+    "selectNone": "全不選",
+    "tooMany_one": "加上表單裡的共 {{count}} 筆，一箱最多 {{max}} 筆。請少選一些，其餘另外登記一箱。",
+    "tooMany_other": "加上表單裡的共 {{count}} 筆，一箱最多 {{max}} 筆。請少選一些，其餘另外登記一箱。",
     "nothing": "這份掃描結果沒有可加入的內容。",
     "reopened": "這份掃描結果已不是完成狀態。請選擇其他項目，或先結束該盤點。",
     "inForm": "這份掃描結果已經在表單裡，再次加入會重複計算。",

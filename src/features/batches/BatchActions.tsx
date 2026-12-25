@@ -7,12 +7,14 @@ import { useReferenceRates } from '../../api/procurementHub/vendors';
 import { batchKey } from '../../api/procurementHub/recordKeys';
 import { useLoadLatest, useUnlockOnLeave } from '../../api/useLoadLatest';
 import { unlockConflict } from '../../api/versioned';
-import type { Batch, BatchAction, Item } from '../../api/procurementHub/types';
+import type { BatchItem as Item } from '../../api/procurementHub/batches';
+import type { Batch, BatchAction } from '../../api/procurementHub/types';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { ReasonModal } from '../../components/ReasonModal';
 import { AppDialog, DialogFooter } from '../../components/ui/dialog';
 import { Tooltip } from '@team6083/ui';
 import { availableActions, type Caller } from './rules';
+import { toLocalInput } from './datetime';
 import { DeadlineModal } from './DeadlineModal';
 import { EstimateSummary } from './EstimateSummary';
 
@@ -51,8 +53,15 @@ export function BatchActions({ batch, caller, pendingItems, undecidedItems, item
   if (actions.length === 0 && !leading && !dialog) return null;
   // Closing the dialog releases a conflict lock.
   const close = () => { unlockConflict(batchKey(batch.id)); setDialog(null); setOutside(false); transition.reset(); };
-  const run = (body: { reason?: string; deadline?: string; purchaseOutside?: boolean }) =>
-    active && transition.mutate({ action: active, ...body, version: base.version }, { onSuccess: close });
+  // Opening does not take a deadline that has passed: a new one is asked for.
+  const openPassed = active === 'open' && !!base.deadline && new Date(base.deadline) <= new Date();
+  const run = (body: { reason?: string; deadline?: string; purchaseOutside?: boolean }) => {
+    if (!active) return;
+    const changed = active === 'open' && !!base.deadline && !!body.deadline
+      && toLocalInput(body.deadline) !== toLocalInput(base.deadline) && new Date(body.deadline) > new Date();
+    const onDeadlineSaved = changed ? (saved: Batch) => setDialog((d) => d && { ...d, base: saved }) : undefined;
+    transition.mutate({ action: active, ...body, version: base.version, onDeadlineSaved }, { onSuccess: close });
+  };
   // Undoing a cancellation of a collecting batch needs a new deadline when the old one has passed.
   const uncancelNeedsDeadline = active === 'uncancel' && base.statusBeforeCancel === 'collecting' && (!base.deadline || new Date(base.deadline) <= new Date());
   const needsDeadline = active === 'open' || active === 'reopen' || uncancelNeedsDeadline;
@@ -110,8 +119,8 @@ export function BatchActions({ batch, caller, pendingItems, undecidedItems, item
         <DeadlineModal
           open
           title={t(`actions.${active}`)}
-          required={active !== 'open' || !base.deadline}
-          initial={base.deadline}
+          required={active !== 'open' || !base.deadline || openPassed}
+          initial={openPassed ? null : base.deadline}
           revision={base.version}
           {...latestProps}
           reasonLabel={active === 'uncancel' ? t('common:undo.reason') : undefined}

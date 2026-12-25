@@ -3,5 +3,6 @@ import { VendorOrderView } from '../features/orders/VendorOrderView';
 
 export function VendorOrderPage() {
   const { id } = useParams();
-  return <VendorOrderView id={id ?? ''} />;
+  // Keyed: nothing typed for, or remembered about, one order carries over to another.
+  return <VendorOrderView key={id} id={id ?? ''} />;
 }

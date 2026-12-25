@@ -86,7 +86,7 @@ describe('ReceivingPage after someone else changed a problem', () => {
 
 describe('ReceivingPage closing a short line', () => {
   it("sends the order's version; after a conflict it locks, keeps the reason, and after Load latest sends the new one", async () => {
-    const line = { id: 'vol1', vendorOrderId: 'vo1', vendorOrderNumber: 12, lineNo: 1, name: 'Motor', receivedQuantity: 1, expectedQuantity: 3 };
+    const line = { id: 'vol1', vendorOrderId: 'vo1', vendorOrderNumber: 12, lineNo: 1, name: 'Motor', receivedQuantity: 1, expectedQuantity: 3, vendorOrderVersion: 3 };
     const server = { version: 3 };
     const order = () => ({ id: 'vo1', version: server.version, lines: [line] });
     const router = createMemoryRouter([{ path: '/receiving', element: <ReceivingPage /> }], { initialEntries: ['/receiving'] });
@@ -109,5 +109,29 @@ describe('ReceivingPage closing a short line', () => {
     server.version = 7;
     await conflictThenLoadLatest(dialog, 'Close line', reason);
     expect(writes(calls)).toEqual(['"3"', '"7"']);
+  });
+
+  it('sends the version of the row the user decided on, not of the order as it is when clicking', async () => {
+    const line = { id: 'vol1', vendorOrderId: 'vo1', vendorOrderNumber: 12, lineNo: 1, name: 'Motor', receivedQuantity: 1, expectedQuantity: 3, vendorOrderVersion: 3 };
+    const order = { id: 'vo1', version: 7, lines: [line] };
+    const router = createMemoryRouter([{ path: '/receiving', element: <ReceivingPage /> }], { initialEntries: ['/receiving'] });
+    const { calls } = renderWithHub(<RouterProvider router={router} />, {
+      'GET /me': me({ isPurchaser: true }),
+      'GET /meta': { build: { version: null, commit: null, builtAt: null }, baseCurrency: 'TWD', supportedCurrencies: ['TWD'], lookupEnabled: false, emailEnabled: false },
+      'GET /delivery-lines': { items: [] },
+      'GET /problems': { items: [] },
+      'GET /vendor-order-lines': { items: [line] },
+      'GET /vendor-orders/vo1': order,
+      'POST /vendor-order-lines/vol1/close': apiError(412, 'version_conflict'),
+    });
+    await screen.findByRole('link', { name: 'VO-12 #1 Motor' });
+    await openRowMenu(rowWith('Motor'));
+    await chooseMenuItem('Close the missing quantity');
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Reason', { exact: false }), { target: { value: 'Gone' } });
+    fireEvent.click(button(dialog, 'Close line'));
+    await within(dialog).findByRole('button', { name: 'Load latest' });
+    expect(writes(calls)).toEqual(['"3"']);
+    expect(calls.some((c) => c.path === '/vendor-orders/vo1')).toBe(false);
   });
 });

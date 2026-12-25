@@ -1,7 +1,8 @@
 import { Box, Button } from '@chakra-ui/react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Batch, Item } from '../../api/procurementHub/types';
+import type { BatchItem as Item } from '../../api/procurementHub/batches';
+import type { Batch } from '../../api/procurementHub/types';
 import { canReview, type Caller } from './rules';
 
 interface Props {

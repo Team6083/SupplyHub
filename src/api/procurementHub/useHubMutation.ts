@@ -1,6 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useGuardedMutation } from '../useGuardedMutation';
-import { isVersionConflict } from '../versioned';
 import { invalidateHub } from './cache';
 
 interface Options<TVars, TData> {
@@ -10,9 +9,10 @@ interface Options<TVars, TData> {
 }
 
 /**
- * useGuardedMutation for every write of this backend: after a successful write, and after a version conflict (what
- * is on screen is stale), its queries are refetched. Forms keep their input and the version they were opened with
- * until Load latest (useLoadLatest); nothing is resent automatically.
+ * useGuardedMutation for every write of this backend: after every write, failed ones included, its queries are
+ * refetched (a failure can mean what is on screen is stale, and a write of several requests may have half happened).
+ * Forms keep their input and the version they were opened with until Load latest (useLoadLatest); nothing is resent
+ * automatically.
  */
 export function useHubMutation<TVars, TData = unknown>(o: Options<TVars, TData>) {
   const qc = useQueryClient();
@@ -21,7 +21,7 @@ export function useHubMutation<TVars, TData = unknown>(o: Options<TVars, TData>)
       try {
         return await o.mutationFn(vars);
       } catch (err) {
-        if (isVersionConflict(err)) void invalidateHub(qc);
+        void invalidateHub(qc);
         throw err;
       }
     },

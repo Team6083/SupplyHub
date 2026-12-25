@@ -59,7 +59,9 @@
     "conflictsNotice_other": "{{count}} companies were not imported because a vendor already uses their name or an alias.",
     "conflictsReview": "Review",
     "linkedToast": "Vendor linked.",
-    "empty": "No vendors yet"
+    "empty": "No vendors yet",
+    "gone": "This vendor no longer exists.",
+    "linkedElsewhere": "{{name}} is already linked to another company."
   },
   "rates": {
     "title": "Reference rates",

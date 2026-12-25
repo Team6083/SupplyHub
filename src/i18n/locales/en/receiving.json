@@ -57,7 +57,12 @@
     "whatRequired": "Enter a SKU or a name.",
     "countInvalid": "Enter a whole number.",
     "atLeastOne": "At least one unit.",
-    "problemTypeRequired": "Choose what is wrong."
+    "problemTypeRequired": "Choose what is wrong.",
+    "skuTooLong": "Too long: a SKU takes at most 100 bytes.",
+    "nameTooLong": "Too long: a name takes at most 300 bytes.",
+    "problemNoteTooLong": "Too long: the details take at most 1000 bytes.",
+    "tooManyLines_one": "{{count}} line; one box takes at most {{max}}. Remove some and register them as another delivery.",
+    "tooManyLines_other": "{{count}} lines; one box takes at most {{max}}. Remove some and register them as another delivery."
   },
   "candidates": {
     "title": "Match to an order line (optional)",
@@ -170,6 +175,12 @@
     "quantity": "Quantity {{count}}",
     "skipped": "Left out, not a whole number of at least 1",
     "skippedLine": "{{label}}: {{quantity}}",
+    "skippedSku": "Left out, the SKU is longer than {{max}} bytes",
+    "skippedSplit": "Left out, how many of each barcode was not recorded",
+    "selectAll": "Select all",
+    "selectNone": "Select none",
+    "tooMany_one": "{{count}} line with what is in the form; one box takes at most {{max}}. Choose fewer and register the rest as another delivery.",
+    "tooMany_other": "{{count}} lines with what is in the form; one box takes at most {{max}}. Choose fewer and register the rest as another delivery.",
     "nothing": "These scan results have nothing to add.",
     "reopened": "These scan results are no longer finished. Choose another, or close the count first.",
     "inForm": "These scan results are already in this form. Adding them again counts them twice.",

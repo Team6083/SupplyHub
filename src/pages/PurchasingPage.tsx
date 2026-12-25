@@ -156,11 +156,12 @@ export function PurchasingPage() {
         <SendToOrderModal
           open items={selected} vendorId={selectedGroup?.vendorId ?? ''} otherTeamCount={selectedGroup?.teamIds.length ?? 0}
           onClose={() => setSending(false)}
+          onAdded={(id) => setPicked((cur) => cur.filter((x) => x !== id))}
           onDone={(id) => { setSending(false); setPicked([]); setViewing(id); }}
         />
       )}
       <AppDialog open={!!viewing} onClose={() => setViewing(null)} size="xl" title={t('queue.orderDialog')}>
-        <Dialog.Body>{viewing && <VendorOrderView id={viewing} embedded />}</Dialog.Body>
+        <Dialog.Body>{viewing && <VendorOrderView key={viewing} id={viewing} embedded />}</Dialog.Body>
       </AppDialog>
       <ReasonModal
         open={!!marking} danger title={marking && skipsRemaining(marking) ? t('queue.skipRemaining') : t('queue.unpurchasable')}

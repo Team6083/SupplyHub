@@ -5,7 +5,8 @@ import { Alert, Card, Link, Stack, Text } from '@chakra-ui/react';
 import { DataTable, EmptyState, type DataColumn } from '@team6083/ui';
 import { useTranslation } from 'react-i18next';
 import { LuShoppingCart } from 'react-icons/lu';
-import type { Batch, ItemWithLines } from '../../api/procurementHub/types';
+import type { BatchItemWithLines as ItemWithLines } from '../../api/procurementHub/batches';
+import type { Batch } from '../../api/procurementHub/types';
 import { useBaseCurrency } from '../../api/procurementHub/meta';
 import { formatMoney } from '../money';
 import { RouteAnchor } from '../../components/RouteLinks';
@@ -32,9 +33,9 @@ export function PurchasingTab({ batch, items }: { batch: Batch; items: ItemWithL
       </>
     ) },
     { key: 'fulfillment', header: t('item.fulfillment'), cell: (i) => (i.fulfillment ? <FulfillmentBadge value={i.fulfillment} /> : '—') },
-    { key: 'ordered', header: t('purchasingTab.ordered'), numeric: true, cell: (i) => `${i.orderedQuantity} / ${i.quantity}` },
-    { key: 'received', header: t('purchasingTab.received'), numeric: true, cell: (i) => i.receivedQuantity },
-    { key: 'toPurchase', header: t('purchasingTab.toPurchase'), numeric: true, cell: (i) => i.toPurchaseQuantity },
+    { key: 'ordered', header: t('purchasingTab.ordered'), numeric: true, cell: (i) => `${i.orderedQuantity ?? '—'} / ${i.quantity}` },
+    { key: 'received', header: t('purchasingTab.received'), numeric: true, cell: (i) => i.receivedQuantity ?? '—' },
+    { key: 'toPurchase', header: t('purchasingTab.toPurchase'), numeric: true, cell: (i) => i.toPurchaseQuantity ?? '—' },
     {
       key: 'orders', header: t('purchasingTab.orders'),
       cell: (i) => (i.lines.length === 0 ? '—' : (

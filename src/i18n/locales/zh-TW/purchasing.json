@@ -76,9 +76,20 @@
       "accounting": "帳務",
       "costEntries": "費用與調整",
       "receivedQuantity": "已收數量",
-      "costEntry": "費用與調整"
+      "costEntry": "費用與調整",
+      "type": "類型",
+      "settlement": "付款方式",
+      "amount": "金額",
+      "actualAmountBase": "實際金額",
+      "refundMethod": "退款方式",
+      "allocation": "分給",
+      "note": "備註"
     },
-    "ownersChanged": "負責人已變更"
+    "ownersChanged": "負責人已變更",
+    "changed": "{{field}}已變更",
+    "splitsReset": "費用分配已改為全部明細",
+    "pricesCleared": "已清除單價",
+    "accountingUpdated": "帳務已更新"
   },
   "breakdown": {
     "title": "金額如何計算",
@@ -167,7 +178,9 @@
     "unplace": "撤銷已下單",
     "unplaceHelp": "訂單會回到草稿。要先撤銷到貨、問題、結案、退款與補款。",
     "uncancel": "撤銷取消",
-    "uncancelHelp": "品項仍可下單時，訂單會回到草稿。"
+    "uncancelHelp": "品項仍可下單時，訂單會回到草稿。",
+    "placeBlockedPrice": "有單價尚未儲存。請先儲存或還原，再按「已下單」。",
+    "placeBlockedDetails": "訂單資料有尚未儲存的變更。請先儲存，再按「已下單」。"
   },
   "list": {
     "onlyEnded": "本頁只有已結束的訂單",
@@ -226,7 +239,8 @@
     "addTo": "加入 VO-{{number}}（{{count}} 筆）",
     "defaultCurrency": "廠商預設 {{currency}}",
     "create": "建立訂單",
-    "add": "加入訂單"
+    "add": "加入訂單",
+    "notAdded": "未加入：{{names}}"
   },
   "refundInput": {
     "currency": "退款幣別",

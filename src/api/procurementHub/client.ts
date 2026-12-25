@@ -2,9 +2,13 @@ import { createApiClient, sendJson, type ApiClient, type SharedAuth } from '../c
 import { recordBuild } from '../builds';
 import { setProcurementHubClient } from './mutator';
 
-/** The procurement-hub client: its own base URL (config.apis.procurementHub) over the shared token and renewal. */
+/**
+ * The procurement-hub client: its own base URL (config.apis.procurementHub) over the shared token and renewal. The
+ * backend is optional: when it refuses even a renewed token (the audience is missing, for one), no new sign-in is
+ * started and only the request fails.
+ */
 export function createProcurementHubClient(baseUrl: string, auth: SharedAuth & { fetchImpl?: typeof fetch }) {
-  const client = createApiClient({ ...auth, baseUrl, onResponse: (res) => recordBuild('procurementHub', res) });
+  const client = createApiClient({ ...auth, signInOnRefusedToken: false, baseUrl, onResponse: (res) => recordBuild('procurementHub', res) });
   setProcurementHubClient(client);
   return client;
 }

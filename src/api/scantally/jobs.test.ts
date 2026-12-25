@@ -48,7 +48,7 @@ describe('fetchClosedJobs', () => {
 });
 
 describe('a refused token', () => {
-  const refused = () => json(401, { error: { code: 'unauthorized', message: 'x' } });
+  const refused = () => json(401, { error: { code: 'unauthenticated', message: 'x' } });
 
   it.each([undefined, 'new-token'])('is renewed once (renewal gives %s), then fails without starting a sign-in', async (renewed) => {
     const { renew, onAuthFailure } = setup(refused, renewed);

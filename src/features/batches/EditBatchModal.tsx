@@ -48,7 +48,13 @@ function patchBody(b: Batch, v: EditForm): PatchBatchRequest {
   return body;
 }
 
-function Inner({ batch, members, onClose }: { batch: Batch; members: TeamMember[]; onClose: () => void }) {
+interface Team {
+  members: TeamMember[];
+  membersLoaded: boolean;
+  nameOf: (userId: string) => string;
+}
+
+function Inner({ batch, members, membersLoaded, nameOf, onClose }: Team & { batch: Batch; onClose: () => void }) {
   const { t } = useTranslation('batches');
   const patch = usePatchBatch(batch.id);
   const assign = useSetAssignments(batch.id);
@@ -71,8 +77,14 @@ function Inner({ batch, members, onClose }: { batch: Batch; members: TeamMember[
   );
   const fieldError = useFieldError();
   const err = form.formState.errors;
-  const options = members.map((m) => ({ value: m.userId, label: m.displayName || m.username }));
-  const purchaserOptions = (purchasers.data ?? []).map((u) => ({ value: u.id, label: u.displayName || u.username }));
+  // Assigned people who can no longer be chosen are listed too: the server refuses them until they are unticked.
+  const withAssigned = (offered: { value: string; label: string }[], assigned: string[], loaded: boolean) => [
+    ...offered,
+    ...(loaded ? assigned.filter((id) => !offered.some((o) => o.value === id)) : [])
+      .map((id) => ({ value: id, label: t('assignments.notEligible', { name: nameOf(id) }) })),
+  ];
+  const options = withAssigned(members.map((m) => ({ value: m.userId, label: m.displayName || m.username })), base.assignments.approvers, membersLoaded);
+  const purchaserOptions = withAssigned((purchasers.data ?? []).map((u) => ({ value: u.id, label: u.displayName || u.username })), base.assignments.purchasers, !!purchasers.data);
   const error = patch.error ?? assign.error;
 
   const submit = form.handleSubmit(async (v) => {
@@ -214,15 +226,16 @@ function DraftInner({ batch, onClose }: { batch: Batch; onClose: () => void }) {
 }
 
 /** Which form is open is fixed when the dialog opens, so a refetch never swaps it under the user's input. */
-function Content({ batch, members, onClose }: { batch: Batch; members: TeamMember[]; onClose: () => void }) {
+function Content({ batch, onClose, ...team }: Team & { batch: Batch; onClose: () => void }) {
   const [draft] = useState(batch.status === 'proposal_draft');
-  return draft ? <DraftInner batch={batch} onClose={onClose} /> : <Inner batch={batch} members={members} onClose={onClose} />;
+  // Only an open dialog releases the lock when it goes: another dialog may hold the batch in conflict.
+  useUnlockOnLeave(batchKey(batch.id));
+  return draft ? <DraftInner batch={batch} onClose={onClose} /> : <Inner batch={batch} {...team} onClose={onClose} />;
 }
 
 /** Edit details and assignments; the assignee pickers only offer team members. A proposal draft offers title and description only. */
-export function EditBatchModal({ open, batch, members, onClose }: { open: boolean; batch: Batch; members: TeamMember[]; onClose: () => void }) {
+export function EditBatchModal({ open, batch, onClose, ...team }: Team & { open: boolean; batch: Batch; onClose: () => void }) {
   const { t } = useTranslation('batches');
-  useUnlockOnLeave(batchKey(batch.id));
   // Closing the dialog releases a conflict lock.
   const close = () => {
     unlockConflict(batchKey(batch.id));
@@ -230,7 +243,7 @@ export function EditBatchModal({ open, batch, members, onClose }: { open: boolea
   };
   return (
     <AppDialog open={open} onClose={close} title={t('edit.title')}>
-      <Content batch={batch} members={members} onClose={close} />
+      <Content batch={batch} {...team} onClose={close} />
     </AppDialog>
   );
 }

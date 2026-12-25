@@ -41,16 +41,22 @@ const VendorOrderPage = lazyPage(() => import('./pages/VendorOrderPage').then((m
 const VendorOrdersPage = lazyPage(() => import('./pages/VendorOrdersPage').then((m) => m.VendorOrdersPage));
 const VendorsPage = lazyPage(() => import('./pages/VendorsPage').then((m) => m.VendorsPage));
 
-/** `/`: the home page (my tasks and teams) for those purchasing grants; the parts list for everyone else. */
+/**
+ * `/`: the home page (my tasks and teams) for those purchasing grants; the parts list for everyone else. When
+ * purchasing fails, the parts list too if the catalog grants the user, otherwise the error with a retry.
+ */
 function HomeRoute() {
   const { t } = useTranslation();
   const access = useBackendAccess('procurementHub');
+  const catalog = useBackendAccess('partbook');
   switch (access.status) {
     case 'pending':
       return <PageSkeleton />;
     case 'denied':
       return <Navigate to={paths.parts} replace />;
     case 'error':
+      if (catalog.status === 'pending') return <PageSkeleton />;
+      if (catalog.status === 'granted') return <Navigate to={paths.parts} replace />;
       return (
         <Stack gap="3">
           <ErrorAlert error={access.error} />

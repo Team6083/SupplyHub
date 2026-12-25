@@ -22,6 +22,20 @@ export function allocate(slots: Slot[], good: number, problem: number): { matche
   return { matches, left: good + problem };
 }
 
+/**
+ * allocate for all lines of one box, in order: what earlier lines take of a vendor order line is no longer there for
+ * later ones (two lines can pick the same one, for instance with SKUs that differ only in case).
+ */
+export function allocateBox(lines: { chosen: Slot[]; good: number; problem: number }[]): { matches: MatchRequest[]; left: number }[] {
+  const taken = new Map<string, number>();
+  return lines.map(({ chosen, good, problem }) => {
+    const free = chosen.map((s) => ({ ...s, capacity: s.capacity - (taken.get(s.vendorOrderLineId) ?? 0) }));
+    const result = allocate(free, good, problem);
+    for (const m of result.matches) taken.set(m.vendorOrderLineId, (taken.get(m.vendorOrderLineId) ?? 0) + m.goodQuantity + m.problemQuantity);
+    return result;
+  });
+}
+
 /** A quantity input's value as a whole number of at least 0, or null when it is not one. */
 export function parseCount(v: string): number | null {
   const s = v.trim();

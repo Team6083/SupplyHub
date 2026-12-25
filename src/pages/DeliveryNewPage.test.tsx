@@ -163,15 +163,15 @@ describe('new delivery draft', () => {
   });
 
   it('prunes stale picks on several lines in the same render', async () => {
-    const line = { sku: 'SRV-1', name: '', good: '5', problem: '0', problemType: '', problemNote: '', chosen: [{ vendorOrderLineId: 'gone', capacity: 4 }, { vendorOrderLineId: 'vol1', capacity: 9 }] };
-    localStorage.setItem(draftKey('u1'), storedDraft({ lines: [line, line] }));
-    const { calls } = open({ 'GET /purchasing/match-candidates': { items: [candidate()] } });
+    const line = (id: string) => ({ sku: 'SRV-1', name: '', good: '5', problem: '0', problemType: '', problemNote: '', chosen: [{ vendorOrderLineId: 'gone', capacity: 4 }, { vendorOrderLineId: id, capacity: 9 }] });
+    localStorage.setItem(draftKey('u1'), storedDraft({ lines: [line('vol1'), line('vol2')] }));
+    const { calls } = open({ 'GET /purchasing/match-candidates': { items: [candidate(), candidate({ vendorOrderLineId: 'vol2', lineNo: 2 })] } });
     await waitFor(() => expect(screen.getAllByText('Gets 3 good, 0 with a problem')).toHaveLength(2));
     fireEvent.click(screen.getByRole('button', { name: 'Save box' }));
     await screen.findByText('Delivery page');
     const body = calls.find((c) => c.method === 'POST')?.body as { lines: { matches?: unknown[] }[] };
-    const only = [{ vendorOrderLineId: 'vol1', goodQuantity: 3, problemQuantity: 0 }];
-    expect(body.lines.map((l) => l.matches)).toEqual([only, only]);
+    const only = (vendorOrderLineId: string) => [{ vendorOrderLineId, goodQuantity: 3, problemQuantity: 0 }];
+    expect(body.lines.map((l) => l.matches)).toEqual([only('vol1'), only('vol2')]);
   });
 
   it('writes at once when the page is hidden or left, while still mounted', async () => {
@@ -185,5 +185,52 @@ describe('new delivery draft', () => {
     type(await source(), 'Pagehide');
     window.dispatchEvent(new Event('pagehide'));
     expect(localStorage.getItem(draftKey('u1'))).toContain('Pagehide');
+  });
+});
+
+describe('new delivery limits', () => {
+  const draftLine = (over: Record<string, unknown>) => ({ sku: '', name: 'x', good: '1', problem: '0', problemType: '', problemNote: '', chosen: [], ...over });
+  const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save box' }));
+
+  it('says at the line which field is over the size the server takes, counted in bytes', async () => {
+    localStorage.setItem(draftKey('u1'), storedDraft({
+      lines: [draftLine({ sku: 'S'.repeat(101) }), draftLine({ name: '馬'.repeat(101) }), draftLine({ problem: '1', problemType: 'damaged', problemNote: 'n'.repeat(1001) })],
+    }));
+    const { calls } = open();
+    await source();
+    save();
+    const at = (n: number) => within(screen.getByRole('region', { name: `Line ${n}` }));
+    expect(at(1).getByText(/at most 100 bytes/)).toBeTruthy();
+    expect(at(2).getByText(/at most 300 bytes/)).toBeTruthy();
+    expect(at(3).getByText(/at most 1000 bytes/)).toBeTruthy();
+    expect(calls.some((c) => c.method === 'POST')).toBe(false);
+  });
+
+  it('refuses more than 200 lines and says how many there are', async () => {
+    localStorage.setItem(draftKey('u1'), storedDraft({ lines: Array.from({ length: 201 }, () => draftLine({})) }));
+    const { calls } = open();
+    await source();
+    expect(screen.getByText(/201 lines/)).toBeTruthy();
+    save();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(calls.some((c) => c.method === 'POST')).toBe(false);
+  }, 60_000);
+});
+
+describe('two box lines for one order line', () => {
+  it('give the second only what the first left, on screen and in the save', async () => {
+    const chosen = [{ vendorOrderLineId: 'vol1', capacity: 3 }];
+    const draftLine = (sku: string) => ({ sku, name: '', good: '2', problem: '0', problemType: '', problemNote: '', chosen });
+    localStorage.setItem(draftKey('u1'), storedDraft({ lines: [draftLine('SRV-1'), draftLine('srv-1')] }));
+    const { calls } = open({ 'GET /purchasing/match-candidates': { items: [candidate()] } });
+    await source();
+    const at = (n: number) => within(screen.getByRole('region', { name: `Line ${n}` }));
+    await waitFor(() => expect(at(2).getByText('Gets 1 good, 0 with a problem')).toBeTruthy());
+    expect(at(1).getByText('Gets 2 good, 0 with a problem')).toBeTruthy();
+    expect(at(2).getByText(/1 more than the chosen lines lack/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save box' }));
+    await screen.findByText('Delivery page');
+    const body = calls.find((c) => c.method === 'POST')?.body as { lines: { matches: { goodQuantity: number }[] }[] };
+    expect(body.lines.map((l) => l.matches.map((m) => m.goodQuantity))).toEqual([[2], [1]]);
   });
 });

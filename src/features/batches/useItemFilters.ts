@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Batch, Item } from '../../api/procurementHub/types';
+import type { BatchItem as Item } from '../../api/procurementHub/batches';
+import type { Batch } from '../../api/procurementHub/types';
 import { TO_PURCHASE, filterItems, type ItemFilters } from './filters';
 import { canReview, inPurchasing, type Caller } from './rules';
 
@@ -22,7 +23,7 @@ export function useItemFilters(batch: Batch, caller: Caller, items: Item[]) {
   const defaultStatus = canReview(batch, caller) ? ['pending', 'returned'] : caller.isPurchaser && inPurchasing(batch) ? [TO_PURCHASE] : [];
   const chosenKey = `${batch.status}:${defaultStatus.join(',')}`;
   const availableStatuses = [
-    ...(items.some((i) => i.status === 'approved' && i.toPurchaseQuantity > 0) ? [TO_PURCHASE] : []),
+    ...(items.some((i) => i.status === 'approved' && (i.toPurchaseQuantity ?? 0) > 0) ? [TO_PURCHASE] : []),
     ...distinct(items.map((i) => i.status)),
   ];
   // The default applies only when some item has that status; otherwise the list would be empty while the select shows "All".

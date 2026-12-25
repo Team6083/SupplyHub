@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Alert, Button, Dialog, HStack, Stack, Text } from '@chakra-ui/react';
+import { toaster } from '@team6083/ui';
 import { LuLink } from 'react-icons/lu';
 
 import type { PartbookNameConflictItem, Vendor } from '../../api/procurementHub/types';
@@ -19,7 +20,11 @@ function ConflictRow({ item, vendors }: { item: PartbookNameConflictItem; vendor
   const target = vendors?.find((v) => v.id === item.vendorId);
   // Linking writes the vendor, so a conflict is that vendor's: Load latest refetches it before linking again.
   const key = vendorKey(item.vendorId);
-  const { locked, loading, loadLatest } = useLoadLatest(key, useReloadVendor(item.vendorId), () => undefined, linker.reset);
+  const { locked, loading, loadLatest } = useLoadLatest(key, useReloadVendor(item.vendorId), ({ vendor }) => {
+    if (!vendor) toaster.info({ title: t('vendors.gone') });
+  }, linker.reset);
+  // Linking would move the vendor away from the company it has.
+  const taken = !!target?.partbookCompanyId && target.partbookCompanyId !== item.id;
   useUnlockOnLeave(key);
   return (
     <Stack gap="2" borderWidth="1px" rounded="l2" p="3">
@@ -29,10 +34,11 @@ function ConflictRow({ item, vendors }: { item: PartbookNameConflictItem; vendor
           {item.website && <Text fontSize="sm" color="fg.muted" overflowWrap="anywhere">{item.website}</Text>}
           <Text fontSize="sm" color="fg.muted">{t('vendors.nameTaken', { name: item.vendorName })}</Text>
         </Stack>
-        <Button size="sm" colorPalette="brand" disabled={!target || locked} loading={linker.isPending} onClick={() => target && linker.link(target)}>
+        <Button size="sm" colorPalette="brand" disabled={!target || taken || locked} loading={linker.isPending} onClick={() => target && linker.link(target)}>
           <LuLink />{t('vendors.linkTo', { name: item.vendorName })}
         </Button>
       </HStack>
+      {taken && <Text fontSize="sm" color="fg.warning">{t('vendors.linkedElsewhere', { name: item.vendorName })}</Text>}
       <ErrorAlert error={linker.error} locked={locked} onLoadLatest={() => void loadLatest()} loadingLatest={loading} />
     </Stack>
   );

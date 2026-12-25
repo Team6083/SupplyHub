@@ -1,13 +1,14 @@
 import { Alert, Badge, Button, Card, CloseButton, HStack, Stack, Text } from '@chakra-ui/react';
 import { FilterMultiSelect, FilterSelect } from '../../components/FilterSelect';
-import { EmptyState, FilterBar, SelectionBar } from '@team6083/ui';
+import { EmptyState, FilterBar, SelectionBar, toaster } from '@team6083/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuPackageOpen, LuPlus, LuSearchX } from 'react-icons/lu';
 import { useDeleteItem, useItemAction, useReloadItems, useReview } from '../../api/procurementHub/batches';
 import { useMeta } from '../../api/procurementHub/meta';
 import { useReferenceRates } from '../../api/procurementHub/vendors';
-import type { Batch, Item, Team } from '../../api/procurementHub/types';
+import type { BatchItem as Item } from '../../api/procurementHub/batches';
+import type { Batch, Team } from '../../api/procurementHub/types';
 import { batchKey, itemKey, reviewKey } from '../../api/procurementHub/recordKeys';
 import { useLoadLatest } from '../../api/useLoadLatest';
 import { isVersionConflict, unlockConflict, useConflictLockedKeys } from '../../api/versioned';
@@ -114,8 +115,17 @@ export function ItemsTab({ batch, team, caller, items, nameOf, defaultSubgroupId
   const target = dialog && dialog.kind !== 'decide' ? dialog.item : null;
   const itemLatest = useLoadLatest(
     itemKey(target?.id ?? ''),
-    async () => (await reloadItems())?.find((i) => i.id === target?.id),
-    (latest) => setDialog((d) => (d && d.kind !== 'decide' && d.item.id === latest.id ? { ...d, item: latest } : d)),
+    async () => {
+      const list = await reloadItems();
+      return list && { item: list.find((i) => i.id === target?.id) };
+    },
+    ({ item: latest }) => {
+      if (!latest) {
+        toaster.info({ title: t('item.gone') });
+        return setDialog(null);
+      }
+      setDialog((d) => (d && d.kind !== 'decide' && d.item.id === latest.id ? { ...d, item: latest } : d));
+    },
     () => {
       action.reset();
       remove.reset();

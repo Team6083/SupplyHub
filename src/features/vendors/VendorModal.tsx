@@ -47,7 +47,11 @@ function Inner({ vendor, onClose }: { vendor: Vendor | null; onClose: () => void
   const { locked, loading, loadLatest } = useLoadLatest(
     vendorKey(vendor?.id ?? ''),
     reload,
-    (latest) => {
+    ({ vendor: latest }) => {
+      if (!latest) {
+        toaster.info({ title: t('vendors.gone') });
+        return onClose();
+      }
       setBase(latest);
       form.reset(toForm(latest));
     },

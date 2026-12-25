@@ -58,7 +58,9 @@
     "conflictsNotice": "有 {{count}} 間公司的名稱或別名已被現有廠商使用，因此未匯入。",
     "conflictsReview": "檢視",
     "linkedToast": "已連結廠商。",
-    "empty": "還沒有廠商"
+    "empty": "還沒有廠商",
+    "gone": "這個廠商已不存在。",
+    "linkedElsewhere": "{{name}} 已連結到另一家公司。"
   },
   "rates": {
     "title": "參考匯率",

@@ -147,12 +147,15 @@ export function useCreateDelivery(onSuccess?: (d: Delivery) => void) {
 }
 
 /** A write on a delivery or one of its lines: `version` is the delivery's version in the data the user acted on. */
-function useDeliveryMutation<TVars>(deliveryId: string, call: (api: Requests, vars: TVars, headers: { 'If-Match': string }) => Promise<Delivery>) {
+function useDeliveryMutation<TVars>(
+  deliveryId: string,
+  call: (api: Requests, vars: TVars, headers: { 'If-Match': string }, wrote: (result: Delivery) => void) => Promise<Delivery>,
+) {
   const api = useHubApi();
   const qc = useQueryClient();
   return useHubMutation<TVars & { version: number }, Delivery>({
     mutationFn: async ({ version, ...vars }) => {
-      const delivery = await writeVersioned(deliveryKey(deliveryId), version, (headers) => call(api, vars as TVars, headers));
+      const delivery = await writeVersioned(deliveryKey(deliveryId), version, (headers, wrote) => call(api, vars as TVars, headers, wrote));
       qc.setQueryData(keys.delivery(deliveryId), delivery);
       return delivery;
     },
@@ -164,8 +167,10 @@ function useDeliveryMutation<TVars>(deliveryId: string, call: (api: Requests, va
  * that reason (the over-delivery shortcut), using the version the first write returned.
  */
 export const useSetMatches = (deliveryId: string) =>
-  useDeliveryMutation<{ lineId: string; matches: MatchRequest[]; markRest?: string }>(deliveryId, async (api, { lineId, matches, markRest }, headers) => {
+  useDeliveryMutation<{ lineId: string; matches: MatchRequest[]; markRest?: string }>(deliveryId, async (api, { lineId, matches, markRest }, headers, wrote) => {
     const d = await api.put<Delivery>(`/delivery-lines/${lineId}/matches`, { matches }, { headers });
+    // The matches are saved even if the next request fails: a retry starts from this version.
+    wrote(d);
     const line = d.lines.find((l) => l.id === lineId);
     if (!markRest || !line || (line.matchState !== 'unmatched' && line.matchState !== 'partial')) return d;
     return api.post<Delivery>(`/delivery-lines/${lineId}/no-match`, { reason: markRest }, { headers: ifMatch(d.version) });

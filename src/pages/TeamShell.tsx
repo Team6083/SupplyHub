@@ -3,6 +3,7 @@ import { useParams } from 'react-router';
 import { useTeam, useTeams } from '../api/procurementHub/teams';
 import { isFullTeam } from '../api/procurementHub/types';
 import { usePurchasingRoles } from '../auth/usePurchasingRoles';
+import { ErrorAlert } from '../components/ErrorAlert';
 import { PageSkeleton } from '../components/PageStates';
 import { LoadError } from '../auth/PurchasingGate';
 import { NotFound } from './NotFound';
@@ -24,9 +25,10 @@ export function TeamShell() {
   const team = useTeam(teamId);
 
   if (teams.isPending || (teamId && team.isPending)) return <PageSkeleton />;
-  if (teams.error) return <LoadError error={teams.error} />;
+  // A failed refetch keeps the section (and what is typed in it) on the data already loaded.
+  if (!teams.data) return <LoadError error={teams.error} />;
   if (!teamId) return <NotFound />;
-  if (team.error || !team.data) return <LoadError error={team.error} />;
+  if (!team.data) return <LoadError error={team.error} />;
 
   const data = team.data;
   const full = isFullTeam(data) ? data : undefined;
@@ -45,6 +47,7 @@ export function TeamShell() {
 
   return (
     <TeamContext.Provider value={{ teamId, slug, team: data, full, canAdmin, isMember: member }}>
+      {(teams.error || team.error) && <ErrorAlert error={teams.error ?? team.error} />}
       <SectionLayout keepTitle title={data.name} badge={data.archived && <StatusBadge tone="neutral">{t('team.archived')}</StatusBadge>} tabs={tabs} />
     </TeamContext.Provider>
   );

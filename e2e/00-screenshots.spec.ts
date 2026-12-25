@@ -331,7 +331,7 @@ const PARCEL_COUNT: StubJob = {
     { lineType: 'sku', sku: 'AF-BRG-8F', displayName: 'Flanged bearing 8 mm', location: 'B-3', barcode: '4006381333931', quantity: 4 },
     { lineType: 'sku', sku: 'DP-M2212', displayName: 'Brushless motor 2212', location: 'A-1', barcode: '012345678905', quantity: 6 },
     { lineType: 'unknown', barcode: '4901234567894', location: 'A-2', quantity: 2 },
-    { lineType: 'sku', sku: 'WIRE-18AWG', displayName: 'Silicone wire 18 AWG', location: 'A-2', barcode: '4901234567000', quantity: 1.5 },
+    { lineType: 'sku', sku: 'WIRE-18AWG', displayName: 'Silicone wire 18 AWG', location: 'A-2', barcode: '4901234567000', quantity: 0 },
   ],
 };
 

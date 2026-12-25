@@ -59,7 +59,7 @@ procurement-hub is configured with, for example, `ADMIN_ROLES=procurement-hub-ap
 - `CORS_ALLOWED_ORIGINS=https://app.example.org` and `FRONTEND_URL=https://app.example.org` (links it builds; SupplyHub uses the same paths).
 - `PARTBOOK_URL`, if set, must point at the same partbook as SupplyHub's `apis.partbook`: a vendor is linked to a company by its partbook id, and the company page shows the linked vendor.
 
-A user without an allowed role gets `403 missing_role`; the purchasing entries and sections are then absent. Details are in procurement-hub's own `docs/keycloak.md` and `docs/configuration.md`.
+A user without an allowed role gets `403 missing_role`; the purchasing entries and sections are then absent. A missing audience shows as an error on the purchasing screens, not as a new sign-in; the part catalog keeps working. Details are in procurement-hub's own `docs/keycloak.md` and `docs/configuration.md`.
 
 ### ScanTally (scan results)
 

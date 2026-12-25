@@ -48,6 +48,45 @@ describe('summary to form lines', () => {
     expect(unresolved.map((i) => [i.sku, i.name, i.quantity])).toEqual([['', '4710001', 2], ['', 'raw-2', 1], ['', '999', 5]]);
   });
 
+  it('gives each barcode a conversion rule emptied its own item, added up across locations', () => {
+    const emptied = (location: string, ...barcodes: [string, number][]) =>
+      line({
+        lineKey: `loc:${location}|unknown:`, lineType: 'unknown', location, sku: null, displayName: '', unknownReason: 'conversion_empty',
+        quantity: barcodes.reduce((n, [, q]) => n + q, 0), barcodes: barcodes.map(([c, q]) => ({ ...barcode(c, ''), effectiveQuantity: q })),
+      });
+    const { unresolved, skipped } = previewSummary([emptied('L1', ['AAA', 3], ['BBB', 4]), emptied('L2', ['BBB', 1])]);
+    expect(unresolved.map((i) => [i.name, i.quantity])).toEqual([['AAA', 3], ['BBB', 5]]);
+    expect(skipped).toEqual([]);
+  });
+
+  it('never guesses how a line splits over its barcodes when that was not recorded', () => {
+    const unsplit = (...codes: string[]) =>
+      line({
+        lineType: 'unknown', sku: null, displayName: '', quantity: 7, unknownReason: 'conversion_empty',
+        barcodes: codes.map((c) => ({ ...barcode(c, ''), effectiveQuantity: null })),
+      });
+    const several = previewSummary([unsplit('AAA', 'BBB'), line({ lineType: 'unknown', sku: null, unknownReason: 'conversion_empty', barcodes: [{ ...barcode('BBB', ''), effectiveQuantity: 2 }] })]);
+    expect(several.unresolved).toEqual([]);
+    expect(several.skipped.map((s) => [s.label, s.reason])).toEqual([['AAA', 'noSplit'], ['BBB', 'noSplit']]);
+    // With one barcode the line's quantity is that barcode's.
+    expect(previewSummary([unsplit('CCC')]).unresolved.map((i) => [i.name, i.quantity])).toEqual([['CCC', 7]]);
+  });
+
+  it('shortens a long name on a character boundary and leaves out a SKU that is too long, never shortening it', () => {
+    const long = 'S'.repeat(101);
+    const p = previewSummary([
+      line({ sku: 'A', displayName: '馬'.repeat(120) }),
+      line({ sku: 'B', displayName: `${'x'.repeat(299)}\u{1F600}` }),
+      line({ sku: long }),
+      line({ sku: '馬'.repeat(34) }),
+      line({ sku: 'C'.repeat(100) }),
+      line({ lineType: 'barcode', sku: null, barcodes: [barcode('9'.repeat(400))] }),
+    ]);
+    expect(p.matched.map((i) => i.name)).toEqual(['馬'.repeat(100), 'x'.repeat(299), 'Part A']);
+    expect(p.unresolved.map((i) => i.name)).toEqual(['9'.repeat(300)]);
+    expect(p.skipped.map((s) => [s.label, s.reason])).toEqual([[long, 'skuTooLong'], ['馬'.repeat(34), 'skuTooLong']]);
+  });
+
   it('leaves out quantities that are not whole numbers of at least 1, after adding the rows up', () => {
     const p = previewSummary([
       line({ sku: 'ZERO', quantity: 0 }),

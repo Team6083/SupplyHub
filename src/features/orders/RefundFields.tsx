@@ -1,4 +1,5 @@
 import { Input, Stack } from '@chakra-ui/react';
+import { useEffect } from 'react';
 import { Controller, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -51,10 +52,16 @@ export function refundBody(v: RefundValues, baseCurrency: string) {
 /** Renders the refund fields of the surrounding react-hook-form context (a FormProvider whose values include RefundValues). */
 export function RefundFields({ currency, baseCurrency }: { currency: string; baseCurrency: string }) {
   const { t } = useTranslation('purchasing');
-  const { control, register, formState: { errors } } = useFormContext<RefundValues>();
+  const { control, register, setValue, formState: { errors } } = useFormContext<RefundValues>();
   const meta = useMeta();
   const fieldError = useFieldError();
   const currencies = meta.data?.supportedCurrencies ?? [baseCurrency];
+  const hasActual = currency !== baseCurrency;
+  // An actual amount nobody can see would still be checked and block saving: it is emptied when its field goes away.
+  useEffect(() => {
+    if (!hasActual) setValue('refundActual', '');
+  }, [hasActual, setValue]);
+  useEffect(() => () => setValue('refundActual', ''), [setValue]);
   return (
     <Stack gap="3">
       <Controller control={control} name="refundCurrency" render={({ field }) => (
@@ -63,7 +70,7 @@ export function RefundFields({ currency, baseCurrency }: { currency: string; bas
       <FormField label={t('refundInput.amount', { currency })} helperText={t('refundInput.amountHelp')} errorText={fieldError(errors.refund)}>
         <Input inputMode="decimal" {...register('refund')} />
       </FormField>
-      {currency !== baseCurrency && (
+      {hasActual && (
         <FormField label={t('refundInput.actual', { currency: baseCurrency })} helperText={t('refundInput.actualHelp')} errorText={fieldError(errors.refundActual)}>
           <Input inputMode="decimal" {...register('refundActual')} />
         </FormField>

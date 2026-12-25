@@ -3,7 +3,8 @@ import type { RowAction } from '@team6083/ui';
 import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
 import { LuBan, LuCheck, LuCopy, LuPencil, LuPlus, LuRotateCcw, LuTrash2, LuUndo2, LuX } from 'react-icons/lu';
-import type { Batch, Item } from '../../api/procurementHub/types';
+import type { BatchItem as Item } from '../../api/procurementHub/batches';
+import type { Batch } from '../../api/procurementHub/types';
 import {
   canAddRelatedItem, canCopyItem, canDeleteItem, canForceReject, canMarkExternal, canMarkUnpurchasable, canModifyItem, canReview, canUndoExternal, canUndoReview, canUndoUnpurchasable,
   showResubmit, type Caller,

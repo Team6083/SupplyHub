@@ -1,7 +1,9 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import i18n from '../../i18n';
+import { toaster } from '@team6083/ui';
 import { apiError, batch, item, renderWithHub, team } from '../../test/fakeApi';
+import type { Item } from '../../api/procurementHub/types';
 import { ItemFormModal } from './ItemFormModal';
 
 beforeAll(() => void i18n.changeLanguage('en'));
@@ -100,5 +102,44 @@ describe('ItemFormModal save and resubmit', () => {
     expect(screen.getByText('Edit the item before resubmitting it.')).toBeTruthy();
     fireEvent.change(field('Purpose'), { target: { value: 'changed' } });
     await waitFor(() => expect((screen.getByRole('button', { name: 'Save and resubmit' }) as HTMLButtonElement).disabled).toBe(false));
+  });
+});
+
+describe('ItemFormModal with things that are no longer offered', () => {
+  const stale = team({ subgroups: [{ id: 'g1', name: 'Mechanical', aliases: [], active: true }, { id: 'g9', name: 'Old', aliases: [], active: false }] });
+  const vendors = { items: [{ id: 'v9', name: 'Gone Co', active: false, aliases: [], defaultCurrency: 'TWD' }] };
+  const old = item(1, { subgroupId: 'g9', vendorId: 'v9', vendorName: 'Gone Co', purpose: 'Robot' });
+  const click = (el: HTMLElement) => act(async () => { fireEvent.click(el); });
+  const open = (props: { item?: Item; prefill?: Item }, routes: Record<string, unknown> = {}, onClose = () => undefined as void) =>
+    renderWithHub(<ItemFormModal open onClose={onClose} batch={batch()} team={stale} defaultSubgroupId="g1" {...props} />, { 'GET /meta': meta(false), 'GET /vendors': vendors, ...routes });
+
+  it('drops an inactive subgroup when copying an item', async () => {
+    const { calls } = open({ prefill: old }, { 'POST /batches/b1/items': {} });
+    await screen.findByRole('option', { name: 'Gone Co (inactive)' });
+    expect(field('Vendor').value).toBe('v9');
+    await click(screen.getByRole('button', { name: 'Add item' }));
+    await waitFor(() => expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ subgroupId: '', vendorId: 'v9' }));
+  });
+
+  it('marks an inactive subgroup and vendor of the edited item, and asks for another subgroup', async () => {
+    open({ item: old });
+    await screen.findByRole('option', { name: 'Gone Co (inactive)' });
+    expect(field('Vendor').value).toBe('v9');
+    expect(screen.getByRole('option', { name: 'Old (inactive)' })).toBeTruthy();
+    expect(screen.getByText('This subgroup is inactive: choose another one.')).toBeTruthy();
+    fireEvent.change(field('Subgroup'), { target: { value: 'g1' } });
+    expect(screen.queryByText('This subgroup is inactive: choose another one.')).toBeNull();
+  });
+
+  it('says so and closes when Load latest finds the item gone', async () => {
+    const info = vi.spyOn(toaster, 'info');
+    const onClose = vi.fn();
+    open({ item: item(1, { purpose: 'Robot' }) }, { 'PUT /items/i1': apiError(412, 'version_conflict'), 'GET /batches/b1/items': { items: [] } }, onClose);
+    const dialog = await screen.findByRole('dialog');
+    await click(within(dialog).getByRole('button', { name: 'Save' }));
+    await click(await within(dialog).findByRole('button', { name: 'Load latest' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(info).toHaveBeenCalledWith({ title: 'This item no longer exists.' });
+    info.mockRestore();
   });
 });

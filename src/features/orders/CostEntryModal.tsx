@@ -11,7 +11,7 @@ import { AppDialog, DialogFooter } from '../../components/ui/dialog';
 import { FormField } from '../../components/ui/field';
 import { SelectField } from '../../components/ui/select';
 import {
-  bodyOf, effective, emptyValues, entryIssues, forcesSeparate, linesRequestedBy, manualRemaining, noteRequired, typesFor, valuesOf, type EntryValues, type Issue,
+  bodyOf, effective, emptyValues, entryIssues, forcesSeparate, hasActual, linesRequestedBy, manualRemaining, noteRequired, typesFor, valuesOf, type EntryValues, type Issue,
 } from './costEntries';
 import { useOrderLock, useReleaseOnClose, useReportError } from './useOrderLock';
 
@@ -71,16 +71,16 @@ function Form({ order: opened, teamName, baseDigits, entry: openedEntry, onClose
 
   const submit = form.handleSubmit((values) => {
     if (lock.locked) return;
-    const found = entryIssues(values, order, baseDigits, lineIds);
+    const found = entryIssues(values, order, baseDigits, lineIds, baseCurrency);
     setIssues(found);
     setShown(true);
     if (found.length > 0) return;
-    const body = bodyOf(values, order, baseCurrency);
+    const body = bodyOf(values, order, baseCurrency, lineIds);
     if (entry) put.mutate({ entry, body, version: order.version }, { onSuccess: onClose });
     else create.mutate({ ...body, version: order.version }, { onSuccess: onClose });
   });
   // Re-check on every change once the user has tried to save.
-  const recheck = () => shown && setIssues(entryIssues(form.getValues(), order, baseDigits, lineIds));
+  const recheck = () => shown && setIssues(entryIssues(form.getValues(), order, baseDigits, lineIds, baseCurrency));
   const remaining = v.mode === 'manual' ? manualRemaining(v.amount, v.manual, lineIds) : null;
   const sign = v.type === 'discount' || v.type === 'refund' ? 'negative' : v.type === 'coupon_used' || v.type === 'extra_charge' ? 'positive' : 'any';
 
@@ -121,7 +121,7 @@ function Form({ order: opened, teamName, baseDigits, entry: openedEntry, onClose
                 <Input inputMode="decimal" {...form.register('amount')} />
               </FormField>
             </SimpleGrid>
-            {separate && currency !== baseCurrency && (
+            {hasActual(settlement, currency, baseCurrency) && (
               <FormField label={tc('actualBase', { currency: baseCurrency })} helperText={tc('actualHelp')} errorText={err('actual')}>
                 <Input inputMode="decimal" {...form.register('actual')} />
               </FormField>

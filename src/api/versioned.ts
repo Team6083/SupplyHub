@@ -29,8 +29,11 @@ export function serial<T>(key: string, fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
-/** The newest version this session wrote, per record: a write queued behind it must not use an older one. */
-const written = new Map<string, number>();
+/**
+ * This session's unbroken chain of writes, per record: `from` is the version its first write was sent with, `last`
+ * the version its newest write produced. A write queued behind them must not use an older one.
+ */
+const written = new Map<string, { from: number; last: number }>();
 
 /*
  * Conflict lock. After a version conflict on a record, nothing may be written to it until the user has loaded the
@@ -84,20 +87,29 @@ export function resetWrittenVersions(): void {
 
 /**
  * One write on a record, queued behind earlier writes on it. `version` is the version of the data the user acted on
- * (the form's loaded data, or Load latest; never a background refetch); the newer of that and the version of this
- * session's last write on the record is sent, so successive writes of one session do not race themselves. A record
- * locked by a conflict is refused (ConflictLockedError). `call` receives the `If-Match` header; a delete returns nothing.
+ * (the form's loaded data, or Load latest; never a background refetch). The version of this session's last write is
+ * sent instead when it is newer and `version` is not older than the start of the session's chain of writes, so
+ * successive writes of one session do not race themselves. An older `version` was loaded before someone else's
+ * change, so it is sent as it is and the server refuses it. A record locked by a conflict is refused
+ * (ConflictLockedError). `call` receives the `If-Match` header; a delete returns nothing. A `call` that makes several
+ * requests passes the result of each successful one to `wrote`, so that a retry after a later failure does not
+ * conflict with the user's own write.
  */
 export function writeVersioned<T extends { version: number } | void>(
   key: string,
   version: number,
-  call: (headers: { 'If-Match': string }) => Promise<T>,
+  call: (headers: { 'If-Match': string }, wrote: (result: { version: number }) => void) => Promise<T>,
 ): Promise<T> {
   return serial(key, async () => {
     if (locked.has(key)) throw new ConflictLockedError();
+    const chain = written.get(key);
+    const sent = chain && version >= chain.from ? Math.max(version, chain.last) : version;
+    // Sending the version last written extends the chain; any other version starts a new one.
+    const from = chain && sent === chain.last ? chain.from : sent;
+    const wrote = (r: { version: number }) => void written.set(key, { from, last: r.version });
     try {
-      const result = await call(ifMatch(Math.max(version, written.get(key) ?? 0)));
-      if (result) written.set(key, result.version);
+      const result = await call(ifMatch(sent), wrote);
+      if (result) wrote(result);
       else written.delete(key); // deleted
       return result;
     } catch (err) {

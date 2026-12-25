@@ -2,6 +2,7 @@ import { ApiError } from '@team6083/ui';
 import { describe, expect, it, vi } from 'vitest';
 import { createApiClient, sendJson } from './client';
 import { createPartbookClient } from './partbook/client';
+import { createProcurementHubClient } from './procurementHub/client';
 import { getGetMeQueryKey, getListCompaniesQueryKey, getListPartsQueryKey, listCompanies, updateCompany } from './partbook/generated/endpoints';
 
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
@@ -84,6 +85,30 @@ describe('api client', () => {
     await sendJson(cb, '/y', {});
     expect(a.mock.calls[0]![0]).toBe('https://a.example.org/api/v1/x');
     expect(b.mock.calls[0]![0]).toBe('https://b.example.org/api/v1/y');
+  });
+});
+
+describe('a 401 from the optional purchasing backend', () => {
+  function hub(responses: Response[], renewed: string | undefined) {
+    const onAuthFailure = vi.fn();
+    const fetchImpl = vi.fn(async () => responses.shift()!);
+    const client = createProcurementHubClient('https://hub.example.org', {
+      getToken: () => 'old-token', renew: async () => renewed, onAuthFailure, fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    return { client, onAuthFailure, fetchImpl };
+  }
+
+  it('only fails the request when a renewed token is still refused', async () => {
+    const { client, onAuthFailure, fetchImpl } = hub([unauthenticated(), unauthenticated()], 'new-token');
+    await expect(sendJson(client, '/me', {})).rejects.toMatchObject({ status: 401 });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(onAuthFailure).not.toHaveBeenCalled();
+  });
+
+  it('signs in again when renewal fails', async () => {
+    const { client, onAuthFailure } = hub([unauthenticated()], undefined);
+    await expect(sendJson(client, '/me', {})).rejects.toMatchObject({ status: 401 });
+    expect(onAuthFailure).toHaveBeenCalledTimes(1);
   });
 });
 

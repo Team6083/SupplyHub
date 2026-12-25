@@ -77,7 +77,8 @@
     "approvers": "審核者",
     "purchasers": "採購者",
     "none": "無",
-    "purchasersHelp": "選填，只用於通知與待辦清單，不授予任何權限。"
+    "purchasersHelp": "選填，只用於通知與待辦清單，不授予任何權限。",
+    "notEligible": "{{name}}（已不符資格）"
   },
   "actions": {
     "menu": "申請操作",
@@ -180,7 +181,10 @@
     "externalReason": "系統外處理：{{reason}}",
     "externalReasonLabel": "原因",
     "externalUndo": "撤銷系統外處理",
-    "externalUndoHelp": "要移除 {{name}} 的系統外處理標記嗎？必須填寫原因。"
+    "externalUndoHelp": "要移除 {{name}} 的系統外處理標記嗎？必須填寫原因。",
+    "gone": "這個品項已不存在。",
+    "inactive": "{{name}}（已停用）",
+    "subgroupInactive": "這個子群組已停用，請選擇其他子群組。"
   },
   "matchVendors": {
     "button": "重新對應供應商",

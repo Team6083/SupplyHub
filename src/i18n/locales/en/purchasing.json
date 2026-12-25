@@ -76,9 +76,20 @@
       "accounting": "Accounting",
       "costEntries": "Cost entries",
       "receivedQuantity": "Received",
-      "costEntry": "Cost entry"
+      "costEntry": "Cost entry",
+      "type": "Type",
+      "settlement": "Paid",
+      "amount": "Amount",
+      "actualAmountBase": "Actual amount",
+      "refundMethod": "Refund method",
+      "allocation": "Split to",
+      "note": "Note"
     },
-    "ownersChanged": "Owners changed"
+    "ownersChanged": "Owners changed",
+    "changed": "{{field}} changed",
+    "splitsReset": "Cost splits reset to all lines",
+    "pricesCleared": "Unit prices cleared",
+    "accountingUpdated": "Accounting updated"
   },
   "breakdown": {
     "title": "How the amounts are calculated",
@@ -168,7 +179,9 @@
     "unplace": "Undo placing",
     "unplaceHelp": "The order goes back to draft. Deliveries, problems, closures, refunds and extra charges must be undone first.",
     "uncancel": "Undo cancel",
-    "uncancelHelp": "The order goes back to draft if its items can still be ordered."
+    "uncancelHelp": "The order goes back to draft if its items can still be ordered.",
+    "placeBlockedPrice": "A unit price is not saved yet. Save or revert it before marking the order as placed.",
+    "placeBlockedDetails": "The order details have unsaved changes. Save them before marking the order as placed."
   },
   "list": {
     "onlyEnded": "Only ended orders on this page",
@@ -232,7 +245,8 @@
     "addTo_other": "Add to VO-{{number}} ({{count}} lines)",
     "defaultCurrency": "Vendor default {{currency}}",
     "create": "Create order",
-    "add": "Add to order"
+    "add": "Add to order",
+    "notAdded": "Not added: {{names}}"
   },
   "refundInput": {
     "currency": "Refund currency",

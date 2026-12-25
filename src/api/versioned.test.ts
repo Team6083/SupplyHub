@@ -80,6 +80,40 @@ describe('writeVersioned', () => {
     await writeVersioned('other', 1, async () => ({ version: 2 }));
     unlockConflict('r');
     await writeVersioned('r', 4, call);
-    expect(call).toHaveBeenCalledWith({ 'If-Match': '"4"' });
+    expect(call).toHaveBeenCalledWith({ 'If-Match': '"4"' }, expect.any(Function));
+  });
+});
+
+describe('writeVersioned: several requests and forms with an old base', () => {
+  const sender = (sent: string[], version: number) => async (h: { 'If-Match': string }) => (sent.push(h['If-Match']), { version });
+
+  it('remembers each successful step of a write that fails later', async () => {
+    const failed = writeVersioned('r', 5, async (_h, wrote) => {
+      wrote({ version: 6 });
+      throw new ApiError(422, 'item_not_purchasable', 'x');
+    });
+    await expect(failed).rejects.toBeInstanceOf(ApiError);
+    const sent: string[] = [];
+    await writeVersioned('r', 5, sender(sent, 7));
+    expect(sent).toEqual(['"6"']);
+  });
+
+  it('keeps the old base of a form that someone else wrote past before this session did', async () => {
+    const sent: string[] = [];
+    // A form is opened at 3; another person writes 4; this session then writes from 4.
+    await writeVersioned('r', 4, sender(sent, 5));
+    await writeVersioned('r', 5, sender(sent, 6));
+    await writeVersioned('r', 3, sender(sent, 7));
+    expect(sent).toEqual(['"4"', '"5"', '"3"']);
+  });
+
+  it('starts a new chain at a newer loaded version', async () => {
+    const sent: string[] = [];
+    await writeVersioned('r', 3, sender(sent, 4));
+    // Someone else wrote 5; this session loaded 6 and writes from it.
+    await writeVersioned('r', 6, sender(sent, 7));
+    await writeVersioned('r', 3, sender(sent, 8));
+    await writeVersioned('r', 6, sender(sent, 9));
+    expect(sent.slice(0, 3)).toEqual(['"3"', '"6"', '"3"']);
   });
 });

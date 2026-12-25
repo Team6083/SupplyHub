@@ -27,13 +27,16 @@ export function useVendors(includeInactive = false) {
   return useListVendors({ includeInactive: includeInactive || undefined }, { query: { select: items } });
 }
 
-/** For Load latest: the vendor as it is now (there is no GET of one vendor), or undefined when it cannot be read. */
+/**
+ * For Load latest: the vendor as it is now (`vendor` undefined when it is gone; there is no GET of one vendor), or
+ * undefined when the list cannot be read.
+ */
 export function useReloadVendor(id: string) {
   const qc = useQueryClient();
   return () =>
     qc
       .fetchQuery({ ...getListVendorsQueryOptions({ includeInactive: true }), staleTime: 0 })
-      .then((page) => page.items.find((v) => v.id === id) as Vendor | undefined)
+      .then((page) => ({ vendor: page.items.find((v) => v.id === id) as Vendor | undefined }))
       .catch(() => undefined);
 }
 

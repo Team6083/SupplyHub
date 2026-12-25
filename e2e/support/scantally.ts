@@ -8,10 +8,16 @@ import { SCANTALLY_URL } from './env';
 export interface StubLine {
   lineType: 'sku' | 'unknown' | 'barcode';
   sku?: string;
+  /** Only SKU lines have a name; left out when none is known. */
   displayName?: string;
   location?: string;
   barcode: string;
+  /** A whole number; with moreBarcodes, what `barcode` itself contributed. */
   quantity: number;
+  /** Further barcodes on the same line, with what each contributed. */
+  moreBarcodes?: { barcode: string; quantity: number }[];
+  /** Why an unknown line has no SKU. A conversion rule that empties the code puts all such barcodes on one line. */
+  unknownReason?: 'unmapped' | 'conversion_empty';
 }
 
 export interface StubJob {
@@ -33,14 +39,20 @@ function jobDto(j: StubJob) {
   };
 }
 
-function summaryLine(l: StubLine, i: number) {
+function summaryLine(l: StubLine) {
+  const emptied = l.unknownReason === 'conversion_empty';
+  const scanned = [{ barcode: l.barcode, quantity: l.quantity }, ...(l.moreBarcodes ?? [])];
+  const base = l.lineType === 'sku' ? `sku:${l.sku}` : `${l.lineType}:${emptied ? '' : l.barcode}`;
   return {
-    lineKey: `${l.lineType}:${l.sku ?? l.barcode}:${i}`, lineType: l.lineType, location: l.location ?? null, sku: l.sku ?? null,
-    displayName: l.displayName ?? '', quantity: l.quantity, unknownReason: l.lineType === 'unknown' ? 'unmapped' : null,
-    barcodes: [{
-      barcode: l.barcode, source: l.sku ? 'sku_ref' : null, ruleId: null, convertedCode: l.barcode, multiplier: 1,
-      effectiveQuantity: l.quantity, warnings: [],
-    }],
+    lineKey: l.location ? `loc:${encodeURIComponent(l.location)}|${base}` : base,
+    lineType: l.lineType, location: l.location ?? null, sku: l.sku ?? null,
+    displayName: l.lineType === 'sku' ? (l.displayName ?? '') : '',
+    quantity: scanned.reduce((sum, b) => sum + b.quantity, 0),
+    unknownReason: l.lineType === 'unknown' ? (l.unknownReason ?? 'unmapped') : null,
+    barcodes: scanned.map((b) => ({
+      barcode: b.barcode, source: l.sku ? 'sku_ref' : null, ruleId: emptied ? 'rule-1' : null, convertedCode: emptied ? '' : b.barcode,
+      multiplier: 1, effectiveQuantity: b.quantity, warnings: [],
+    })),
   };
 }
 
@@ -50,8 +62,9 @@ export interface ScanTallyStub {
 }
 
 /**
- * Serves the given closed jobs in this browser context. The job list is served in two pages, in the API's order
- * (updatedAt ascending), so a client that does not follow the cursor misses the newest job.
+ * Serves the given closed jobs in this browser context. The job list is filtered by status and updatedSince and served
+ * in the API's order (updatedAt ascending), at most `limit` jobs and at most half of them a page, so a client that does
+ * not follow the cursor misses the newest job.
  */
 export async function serveScanTally(context: BrowserContext, jobs: StubJob[]): Promise<ScanTallyStub> {
   const stub: ScanTallyStub = { requests: [] };
@@ -64,12 +77,15 @@ export async function serveScanTally(context: BrowserContext, jobs: StubJob[]): 
     stub.requests.push({ path: `${url.pathname}${url.search}`, authorized: /^Bearer .+/.test((await request.headerValue('authorization')) ?? '') });
     const json = (body: unknown, status = 200) => route.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(body) });
     const notFound = () => json({ error: { code: 'not_found', message: 'Job not found' } }, 404);
+    if (!stub.requests.at(-1)!.authorized) return json({ error: { code: 'unauthenticated', message: 'Authentication required' } }, 401);
 
     if (url.pathname === '/api/v1/jobs') {
-      const half = Math.floor(sorted.length / 2);
-      const second = url.searchParams.get('cursor') === 'page2';
-      const page = half === 0 ? sorted : second ? sorted.slice(half) : sorted.slice(0, half);
-      return json({ jobs: page.map(jobDto), nextCursor: half === 0 || second ? null : 'page2' });
+      const status = url.searchParams.get('status');
+      const since = url.searchParams.get('updatedSince');
+      const listed = sorted.map(jobDto).filter((j) => (!status || j.status === status) && (!since || j.updatedAt >= since));
+      const start = Number(url.searchParams.get('cursor') ?? 0);
+      const end = start + Math.min(Number(url.searchParams.get('limit') ?? 50), Math.max(1, Math.floor(listed.length / 2)));
+      return json({ jobs: listed.slice(start, end), nextCursor: end < listed.length ? String(end) : null });
     }
     const [, id, summary] = /^\/api\/v1\/jobs\/([^/]+)(\/summary)?$/.exec(url.pathname) ?? [];
     const job = jobs.find((j) => j.id === id);

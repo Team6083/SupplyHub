@@ -13,6 +13,11 @@ export interface SharedAuth {
 export interface ApiClientOptions extends SharedAuth {
   /** Origin of the backend, e.g. https://partbook.example.org (no /api/v1 suffix). */
   baseUrl: string;
+  /**
+   * Whether a 401 for a freshly renewed token starts a new sign-in (the default). An optional backend says false:
+   * the request only fails, and the rest of the app keeps working. A failed renewal always starts one.
+   */
+  signInOnRefusedToken?: boolean;
   /** The fetch to use; defaults to the global one. */
   fetchImpl?: typeof fetch;
   /** Called with every response that came back (any status), e.g. to read the backend's build headers. */
@@ -54,8 +59,9 @@ export function createApiClient(opts: ApiClientOptions) {
   }
 
   /**
-   * The app's fetch: adds the bearer token, renews once on 401 (then starts a new sign-in) and throws ApiError for
-   * every non-2xx answer, so callers only ever see successful responses.
+   * The app's fetch: adds the bearer token, renews once on 401 (then starts a new sign-in, see
+   * `signInOnRefusedToken`) and throws ApiError for every non-2xx answer, so callers only ever see successful
+   * responses.
    */
   async function authedFetch(url: string, init?: RequestInit): Promise<Response> {
     const o = flatten(url, init);
@@ -64,7 +70,7 @@ export function createApiClient(opts: ApiClientOptions) {
       const renewed = await opts.renew().catch(() => undefined);
       if (renewed) res = await send(o, renewed);
       if (!renewed || res.status === 401) {
-        await opts.onAuthFailure();
+        if (!renewed || (opts.signInOnRefusedToken ?? true)) await opts.onAuthFailure();
         throw await readApiError(res);
       }
     }

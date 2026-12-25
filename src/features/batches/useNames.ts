@@ -23,6 +23,8 @@ export function useNames(teamId: string | undefined, enabled: boolean) {
       members: members.data ?? [],
       /** Whether names can be shown at all; false for viewers outside the team. */
       known: enabled,
+      /** Whether the member list has arrived. */
+      membersLoaded: !!members.data,
       name: (id: string) => map.get(id) ?? fallback,
     };
   }, [members.data, members.isError, holders.data, me, enabled, t]);

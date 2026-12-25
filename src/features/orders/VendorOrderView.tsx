@@ -1,6 +1,6 @@
 import { orderLabel } from '../labels';
 import { currencyFractionDigits, formatMoney } from '../money';
-import { Alert, Badge, Button, Card, CloseButton, HStack, SimpleGrid, Stack } from '@chakra-ui/react';
+import { Alert, Badge, Button, Card, CloseButton, HStack, SimpleGrid, Stack, Text } from '@chakra-ui/react';
 import { FactList, TitleBar } from '@team6083/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,7 +9,7 @@ import { useMe } from '../../api/procurementHub/me';
 import { useBaseCurrency, useMeta } from '../../api/procurementHub/meta';
 import { useTeams } from '../../api/procurementHub/teams';
 import type { VendorOrderLine } from '../../api/procurementHub/types';
-import { useDeleteLine, useOrderAction, useReopenLine, useVendorOrder, type OrderAction } from '../../api/procurementHub/vendorOrders';
+import { useDeleteLine, useOrderAction, useReopenLine, useVendorOrder, type OrderAction, useSplitsReset } from '../../api/procurementHub/vendorOrders';
 import { useVendors } from '../../api/procurementHub/vendors';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { ReasonModal } from '../../components/ReasonModal';
@@ -27,6 +27,7 @@ import { useUnlockOnLeave } from '../../api/useLoadLatest';
 import { orderKey } from '../../api/procurementHub/recordKeys';
 import { PageSkeleton } from '../../components/PageStates';
 import { LoadError } from '../../auth/PurchasingGate';
+import { priceUnsaved, usePriceSaves } from './usePriceSaves';
 
 /**
  * One vendor order: lines and unit prices, the calculation with its invariant check and the
@@ -48,7 +49,9 @@ export function VendorOrderView({ id, embedded = false }: { id: string; embedded
   const [closing, setClosing] = useState<{ line: VendorOrderLine; version: number } | null>(null);
   const [reopening, setReopening] = useState<{ line: VendorOrderLine; version: number } | null>(null);
   const [removing, setRemoving] = useState<{ line: VendorOrderLine; version: number } | null>(null);
-  const [resetSeen, setResetSeen] = useState<number | null>(null);
+  const { splitsReset, dismiss } = useSplitsReset(id);
+  const [detailsDirty, setDetailsDirty] = useState(false);
+  const prices = usePriceSaves(id);
   const [undo, setUndo] = useState<{ action: Exclude<OrderAction, 'place'>; version: number } | null>(null);
   const lock = useOrderLock(id, (latest) => {
     const update = (cur: { line: VendorOrderLine; version: number } | null) => cur && { line: latest.lines.find((l) => l.id === cur.line.id) ?? cur.line, version: latest.version };
@@ -76,6 +79,12 @@ export function VendorOrderView({ id, embedded = false }: { id: string; embedded
   const close = () => { releaseOrderLock(id, action.error); setUndo(null); action.reset(); };
   // Inside the purchasing page's dialog the dialog title is the heading, so the sections step down a level.
   const h = embedded ? 'h3' : 'h2';
+  const placeBlocked = priceUnsaved(order, prices.edits) ? t('actions.placeBlockedPrice') : detailsDirty ? t('actions.placeBlockedDetails') : null;
+  const place = () => {
+    if (prices.unsavedNow(order)) return;
+    action.reset();
+    action.mutate({ action: 'place', version: order.version });
+  };
 
   const header = (
     <>
@@ -87,7 +96,7 @@ export function VendorOrderView({ id, embedded = false }: { id: string; embedded
   const actions = canWrite && (
     <HStack wrap="wrap" gap="2">
       {draft && (
-        <Button size="sm" loading={action.isPending && action.variables?.action === 'place'} disabled={lock.locked} onClick={() => { action.reset(); action.mutate({ action: 'place', version: order.version }); }}>
+        <Button size="sm" loading={action.isPending && action.variables?.action === 'place'} disabled={lock.locked || !!placeBlocked} onClick={place}>
           <LuCircleCheck />{t('actions.place')}
         </Button>
       )}
@@ -118,11 +127,12 @@ export function VendorOrderView({ id, embedded = false }: { id: string; embedded
             <Alert.Description>{t('cancelledReason', { reason: order.cancellation.reason })}</Alert.Description>
           </Alert.Root>
         )}
-        {order.allocationsReset && resetSeen !== order.version && (
+        {canWrite && draft && placeBlocked && <Text textStyle="sm" color="fg.muted" textAlign="end">{placeBlocked}</Text>}
+        {splitsReset && (
           <Alert.Root status="warning">
             <Alert.Indicator />
             <Alert.Description>{t('costs.allocationsReset')}</Alert.Description>
-            <CloseButton size="sm" aria-label={t('common:actions.close')} onClick={() => setResetSeen(order.version)} />
+            <CloseButton size="sm" aria-label={t('common:actions.close')} onClick={dismiss} />
           </Alert.Root>
         )}
         {/* Whatever on the page hit the conflict, the actions above are blocked by it. */}
@@ -147,7 +157,7 @@ export function VendorOrderView({ id, embedded = false }: { id: string; embedded
       <Stack gap="2">
         <TitleBar level={h === 'h3' ? 4 : 2} title={t('line.title')} after={<Badge>{order.lines.length}</Badge>} end={canWrite && draft && <Button size="sm" variant="outline" onClick={() => setLineForm('new')}><LuPlus />{t('line.add')}</Button>} />
         <LinesTable
-          order={order} baseCurrency={baseCurrency} teamName={teamName} canWrite={canWrite}
+          order={order} baseCurrency={baseCurrency} teamName={teamName} canWrite={canWrite} prices={prices}
           onEdit={setLineForm} onRemove={(l) => { del.reset(); setRemoving({ line: l, version: order.version }); }} onClose={(l) => setClosing({ line: l, version: order.version })} onReopen={(l) => { reopen.reset(); setReopening({ line: l, version: order.version }); }}
         />
       </Stack>
@@ -161,14 +171,14 @@ export function VendorOrderView({ id, embedded = false }: { id: string; embedded
         <Breakdown order={order} baseCurrency={baseCurrency} headingAs={h} />
         {canWrite && order.status !== 'cancelled' && (
           <DetailsForm
-            order={order} vendors={vendors} supported={meta?.supportedCurrencies ?? [order.currency]} baseDigits={baseDigits} headingAs={h}
+            order={order} vendors={vendors} supported={meta?.supportedCurrencies ?? [order.currency]} baseDigits={baseDigits} headingAs={h} onDirtyChange={setDetailsDirty}
           />
         )}
       </SimpleGrid>
 
       <Stack gap="2">
         <TitleBar level={h === 'h3' ? 4 : 2} title={t('timeline.title')} />
-        <OrderTimeline orderId={order.id} />
+        <OrderTimeline order={order} teams={teams} vendors={vendors} />
       </Stack>
 
       <LineFormModal order={order} teams={teams} line={lineForm && lineForm !== 'new' ? lineForm : null} open={lineForm !== null} onClose={() => setLineForm(null)} />

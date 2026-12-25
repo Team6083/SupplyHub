@@ -7,13 +7,19 @@ import type {
   AssignmentsRequest, AuditEvent, Batch, BatchAction, Item, ItemRequest, ItemWithLines, MatchVendorsResult, MyTasks, Page, PatchBatchRequest, ReviewRequest, ReviewResult,
 } from './types';
 import { useHubMutation } from './useHubMutation';
-import { writeVersioned } from '../versioned';
+import { ifMatch, writeVersioned } from '../versioned';
 import type { Requests } from './client';
 import { batchKey, itemKey, reviewKey } from './recordKeys';
 
 interface Versioned {
   version: number;
 }
+
+/** The purchasing progress, which a purchaser or receiver outside the team is not sent. */
+type Progress = 'orderedQuantity' | 'receivedQuantity' | 'toPurchaseQuantity' | 'fulfillment' | 'costBase';
+/** An item of a batch as the caller is sent it. */
+export type BatchItem = Omit<Item, Progress> & Partial<Pick<Item, Progress>>;
+export type BatchItemWithLines = Omit<ItemWithLines, Progress> & Partial<Pick<ItemWithLines, Progress>>;
 
 export interface BatchFilters {
   teamId?: string;
@@ -43,7 +49,7 @@ export function useBatch(id: string | undefined) {
 
 // Purchasers and receivers outside the team get a restricted item projection without `lines`.
 const fetchItems = async (api: Requests, batchId: string | undefined, signal?: AbortSignal) =>
-  (await api.get<{ items: ItemWithLines[] }>(`/batches/${batchId}/items`, { signal })).items.map((i) => ({ ...i, lines: i.lines ?? [] }));
+  (await api.get<{ items: BatchItemWithLines[] }>(`/batches/${batchId}/items`, { signal })).items.map((i) => ({ ...i, lines: i.lines ?? [] }));
 
 export function useItems(batchId: string | undefined) {
   const api = useHubApi();
@@ -102,10 +108,36 @@ function useBatchCall<TVars>(batchId: string, call: (api: Requests, vars: TVars,
   });
 }
 
-export const useTransition = (batchId: string) =>
-  useBatchCall<{ action: BatchAction; reason?: string; deadline?: string; purchaseOutside?: boolean }>(batchId, (api, body, headers) =>
-    api.post<Batch>(`/batches/${batchId}/transitions`, body, { headers }),
-  );
+interface Transition extends Versioned {
+  action: BatchAction;
+  reason?: string;
+  deadline?: string;
+  purchaseOutside?: boolean;
+  /**
+   * Present when `deadline` must be saved before the transition: the server keeps the deadline a batch already has when
+   * it opens. Receives the batch as saved.
+   */
+  onDeadlineSaved?: (saved: Batch) => void;
+}
+
+export function useTransition(batchId: string) {
+  const api = useHubApi();
+  const qc = useQueryClient();
+  return useHubMutation<Transition, Batch>({
+    mutationFn: async ({ version, onDeadlineSaved, ...body }) => {
+      const batch = await writeVersioned(batchKey(batchId), version, async (headers, wrote) => {
+        const post = (h: typeof headers) => api.post<Batch>(`/batches/${batchId}/transitions`, body, { headers: h });
+        if (!onDeadlineSaved) return post(headers);
+        const saved = await api.patch<Batch>(`/batches/${batchId}`, { deadline: body.deadline }, { headers });
+        wrote(saved);
+        onDeadlineSaved(saved);
+        return post(ifMatch(saved.version));
+      });
+      qc.setQueryData(keys.batch(batchId), batch);
+      return batch;
+    },
+  });
+}
 
 /** POST /batches/{id}/submit_proposal: the proposer turns a proposal draft into a proposal. */
 export const useSubmitProposal = (batchId: string) =>
@@ -134,7 +166,7 @@ export function useAddItem(batchId: string) {
 export function usePutItem() {
   const api = useHubApi();
   const qc = useQueryClient();
-  return useHubMutation<{ item: Item; body: ItemRequest }, Item>({
+  return useHubMutation<{ item: Pick<Item, 'id' | 'version'>; body: ItemRequest }, Item>({
     mutationFn: ({ item, body }) => writeVersioned(itemKey(item.id), item.version, (headers) => api.put<Item>(`/items/${item.id}`, body, { headers })),
     // Settle only once the batch's items are refetched (successfully or not), so the inline quantity edit unlocks with
     // the saved version on screen. cancelRefetch: false joins the refetch useHubMutation already started.

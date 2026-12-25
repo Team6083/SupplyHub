@@ -1,10 +1,13 @@
 import { QueryClient } from '@tanstack/react-query';
+import { act, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { fakeApi } from '../../test/fakeApi';
+import { fakeApi, me, renderWithHub } from '../../test/fakeApi';
 import { unlockConflict, writeVersioned } from '../versioned';
 import { invalidateHub } from './cache';
 import { requests } from './client';
 import { keys } from './keys';
+import { useMe } from './me';
+import { useHubMutation } from './useHubMutation';
 
 describe('requests', () => {
   it('builds the query string without the unset values and sends JSON', async () => {
@@ -50,5 +53,26 @@ describe('writeVersioned with deletes and reloads', () => {
     await expect(writeVersioned('r2', 3, async () => Promise.reject(new ApiError(412, 'version_conflict', '', {})))).rejects.toThrow();
     unlockConflict('r2');
     expect(await send('r2', 1, { version: 2 })).toBe('"1"');
+  });
+});
+
+describe('useHubMutation', () => {
+  it.each([
+    [409, 'invalid_transition'],
+    [422, 'item_not_purchasable'],
+    [503, 'upstream_unavailable'],
+  ])('refetches after a failed write (%i %s)', async (status, code) => {
+    let mutate: (() => Promise<unknown>) | undefined;
+    const { ApiError } = await import('@team6083/ui');
+    function Probe() {
+      useMe();
+      const m = useHubMutation<void>({ mutationFn: () => Promise.reject(new ApiError(status, code, '', {})) });
+      mutate = () => m.mutateAsync();
+      return null;
+    }
+    const { calls } = renderWithHub(<Probe />, { 'GET /me': me() });
+    await waitFor(() => expect(calls).toHaveLength(1));
+    await act(async () => void (await mutate!().catch(() => undefined)));
+    await waitFor(() => expect(calls).toHaveLength(2));
   });
 });

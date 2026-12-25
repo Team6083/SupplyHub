@@ -42,7 +42,8 @@ export function VendorOrdersPage() {
         (prev) => {
           const s = new URLSearchParams(prev);
           for (const [key, value] of Object.entries(next)) {
-            if (value.trim()) s.set(key, value.trim()); else s.delete(key);
+            // Not trimmed: the search box follows the URL while it is typed in. The request trims.
+            if (value.trim()) s.set(key, value); else s.delete(key);
           }
           s.delete('cursor'); // another filter starts at the first page
           return s;

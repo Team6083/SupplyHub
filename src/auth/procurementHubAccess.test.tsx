@@ -1,4 +1,5 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { beforeAll, describe, expect, it } from 'vitest';
 import i18n from '../i18n';
 import { apiError, me, renderWithApi, renderWithHub } from '../test/fakeApi';
@@ -32,5 +33,37 @@ describe('purchasing access', () => {
     await shows('denied purchaser=false pending=false');
     await waitFor(() => expect(qc.isFetching()).toBe(0));
     expect(calls).toEqual([]);
+  });
+
+  it('does not ask again, or go back to pending, when another part of the page mounts', async () => {
+    const seen: string[] = [];
+    function Late() {
+      seen.push(useBackendAccess('procurementHub').status);
+      return null;
+    }
+    function Page() {
+      const [late, setLate] = useState(false);
+      return (
+        <>
+          <Probe />
+          <button onClick={() => setLate(true)}>mount</button>
+          {late && <Late />}
+        </>
+      );
+    }
+    const { calls } = renderWithHub(<Page />, { 'GET /me': apiError(403, 'missing_role') });
+    await shows('denied purchaser=false pending=false');
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'mount' })));
+    expect(new Set(seen)).toEqual(new Set(['denied']));
+    expect(calls).toHaveLength(1);
+  });
+  it('asks again on Retry', async () => {
+    function Retry() {
+      const access = useBackendAccess('procurementHub');
+      return access.status === 'error' ? <button onClick={access.retry}>retry</button> : null;
+    }
+    const { calls } = renderWithHub(<Retry />, { 'GET /me': apiError(503, 'upstream_unavailable') });
+    fireEvent.click(await screen.findByRole('button', { name: 'retry' }));
+    await waitFor(() => expect(calls).toHaveLength(2));
   });
 });

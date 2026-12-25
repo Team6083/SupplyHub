@@ -49,7 +49,7 @@ describe('batch writes', () => {
     ['the proposal draft dialog', batch({ status: 'proposal_draft' })],
   ])('%s keeps the input until Load latest replaces it', async (_, opened) => {
     const latest = { ...opened, title: 'Renamed elsewhere', version: 5 };
-    const { calls } = renderWithHub(<EditBatchModal open batch={opened} members={[]} onClose={() => undefined} />, {
+    const { calls } = renderWithHub(<EditBatchModal open batch={opened} members={[]} membersLoaded nameOf={(id) => id} onClose={() => undefined} />, {
       'PATCH /batches/b1': once({ ...latest, version: 6 }), 'GET /batches/b1': latest,
     });
     fireEvent.change(await screen.findByLabelText(/^Title/), { target: { value: 'Mine' } });

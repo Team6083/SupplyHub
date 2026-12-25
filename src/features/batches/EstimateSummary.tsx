@@ -2,7 +2,8 @@ import { Text } from '@chakra-ui/react';
 import { Totals, type TotalsLine } from '@team6083/ui';
 import { useTranslation } from 'react-i18next';
 import { useMeta } from '../../api/procurementHub/meta';
-import type { Item, ReferenceRate } from '../../api/procurementHub/types';
+import type { BatchItem as Item } from '../../api/procurementHub/batches';
+import type { ReferenceRate } from '../../api/procurementHub/types';
 import { formatMoney } from '../money';
 import { estimate } from './estimates';
 

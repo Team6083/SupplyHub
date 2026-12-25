@@ -77,7 +77,8 @@
     "approvers": "Approvers",
     "purchasers": "Purchasers",
     "none": "None",
-    "purchasersHelp": "Optional. Only used for notifications and task lists; grants nothing."
+    "purchasersHelp": "Optional. Only used for notifications and task lists; grants nothing.",
+    "notEligible": "{{name}} (no longer eligible)"
   },
   "actions": {
     "menu": "Batch actions",
@@ -180,7 +181,10 @@
     "externalReason": "Handled outside the system: {{reason}}",
     "externalReasonLabel": "Reason",
     "externalUndo": "Undo handled outside the system",
-    "externalUndoHelp": "Remove the handled-outside mark from {{name}}? A reason is required."
+    "externalUndoHelp": "Remove the handled-outside mark from {{name}}? A reason is required.",
+    "gone": "This item no longer exists.",
+    "inactive": "{{name}} (inactive)",
+    "subgroupInactive": "This subgroup is inactive: choose another one."
   },
   "matchVendors": {
     "button": "Match vendors",
