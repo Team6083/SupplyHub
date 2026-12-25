@@ -4,7 +4,7 @@
  */
 import type { Job, SummaryLine } from '../../api/scantally/generated/model';
 import { emptyLine, type BoxLineDraft } from './BoxLineCard';
-import { isEmptyDraft } from './deliveryDraft';
+import { isBlankLine } from './deliveryDraft';
 import { byteLength, MAX_NAME_BYTES, MAX_SKU_BYTES, truncateBytes } from './limits';
 
 /** Newest finished first. */
@@ -98,7 +98,7 @@ export function toDraftLines(items: ScanItem[], key: () => string): BoxLineDraft
 /** The form's lines that stay when others are added: all but an untouched blank first one. */
 export function keptLines(current: BoxLineDraft[]): BoxLineDraft[] {
   const [first, ...rest] = current;
-  return first && isEmptyDraft({ receivedAt: '', source: '', note: '', lines: [first] }) ? rest : current;
+  return first && isBlankLine(first) ? rest : current;
 }
 
 /** An untouched blank first line makes way for the new ones; anything typed stays, with the new lines after it. */

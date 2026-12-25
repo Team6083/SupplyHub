@@ -23,7 +23,7 @@ export const keys = {
   items: (batchId: string | undefined) => [k('batch'), batchId, 'items'] as const,
   batchAudit: (batchId: string | undefined) => [k('batch'), batchId, 'audit'] as const,
   queue: [k('purchasing'), 'queue'] as const,
-  matchCandidates: (sku: string, name: string) => [k('purchasing'), 'match-candidates', sku, name] as const,
+  matchCandidates: (sku: string, name: string, orderIds: readonly string[]) => [k('purchasing'), 'match-candidates', sku, name, orderIds] as const,
   orders: (filters: object) => [k('vendor-order-list'), filters] as const,
   order: (id: string | undefined) => [k('vendor-order'), id] as const,
   /** Not from the server: a write said it reset cost splits, and the user has not closed the warning yet. */

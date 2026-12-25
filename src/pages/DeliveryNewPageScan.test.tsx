@@ -85,6 +85,32 @@ describe('filling a new delivery from scan results', () => {
     expect(calls.filter((c) => c.service === 'scantally').every((c) => c.method === 'GET')).toBe(true);
   });
 
+  it('puts scanned quantities on the lines of the chosen orders instead of adding them twice', async () => {
+    localStorage.setItem(draftKey('u1'), JSON.stringify({
+      v: 1, receivedAt: '2026-11-30', source: '', note: '', orders: [{ id: 'vo1', number: 12, vendorName: 'Acme' }],
+      lines: [{ sku: '', name: '', good: '1', problem: '0', problemType: '', problemNote: '', chosen: [] }],
+    }));
+    const offered = {
+      vendorOrderLineId: 'vol1', vendorOrderId: 'vo1', vendorOrderNumber: 12, vendorName: 'Acme', placedAt: null, lineNo: 1, name: 'Servo', sku: 'SRV-1',
+      quantity: 3, receivedQuantity: 0, capacity: 3, matchedBy: 'order', score: 0, suggestedGoodQuantity: 0, suggestedProblemQuantity: 0,
+    };
+    const { calls } = open({ 'GET /purchasing/match-candidates': (_b: unknown, url: URL) => ({ items: url.searchParams.has('sku') || url.searchParams.has('name') ? [] : [offered] }) });
+    const row = () => screen.getByRole('textbox', { name: 'Received from VO-12 #1' }) as HTMLInputElement;
+    await screen.findByRole('textbox', { name: 'Received from VO-12 #1' });
+    const dialog = await openDialog();
+    await pick(dialog);
+    await apply(dialog);
+
+    expect(row().value).toBe('5');
+    expect([inLine(1, 'Name').value, inLine(2, 'Name').value]).toEqual(['471000', '471999']);
+    expect(screen.queryByRole('region', { name: 'Line 3' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save box' }));
+    await screen.findByText('Delivery page');
+    const body = calls.find((c) => c.method === 'POST')?.body as { lines: { sku: string; goodQuantity: number; matches?: unknown }[] };
+    expect(body.lines.map((l) => [l.sku, l.goodQuantity])).toEqual([['SRV-1', 5], ['', 1], ['', 1]]);
+    expect(body.lines[0]?.matches).toEqual([{ vendorOrderLineId: 'vol1', goodQuantity: 3, problemQuantity: 0 }]);
+  });
+
   it('leaves out unchecked barcodes and appends after what was typed', async () => {
     open();
     await action();

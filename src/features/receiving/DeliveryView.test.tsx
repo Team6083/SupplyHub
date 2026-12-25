@@ -87,6 +87,11 @@ function showChanging(start: Delivery, candidates: () => Candidate[] = () => [ca
     'POST /delivery-lines/dl1/no-match': write,
     'POST /delivery-lines/dl1/no-match/undo': write,
     'POST /deliveries/d1/void': write,
+    'PUT /deliveries/d1/vendor-orders': write,
+    'GET /vendor-orders': (_b: unknown, url: URL) => ({
+      items: url.searchParams.get('receivingState') === 'none' ? [13, 14].map((n) => ({ id: `vo${n}`, number: n, vendorName: 'WCP', externalOrderNo: '' })) : [],
+      nextCursor: null,
+    }),
   });
   return { ...view, server };
 }
@@ -207,5 +212,55 @@ describe('DeliveryView saving matches and marking the rest', () => {
     fireEvent.click(button(dialog, 'Save, rest not needed'));
     await closed(dialog);
     expect(calls.filter((c) => c.method === 'PUT').map((c) => c.headers['if-match'])).toEqual(['"5"', '"6"']);
+  });
+});
+
+describe('DeliveryView vendor orders', () => {
+  const chosen = (n: number) => ({ id: `vo${n}`, number: n, vendorName: 'WCP' });
+  const change = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Change vendor orders' }));
+    return screen.findByRole('dialog');
+  };
+  const box = (dialog: HTMLElement, n: number) => within(dialog).findByRole<HTMLInputElement>('checkbox', { name: new RegExp(`VO-${n}`) });
+
+  it('links the chosen orders, keeping one that is no longer open, and saves the new choice', async () => {
+    const { calls } = showChanging(delivery({ vendorOrders: [chosen(12)] }));
+    expect((await screen.findByRole('link', { name: 'VO-12 · WCP' })).getAttribute('href')).toBe('/vendor-orders/vo12');
+    const dialog = await change();
+    fireEvent.click(await box(dialog, 13));
+    expect((await box(dialog, 12)).checked).toBe(true);
+    fireEvent.click(button(dialog, 'Save orders'));
+    await closed(dialog);
+    expect(writes(calls).map((c) => [c.path, c.body, c.headers['if-match']])).toEqual([['/deliveries/d1/vendor-orders', { vendorOrderIds: ['vo12', 'vo13'] }, '"5"']]);
+  });
+
+  it('locks after a conflict and Load latest replaces the choice and the version', async () => {
+    const { calls, server } = showChanging(delivery());
+    const dialog = await change();
+    fireEvent.click(await box(dialog, 13));
+    server.delivery = delivery({ version: 7, vendorOrders: [chosen(14)] });
+    fireEvent.click(button(dialog, 'Save orders'));
+    await within(dialog).findByRole('button', { name: 'Load latest' });
+    expect((await box(dialog, 13)).checked).toBe(true);
+    expect(button(dialog, 'Save orders').disabled).toBe(true);
+
+    await loadLatest(dialog);
+    await waitFor(() => expect(button(dialog, 'Save orders').disabled).toBe(false));
+    expect((await box(dialog, 13)).checked).toBe(false);
+    expect((await box(dialog, 14)).checked).toBe(true);
+    fireEvent.click(button(dialog, 'Save orders'));
+    await closed(dialog);
+    expect(writes(calls)[1]?.body).toEqual({ vendorOrderIds: ['vo14'] });
+    expect(writes(calls)[1]?.headers['if-match']).toBe('"7"');
+  });
+
+  it.each([
+    ['a system admin', { isSystemAdmin: true }, delivery()],
+    ['a voided delivery', { isReceiver: true }, delivery({ voided: { reason: 'Twice', by: 'u1', at } })],
+  ])('offers no change to %s', async (_name, roles, shown) => {
+    const router = createMemoryRouter([{ path: '/deliveries/:id', element: <DeliveryView id="d1" /> }], { initialEntries: ['/deliveries/d1'] });
+    renderWithHub(<RouterProvider router={router} />, { 'GET /me': me(roles), 'GET /deliveries/d1': shown });
+    await screen.findByRole('heading', { name: 'DL-4' });
+    expect(screen.queryByRole('button', { name: 'Change vendor orders' })).toBeNull();
   });
 });

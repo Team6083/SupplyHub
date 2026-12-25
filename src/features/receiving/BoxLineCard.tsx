@@ -49,16 +49,18 @@ interface Props {
   /** What this line's chosen order lines get, after the lines before it (allocateBox). */
   allocation: ReturnType<typeof allocate>;
   showErrors: boolean;
+  /** The vendor orders chosen for the box: their lines are offered first. */
+  orderIds: string[];
   onChange: (l: BoxLineDraft) => void;
   onRemove?: () => void;
 }
 
 /** One line of the box: what it is, how many, any damaged or wrong units, and live candidates to match it to. */
-export function BoxLineCard({ index, line, allocation, showErrors, onChange, onRemove }: Props) {
+export function BoxLineCard({ index, line, allocation, showErrors, orderIds, onChange, onRemove }: Props) {
   const { t } = useTranslation('receiving');
   const sku = useDebouncedValue(line.sku, 300);
   const name = useDebouncedValue(line.name, 300);
-  const candidates = useMatchCandidates(sku, name);
+  const candidates = useMatchCandidates(sku, name, orderIds);
   const set = (patch: Partial<BoxLineDraft>) => onChange({ ...line, ...patch });
   const errors = showErrors ? lineErrors(line) : {};
   const problem = parseCount(line.problem) ?? 0;

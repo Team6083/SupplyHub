@@ -1,6 +1,7 @@
 import { skipToken, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Requests } from './client';
 import { useHubApi } from './useHubApi';
+import { allPages } from './pages';
 import { PAGE_SIZE } from '../cursorPager';
 import { AUDIT_PAGE_SIZE, keys } from './keys';
 import type { AuditEvent, CostEntry, CostEntryBody, Page, QueueGroup, RefundBody, VendorOrder, VendorOrderLine, VendorOrderSummary } from './types';
@@ -42,6 +43,22 @@ export function useVendorOrderPage(filters: OrderFilters, cursor?: string, enabl
         query: { status: filters.status || undefined, vendorId: filters.vendorId || undefined, teamId: filters.teamId || undefined, ownerId: filters.ownerId || undefined, completed: filters.completed || undefined, receivingState: filters.receivingState || undefined, accountingState: filters.accountingState || undefined, q: filters.q?.trim() || undefined, cursor, limit: PAGE_SIZE },
         signal,
       }),
+  });
+}
+
+/** The placed orders that are not fully received, newest first: what a delivery can be said to contain. */
+export function useOpenOrders() {
+  const api = useHubApi();
+  return useQuery({
+    queryKey: keys.orders({ open: true }),
+    queryFn: async ({ signal }) => {
+      // The list filters by one receiving state at a time; asking for both leaves out the received ones, which pile up.
+      const lists = await Promise.all(
+        ['none', 'partial'].map((receivingState) => allPages<VendorOrderSummary>(api, '/vendor-orders', { status: 'placed', receivingState }, signal)),
+      );
+      // An order can move from one state to the other between the two requests.
+      return [...new Map(lists.flat().map((o) => [o.id, o])).values()].sort((a, b) => b.number - a.number);
+    },
   });
 }
 

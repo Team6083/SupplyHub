@@ -13,6 +13,7 @@ const itemName = `Gearbox ${id}`;
 const sessions = new Map<UserKey, Session & { token: string }>();
 let request: APIRequestContext;
 let deliveryPath = '';
+let teamId = '';
 
 async function as(browser: Browser, user: UserKey) {
   let s = sessions.get(user);
@@ -51,6 +52,8 @@ test('setup: a placed vendor order line for 3 units', async ({ browser }) => {
   const current = ((await tara.api('GET', `${bp}/items`)).body.items as { id: string; version: number }[]).find((i) => i.id === item.body.id);
   b = await tara.api('POST', `${bp}/reviews`, { decisions: [{ itemId: item.body.id, decision: 'approve', version: current?.version }] });
   await tara.api('POST', `${bp}/transitions`, { action: 'confirm_review' }, b.etag);
+
+  teamId = team.body.id as string;
 
   const vendor = await pat.api('POST', '/vendors', { name: `Vendor ${id}`, aliases: [], defaultCurrency: base });
   let o = await pat.api('POST', '/vendor-orders', { vendorId: vendor.body.id, itemIds: [item.body.id] });
@@ -112,4 +115,33 @@ test('a purchaser settles the problem as returned with a refund', async ({ brows
 
   await page.getByRole('tab', { name: 'Resolved' }).click();
   await expect(page.getByRole('table', { name: 'Problems: Resolved' }).getByRole('row').filter({ hasText: itemName })).toContainText('Return, no replacement');
+});
+
+test('a receiver chooses the order in the box and only enters the quantity', async ({ browser }) => {
+  const pat = await as(browser, 'pat');
+  const base = (await pat.api('GET', '/meta')).body.baseCurrency as string;
+  const vendorName = `Boxed ${id}`;
+  const part = `Pulley ${id}`;
+  const vendor = await pat.api('POST', '/vendors', { name: vendorName, aliases: [], defaultCurrency: base });
+  let o = await pat.api('POST', '/vendor-orders', { vendorId: vendor.body.id });
+  const orderId = o.body.id as string;
+  o = await pat.api('POST', `/vendor-orders/${orderId}/lines`, { teamId, name: part, quantity: 4, unitPrice: '10' }, o.etag);
+  await pat.api('POST', `/vendor-orders/${orderId}/place`, undefined, o.etag);
+  const number = o.body.number as number;
+  const label = `VO-${number} · ${vendorName}`;
+
+  const { page } = await as(browser, 'rita');
+  await page.goto('/deliveries/new');
+  await page.getByRole('button', { name: 'Choose orders' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Vendor orders in this delivery' });
+  await dialog.getByRole('textbox', { name: 'Search order, vendor or their order number' }).fill(vendorName);
+  await dialog.getByText(label).click();
+  await dialog.getByRole('button', { name: 'Use these orders' }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('textbox', { name: `Received from VO-${number} #1` }).fill('3');
+  await page.getByRole('button', { name: 'Save box' }).click();
+
+  await expect(page).toHaveURL(/\/deliveries\/[^/]+$/);
+  await expect(page.getByRole('article', { name: `#1 ${part}` })).toContainText('Matched');
+  await expect(page.getByRole('link', { name: label })).toBeVisible();
 });

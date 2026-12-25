@@ -186,5 +186,27 @@
     "duplicateUnknown": "Could not check whether these scan results were already registered.",
     "refused": "The scan results service did not accept your sign-in. Ask an administrator to check the access settings.",
     "note": "Scan results: {{name}} ({{id}})"
+  },
+  "orders": {
+    "title": "Vendor orders in this delivery",
+    "choose": "Choose orders",
+    "change": "Change vendor orders",
+    "search": "Search order, vendor or their order number",
+    "apply": "Use these orders",
+    "save": "Save orders",
+    "remove": "Remove {{order}}",
+    "none": "No placed order is waiting for goods.",
+    "noMatch": "No order matches the search.",
+    "max": "At most {{max}} orders.",
+    "lines": "Lines of the chosen orders",
+    "linesHelp": "Enter what arrived. Lines left empty are not registered; add anything else below.",
+    "nothing": "The chosen orders have nothing left to receive.",
+    "quantityFor": "Received from {{line}}",
+    "problem": "Damaged or wrong?",
+    "problemFor": "Damaged or wrong units of {{line}}",
+    "inLine": "Entered in line {{n}} below.",
+    "twice": "Also in line {{n}}: counted twice unless these are other units.",
+    "gone": "No longer open; it will be registered unmatched.",
+    "notPlaced": "One of the chosen vendor orders is no longer placed. Remove it and save again."
   }
 }

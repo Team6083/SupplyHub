@@ -3,6 +3,7 @@ import { limitConcurrency } from '../limit';
 import { PAGE_SIZE } from '../cursorPager';
 import type { Requests } from './client';
 import { useHubApi } from './useHubApi';
+import { allPages } from './pages';
 import { keys } from './keys';
 import type { Candidate, Delivery, DeliveryLine, DeliveryLineRequest, DeliverySummary, MatchRequest, Page, Problem, ProblemAction, RefundBody, VendorOrderLine } from './types';
 import { useHubMutation } from './useHubMutation';
@@ -103,19 +104,43 @@ export function useLinesToClose(enabled = true) {
 /** A new delivery filled from scan results can hold hundreds of lines, each asking for its candidates. */
 const candidateSlot = limitConcurrency(4);
 
-/** GET /purchasing/match-candidates for a box line that is not saved yet; runs once the SKU or name has 2+ characters. */
-export function useMatchCandidates(sku: string, name: string) {
+/**
+ * GET /purchasing/match-candidates for a box line that is not saved yet; runs once the SKU or name has 2+ characters.
+ * Lines of the chosen orders come first.
+ */
+export function useMatchCandidates(sku: string, name: string, orderIds: readonly string[]) {
   const api = useHubApi();
   const s = sku.trim();
   const n = name.trim();
   return useQuery({
-    queryKey: keys.matchCandidates(s, n),
+    queryKey: keys.matchCandidates(s, n, orderIds),
     enabled: s.length >= 2 || n.length >= 2,
     queryFn: ({ signal }) =>
-      candidateSlot(
-        async () => (await api.get<{ items: Candidate[] }>('/purchasing/match-candidates', { query: { sku: s || undefined, name: n || undefined }, signal })).items,
-        signal,
-      ),
+      candidateSlot(async () => {
+        const query = { sku: s || undefined, name: n || undefined, vendorOrderIds: orderIds.join(',') || undefined };
+        return (await api.get<{ items: Candidate[] }>('/purchasing/match-candidates', { query, signal })).items;
+      }, signal),
+  });
+}
+
+/** Every line of the chosen orders that can still take units (match-candidates by the orders alone). */
+export function useOrderCandidates(orderIds: readonly string[]) {
+  const api = useHubApi();
+  return useQuery({
+    queryKey: keys.matchCandidates('', '', orderIds),
+    enabled: orderIds.length > 0,
+    queryFn: async ({ signal }) =>
+      (await api.get<{ items: Candidate[] }>('/purchasing/match-candidates', { query: { vendorOrderIds: orderIds.join(',') }, signal })).items,
+  });
+}
+
+/** The deliveries, voided ones aside, that an order was chosen for. */
+export function useDeliveriesOfOrder(vendorOrderId: string, enabled: boolean) {
+  const api = useHubApi();
+  return useQuery({
+    queryKey: keys.deliveries({ vendorOrderId }),
+    enabled,
+    queryFn: ({ signal }) => allPages<DeliverySummary>(api, '/deliveries', { vendorOrderId, voided: 'false' }, signal),
   });
 }
 
@@ -134,6 +159,7 @@ export interface NewDelivery {
   receivedAt?: string;
   source: string;
   note: string;
+  vendorOrderIds?: string[];
   lines: DeliveryLineRequest[];
 }
 
@@ -186,6 +212,12 @@ export const useNoMatch = (deliveryId: string) =>
 export const useVoidDelivery = (deliveryId: string) =>
   useDeliveryMutation<{ reason: string }>(deliveryId, (api, { reason }, headers) =>
     api.post<Delivery>(`/deliveries/${deliveryId}/void`, { reason }, { headers }),
+  );
+
+/** PUT /deliveries/{id}/vendor-orders: replaces the orders the box is said to contain; matches stay. */
+export const useSetDeliveryVendorOrders = (deliveryId: string) =>
+  useDeliveryMutation<{ vendorOrderIds: string[] }>(deliveryId, (api, { vendorOrderIds }, headers) =>
+    api.put<Delivery>(`/deliveries/${deliveryId}/vendor-orders`, { vendorOrderIds }, { headers }),
   );
 
 /** POST /problems/{id}/resolve with the problem's own version in If-Match. */

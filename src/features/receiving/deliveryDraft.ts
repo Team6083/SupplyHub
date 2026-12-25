@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { z } from 'zod';
+import type { DeliveryVendorOrder } from '../../api/procurementHub/types';
 import { emptyLine, type BoxLineDraft } from './BoxLineCard';
+import type { ReceivedLine } from './orderLines';
 
 /**
  * An unsent new delivery (/deliveries/new), kept in localStorage so a reload, a back navigation or a phone browser
@@ -14,6 +16,10 @@ export interface DeliveryDraft {
   source: string;
   note: string;
   lines: BoxLineDraft[];
+  /** The vendor orders the box contains. */
+  orders: DeliveryVendorOrder[];
+  /** Quantities entered on the lines of those orders. */
+  received: ReceivedLine[];
 }
 
 const VERSION = 1;
@@ -40,15 +46,35 @@ const stored = z.object({
       }),
     )
     .min(1),
+  // Absent in drafts stored by an earlier version of the app.
+  orders: z.array(z.object({ id: z.string(), number: z.number(), vendorName: z.string() })).default([]),
+  received: z
+    .array(
+      z.object({
+        vendorOrderLineId: z.string(),
+        vendorOrderId: z.string(),
+        vendorOrderNumber: z.number(),
+        vendorName: z.string(),
+        lineNo: z.number(),
+        name: z.string(),
+        sku: z.string(),
+        capacity: z.number(),
+        good: z.string(),
+        fromScan: z.boolean(),
+      }),
+    )
+    .default([]),
 });
 
-/** True when the form holds nothing worth keeping: no source or note and only untouched lines (the date alone does not count). */
-export function isEmptyDraft(d: DeliveryDraft): boolean {
+/** True for a line as it was added: nothing typed or picked. */
+export function isBlankLine(l: BoxLineDraft): boolean {
   const blank = emptyLine('');
-  return (
-    !d.source.trim() && !d.note.trim() &&
-    d.lines.every((l) => !l.sku.trim() && !l.name.trim() && l.good === blank.good && l.problem === blank.problem && !l.problemType && !l.problemNote.trim() && l.chosen.length === 0)
-  );
+  return !l.sku.trim() && !l.name.trim() && l.good === blank.good && l.problem === blank.problem && !l.problemType && !l.problemNote.trim() && l.chosen.length === 0;
+}
+
+/** True when the form holds nothing worth keeping: no source, note or order and only untouched lines (the date alone does not count). */
+export function isEmptyDraft(d: DeliveryDraft): boolean {
+  return !d.source.trim() && !d.note.trim() && d.orders.length === 0 && d.lines.every(isBlankLine);
 }
 
 /** The user's stored draft with fresh line keys from `key`, or null when there is none, it is unreadable or storage is unavailable. */
@@ -61,8 +87,8 @@ export function loadDraft(userId: string, key: (i: number) => string): DeliveryD
       clearDraft(userId);
       return null;
     }
-    const { receivedAt, source, note, lines } = parsed.data;
-    return { receivedAt, source, note, lines: lines.map((l, i) => ({ ...l, key: key(i) })) };
+    const { receivedAt, source, note, lines, orders, received } = parsed.data;
+    return { receivedAt, source, note, orders, received, lines: lines.map((l, i) => ({ ...l, key: key(i) })) };
   } catch {
     clearDraft(userId);
     return null;
@@ -82,6 +108,8 @@ export function writeDraft(userId: string, d: DeliveryDraft) {
         sku, name, good, problem, problemType, problemNote,
         chosen: chosen.map(({ vendorOrderLineId, capacity }) => ({ vendorOrderLineId, capacity })),
       })),
+      orders: d.orders.map(({ id, number, vendorName }) => ({ id, number, vendorName })),
+      received: d.received.filter((r) => r.good.trim() && d.orders.some((o) => o.id === r.vendorOrderId)),
     };
     window.localStorage.setItem(draftKey(userId), JSON.stringify(value));
   } catch {

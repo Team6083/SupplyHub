@@ -163,6 +163,20 @@ describe('line prices', () => {
 });
 
 describe('order view', () => {
+  it('links the deliveries the order was chosen for, asking only for a user who may read them', async () => {
+    const s = server();
+    const deliveries: Routes = { 'GET /deliveries': { items: [{ id: 'd4', number: 4 }], nextCursor: null } };
+    const first = await mount(s, deliveries);
+    expect((await screen.findByRole('link', { name: 'DL-4' })).getAttribute('href')).toBe('/deliveries/d4');
+    expect(first.calls.find((c) => c.path === '/deliveries')?.query.get('vendorOrderId')).toBe('vo1');
+    first.unmount();
+
+    const other = await mount(s, { ...deliveries, 'GET /me': me() });
+    await waitFor(() => expect(other.qc.isFetching()).toBe(0));
+    expect(other.calls.some((c) => c.path === '/deliveries')).toBe(false);
+    expect(screen.queryByRole('link', { name: 'DL-4' })).toBeNull();
+  });
+
   it('keeps the allocations reset warning after the refetch until it is closed', async () => {
     const s = server();
     const del = s.routes['DELETE /vendor-order-lines/l1'] as (...a: unknown[]) => object;

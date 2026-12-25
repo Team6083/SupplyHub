@@ -5,7 +5,12 @@ import { FactList, TitleBar } from '@team6083/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuBan, LuCircleCheck, LuPlus, LuUndo2 } from 'react-icons/lu';
+import { useDeliveriesOfOrder } from '../../api/procurementHub/deliveries';
 import { useMe } from '../../api/procurementHub/me';
+import { usePurchasingRoles } from '../../auth/usePurchasingRoles';
+import { RouteAnchor } from '../../components/RouteLinks';
+import { paths } from '../../paths';
+import { deliveryLabel } from '../labels';
 import { useBaseCurrency, useMeta } from '../../api/procurementHub/meta';
 import { useTeams } from '../../api/procurementHub/teams';
 import type { VendorOrderLine } from '../../api/procurementHub/types';
@@ -41,6 +46,8 @@ export function VendorOrderView({ id, embedded = false }: { id: string; embedded
   const teams = useTeams().data ?? [];
   const vendors = useVendors(true).data ?? [];
   const q = useVendorOrder(id);
+  // Nothing is shown while unknown, on failure or when there is none.
+  const deliveries = useDeliveriesOfOrder(id, usePurchasingRoles().canSeeReceiving).data ?? [];
   const action = useOrderAction(id);
   const del = useDeleteLine(id);
   const reopen = useReopenLine(id);
@@ -147,6 +154,14 @@ export function VendorOrderView({ id, embedded = false }: { id: string; embedded
                 { label: t('details.externalNo'), value: order.externalOrderNo || '—' },
                 { label: t('details.placedAt'), value: shortDate(order.placedAt) },
                 { label: t('details.delivery'), value: shortDay(order.expectedDeliveryDate) },
+                ...(deliveries.length === 0 ? [] : [{
+                  label: t('details.deliveries'),
+                  value: (
+                    <HStack as="span" wrap="wrap" gap="2">
+                      {deliveries.map((d) => <RouteAnchor key={d.id} to={paths.delivery(d.id)}>{deliveryLabel(d.number)}</RouteAnchor>)}
+                    </HStack>
+                  ),
+                }]),
                 ...(order.restricted ? [] : [{ label: t('details.charged', { currency: baseCurrency }), value: formatMoney(order.chargedAmountBase, baseCurrency, i18n.language) }]),
               ]}
             />

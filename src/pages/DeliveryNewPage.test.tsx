@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { Candidate } from '../api/procurementHub/types';
 import { draftKey } from '../features/receiving/deliveryDraft';
 import i18n from '../i18n';
-import { me, renderWithHub, type Routes } from '../test/fakeApi';
+import { apiError, me, renderWithHub, type Routes } from '../test/fakeApi';
 import { DeliveryNewPage } from './DeliveryNewPage';
 
 beforeAll(() => {
@@ -232,5 +232,82 @@ describe('two box lines for one order line', () => {
     await screen.findByText('Delivery page');
     const body = calls.find((c) => c.method === 'POST')?.body as { lines: { matches: { goodQuantity: number }[] }[] };
     expect(body.lines.map((l) => l.matches.map((m) => m.goodQuantity))).toEqual([[2], [1]]);
+  });
+});
+
+describe('new delivery with chosen vendor orders', () => {
+  const summary = (id: string, number: number, externalOrderNo = '') => ({ id, number, vendorName: 'Acme', externalOrderNo });
+  const offered = [candidate({ matchedBy: 'order' }), candidate({ vendorOrderLineId: 'vol2', lineNo: 2, name: 'Horn', sku: 'HRN-1', matchedBy: 'order' })];
+  const routes: Routes = {
+    'GET /vendor-orders': (_b: unknown, url: URL) => ({
+      items: url.searchParams.get('receivingState') === 'none' ? [summary('vo1', 12, 'SO-998')] : [summary('vo2', 13)],
+      nextCursor: null,
+    }),
+    'GET /purchasing/match-candidates': (_b: unknown, url: URL) => ({ items: url.searchParams.get('sku') || url.searchParams.get('name') ? [] : offered }),
+  };
+  const quantity = (n: number) => screen.findByRole<HTMLInputElement>('textbox', { name: `Received from VO-12 #${n}` });
+  const posted = (calls: { method: string; body: unknown }[]) => calls.find((c) => c.method === 'POST')?.body;
+  const sent = (over: Record<string, unknown>) => ({ problemQuantity: 0, problemType: '', problemNote: '', ...over });
+  const match = (vendorOrderLineId: string, goodQuantity: number) => [{ vendorOrderLineId, goodQuantity, problemQuantity: 0 }];
+
+  it('finds an order by the vendor number, sends only lines with a quantity, matched, and no untouched line', async () => {
+    const { calls } = open(routes);
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose orders' }));
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByRole('checkbox', { name: /VO-13/ });
+    type(within(dialog).getByRole('textbox', { name: 'Search order, vendor or their order number' }), 'so-998');
+    expect(within(dialog).queryByRole('checkbox', { name: /VO-13/ })).toBeNull();
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /VO-12/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Use these orders' }));
+
+    expect((await quantity(1)).value).toBe('');
+    type(await quantity(2), '2');
+    type(await quantity(1), '0');
+    fireEvent.click(screen.getByRole('button', { name: 'Save box' }));
+    await screen.findByText('Delivery page');
+    expect(posted(calls)).toMatchObject({ vendorOrderIds: ['vo1'] });
+    expect((posted(calls) as { lines: unknown[] }).lines).toEqual([sent({ sku: 'HRN-1', name: 'Horn', goodQuantity: 2, matches: match('vol2', 2) })]);
+    expect(calls.filter((c) => c.path === '/vendor-orders').map((c) => [c.query.get('status'), c.query.get('receivingState')])).toEqual([['placed', 'none'], ['placed', 'partial']]);
+  });
+
+  it('keeps the orders and quantities in the draft, and passes the orders to a typed line', async () => {
+    localStorage.setItem(draftKey('u1'), storedDraft({ orders: [{ id: 'vo1', number: 12, vendorName: 'Acme' }] }));
+    const first = open(routes);
+    type(await quantity(2), '1');
+    first.unmount();
+
+    const { calls } = open(routes);
+    expect((await quantity(2)).value).toBe('1');
+    expect(screen.getByRole('button', { name: 'Remove VO-12' })).toBeTruthy();
+    await waitFor(() => expect(calls.some((c) => c.query.get('sku') === 'SRV-1' && c.query.get('vendorOrderIds') === 'vo1')).toBe(true));
+    // The restored typed line has the same SKU as the first order line, which is therefore not entered again.
+    expect(screen.getByText('Entered in line 1 below.')).toBeTruthy();
+    expect((await quantity(1)).disabled).toBe(true);
+  });
+
+  it('loads a draft stored without orders', async () => {
+    localStorage.setItem(draftKey('u1'), storedDraft());
+    const { calls } = open(routes);
+    expect(((await source()) as HTMLInputElement).value).toBe('Acme');
+    expect(screen.queryByRole('button', { name: /^Remove VO/ })).toBeNull();
+    expect(calls.some((c) => c.query.has('vendorOrderIds'))).toBe(false);
+  });
+
+  it('moves an order line to a box line for problem units', async () => {
+    localStorage.setItem(draftKey('u1'), storedDraft({ source: '', note: '', orders: [{ id: 'vo1', number: 12, vendorName: 'Acme' }], lines: [{ sku: '', name: '', good: '1', problem: '0', problemType: '', problemNote: '', chosen: [] }] }));
+    open(routes);
+    fireEvent.click(await screen.findByRole('button', { name: 'Damaged or wrong units of VO-12 #2' }));
+    const line = within(screen.getByRole('region', { name: 'Line 1' }));
+    expect((line.getByRole('textbox', { name: 'SKU' }) as HTMLInputElement).value).toBe('HRN-1');
+    expect(screen.getByText('Entered in line 1 below.')).toBeTruthy();
+    expect((await quantity(2)).disabled).toBe(true);
+  });
+
+  it('says that a chosen order is no longer placed', async () => {
+    localStorage.setItem(draftKey('u1'), storedDraft({ orders: [{ id: 'vo1', number: 12, vendorName: 'Acme' }] }));
+    open({ ...routes, 'POST /deliveries': apiError(422, 'order_not_placed') });
+    await quantity(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Save box' }));
+    expect(await screen.findByText(/no longer placed/)).toBeTruthy();
   });
 });

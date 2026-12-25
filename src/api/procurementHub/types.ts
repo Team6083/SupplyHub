@@ -71,6 +71,7 @@ export type AccountingState = components['schemas']['AccountingState'];
 
 export type Delivery = components['schemas']['Delivery'];
 export type DeliverySummary = components['schemas']['DeliverySummary'];
+export type DeliveryVendorOrder = components['schemas']['DeliveryVendorOrder'];
 export type DeliveryLine = components['schemas']['DeliveryLine'];
 export type MatchView = components['schemas']['MatchView'];
 export type MatchState = components['schemas']['MatchState'];
