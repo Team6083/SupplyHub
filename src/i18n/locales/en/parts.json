@@ -131,7 +131,8 @@
     "isPurchaseable": "Can be bought from a supplier.",
     "isAssembly": "Is made of other parts."
   },
-  "categoryLockedNew": "A variant keeps its template part's category. Set its parameters on its page after saving.",
+  "categoryLockedNew": "A variant keeps its template part's category. Other parameters are set on its page after saving.",
+  "variantParametersNote": "The category requires these, and the template part has no value for them. They can also be filled in later on the variant's page.",
   "addSupplierPartFrom": "Add supplier part from this",
   "alsoAddSupplierPart": "Also add it as a supplier part",
   "supplierPart": "Supplier part",

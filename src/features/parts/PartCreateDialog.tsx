@@ -1,15 +1,19 @@
-import { Button, Dialog, Stack } from '@chakra-ui/react';
+import { Button, Dialog, Stack, Text } from '@chakra-ui/react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toaster } from '@team6083/ui';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { fieldIssueText } from '../../api/errors';
 import type { Part } from '../../api/partbook/generated/model';
 import { useCreatePart } from '../../api/partbook/mutations';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { AppDialog, DialogFooter } from '../../components/ui/dialog';
 import { useServerFieldErrors } from '../../components/ui/form';
+import { useCategoryTemplates, useUnits } from '../catalog/reference';
+import { ParameterInput } from './ParameterInput';
 import { PartFields } from './PartFields';
-import { createBody, partField, partSchema, partValues, type PartValues } from './partForm';
+import { createBody, parameterField, partField, partSchema, partValues, type ParamInput, type PartValues } from './partForm';
 
 interface Props {
   /** The template part to make a variant of; its category is kept. */
@@ -19,7 +23,10 @@ interface Props {
   onCreated: (part: Part) => void;
 }
 
-/** The dialog for creating a part (or a variant of a template part). Parameters are set on the part's page afterwards. */
+/**
+ * The dialog for creating a part, or a variant of a template part. A variant also asks for the category's required
+ * parameters that the template part has no value for; all other parameters are set on the part's page afterwards.
+ */
 export function PartCreateDialog({ templatePart, onClose, onCreated }: Props) {
   const { t } = useTranslation('parts');
   return (
@@ -38,8 +45,22 @@ function PartCreateForm({ templatePart, onCreated }: Pick<Props, 'templatePart' 
     defaultValues: partValues(null, templatePart ? { categoryId: templatePart.categoryId, unit: templatePart.unit ?? '', trackingMode: templatePart.trackingMode } : {}),
   });
   const rest = useServerFieldErrors(form, create.error, partField);
+  // Not `missingParameters`: the API reports none for a template part. Without the templates (yet), nothing is asked.
+  const { rows } = useCategoryTemplates(templatePart?.categoryId);
+  const { units } = useUnits();
+  const has = new Set(templatePart?.effectiveParameters.map((e) => e.templateId));
+  const asked = rows.filter((r) => r.required && !has.has(r.template.id)).map((r) => r.template);
+  // By template id, apart from the rows: what was typed stays however the templates load.
+  const [inputs, setInputs] = useState<Record<string, ParamInput>>({});
+  const paramErrors: Record<string, string> = {};
+  const otherIssues = rest.filter((issue) => {
+    const id = parameterField(issue.field, create.variables?.parameters);
+    if (!id || !asked.some((a) => a.id === id)) return true;
+    paramErrors[id] ??= fieldIssueText(t, issue);
+    return false;
+  });
   const submit = form.handleSubmit((v) => {
-    create.mutate(createBody(v, templatePart?.id), {
+    create.mutate(createBody(v, templatePart?.id, asked.map((template) => ({ template, input: inputs[template.id] }))), {
       onSuccess: (part) => {
         toaster.success({ title: t('createdToast') });
         onCreated(part);
@@ -51,7 +72,21 @@ function PartCreateForm({ templatePart, onCreated }: Pick<Props, 'templatePart' 
       <Dialog.Body>
         <Stack gap="3">
           <PartFields form={form} categoryLocked={!!templatePart} categoryHelp={t('categoryLockedNew')} />
-          <ErrorAlert error={create.error} issues={rest} />
+          {asked.length > 0 && (
+            <Stack gap="3" role="group" aria-label={t('parameters')}>
+              <Stack gap="1">
+                <Text textStyle="sm" fontWeight="medium">{t('parameters')}</Text>
+                <Text textStyle="xs" color="fg.muted">{t('variantParametersNote')}</Text>
+              </Stack>
+              {asked.map((template) => (
+                <ParameterInput
+                  key={template.id} template={template} units={units} value={inputs[template.id] ?? { value: '', unit: '' }}
+                  onChange={(next) => setInputs((all) => ({ ...all, [template.id]: next }))} errorText={paramErrors[template.id]}
+                />
+              ))}
+            </Stack>
+          )}
+          <ErrorAlert error={create.error} issues={otherIssues} />
         </Stack>
       </Dialog.Body>
       <DialogFooter><Button size="sm" type="submit" loading={create.isPending}>{t('common:actions.save')}</Button></DialogFooter>

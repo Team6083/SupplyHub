@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-rou
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
 import { apiError, meAnswer, renderWithApi } from '../test/fakeApi';
+import { PartNewPage } from './PartNewPage';
 import { PartsPage } from './PartsPage';
 
 vi.mock('../auth/AuthGate', () => ({ useSession: () => ({ logout: () => undefined }) }));
@@ -146,6 +147,34 @@ describe('PartsPage', () => {
   it('offers New part to a maintainer', async () => {
     page('/parts', { 'GET /parts': { items: [], nextCursor: null }, 'GET /me': meAnswer({ isMaintainer: true }) });
     expect(await screen.findByRole('link', { name: /New part/ })).toBeTruthy();
+  });
+});
+
+describe('the create dialog opened by URL', () => {
+  const open = (url: string) =>
+    renderWithApi(
+      <MemoryRouter initialEntries={[url]}>
+        <Routes><Route path="/parts/new" element={<PartNewPage />} /></Routes>
+      </MemoryRouter>,
+      {
+        ...reference,
+        'GET /me': meAnswer({ isMaintainer: true }),
+        'GET /parts': { items: [], nextCursor: null },
+        'GET /parts/p1': { ...part('p1', 'Screw template'), isTemplate: true },
+        [`GET /categories/${SUB}/parameters`]: { items: [{ templateId: TPL, required: true }] },
+      },
+    );
+
+  it('asks a variant for what its category requires', async () => {
+    open('/parts/new?variantOf=p1');
+    expect(await within(await screen.findByRole('dialog')).findByLabelText('Length')).toBeTruthy();
+  });
+
+  it('asks a plain new part for no parameters', async () => {
+    const { qc } = open('/parts/new');
+    const dialog = within(await screen.findByRole('dialog'));
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
+    expect(dialog.queryByRole('group', { name: 'Parameters' })).toBeNull();
   });
 });
 
