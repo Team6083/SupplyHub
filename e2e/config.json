@@ -1,7 +1,9 @@
 {
   "orgName": "Example Robotics Club",
   "apis": {
-    "partbook": { "baseUrl": "http://localhost:18090" }
+    "partbook": { "baseUrl": "http://localhost:18090" },
+    "procurementHub": { "baseUrl": "http://localhost:18080" },
+    "scantally": { "baseUrl": "http://localhost:18070" }
   },
   "oidc": {
     "authority": "http://keycloak:18180/realms/example",

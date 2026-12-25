@@ -1,7 +1,7 @@
 import { Alert, Button, List } from '@chakra-ui/react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, useApiErrorMessage } from '@team6083/ui';
-import { errorMessage, fieldIssues, fieldIssueText, type FieldIssue } from '../api/errors';
+import { errorMessage, fieldIssues, fieldIssueText, staleItemIdsOf, type FieldIssue } from '../api/errors';
 import { ConflictLockedError, isVersionConflict } from '../api/versioned';
 
 interface Props {
@@ -23,10 +23,14 @@ interface Props {
    * conflict whatever this form's own error is, so Load latest is always there while the lock is.
    */
   locked?: boolean;
+  /** Replaces the generic invalid_request text, which points at highlighted fields, where there is no form to highlight. */
+  invalidText?: string | null;
+  /** The items of a review request, to name the stale ones when the server answers 412 with `details.items`. */
+  items?: { id: string; seqNo: number; name: string }[];
 }
 
 /** Localized error box. For invalid_request the field errors that have no form field are listed too. */
-export function ErrorAlert({ error: own, onLoadLatest, loadingLatest, issues, locked }: Props) {
+export function ErrorAlert({ error: own, onLoadLatest, loadingLatest, issues, locked, invalidText, items }: Props) {
   const { t } = useTranslation();
   const standard = useApiErrorMessage();
   const error = locked && !isVersionConflict(own) ? new ConflictLockedError() : own;
@@ -34,11 +38,24 @@ export function ErrorAlert({ error: own, onLoadLatest, loadingLatest, issues, lo
   const invalid = error instanceof ApiError && error.code === 'invalid_request';
   const listed = invalid ? (issues ?? fieldIssues(error)) : [];
   const conflict = isVersionConflict(error);
+  // The stale items are those of this form's own error, also once the lock stands in for it.
+  const stale = staleItemIdsOf(own);
   return (
     <Alert.Root status="error" role="alert">
       <Alert.Indicator />
       <Alert.Content>
-        <Alert.Description>{errorMessage(t, error, standard)}</Alert.Description>
+        <Alert.Description>{invalid && invalidText ? invalidText : errorMessage(t, error, standard)}</Alert.Description>
+        {stale.length > 0 && (
+          <>
+            <Alert.Description>{t('errors:staleItems')}</Alert.Description>
+            <List.Root textStyle="sm" mt="1" ps="4">
+              {stale.map((id) => {
+                const it = items?.find((i) => i.id === id);
+                return <List.Item key={id}>{it ? `#${it.seqNo} ${it.name}` : id}</List.Item>;
+              })}
+            </List.Root>
+          </>
+        )}
         {listed.length > 0 && (
           <List.Root textStyle="sm" mt="1" ps="4">
             {listed.map((issue, i) => (

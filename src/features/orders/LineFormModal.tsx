@@ -1,0 +1,110 @@
+import { Button, Dialog, Input, SimpleGrid, Stack } from '@chakra-ui/react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useState, type RefObject } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
+import { z } from 'zod';
+import { useAddLine, usePutLine } from '../../api/procurementHub/vendorOrders';
+import type { TeamSummary, VendorOrder, VendorOrderLine } from '../../api/procurementHub/types';
+import { ErrorAlert } from '../../components/ErrorAlert';
+import { AppDialog, DialogFooter } from '../../components/ui/dialog';
+import { FormField } from '../../components/ui/field';
+import { amountText, positiveInt, requiredText, useFieldError } from '../../components/ui/form';
+import { SelectField } from '../../components/ui/select';
+import { currencyFractionDigits } from '../money';
+import { useOrderLock, useReleaseOnClose, useReportError } from './useOrderLock';
+
+interface Props {
+  order: VendorOrder;
+  teams: TeamSummary[];
+  /** The line to edit, or null to add a standalone line. */
+  line: VendorOrderLine | null;
+  open: boolean;
+  onClose: () => void;
+}
+
+/** A placed order needs a price on every line; a draft may leave it empty. */
+const lineSchema = (currency: string, placed: boolean) => z.object({
+  teamId: requiredText(),
+  name: requiredText(),
+  sku: z.string(),
+  quantity: positiveInt('purchasing:line.quantityInvalid'),
+  price: amountText({ digits: currencyFractionDigits(currency) }, !placed),
+});
+
+const toForm = (line: VendorOrderLine | null) => ({
+  teamId: line?.teamId ?? '', name: line?.name ?? '', sku: line?.sku ?? '', quantity: String(line?.quantity ?? 1), price: line?.unitPrice ?? '',
+});
+
+function Form({ order: opened, teams, line: openedLine, onClose, errorRef }: Omit<Props, 'open'> & { errorRef: RefObject<unknown> }) {
+  const { t } = useTranslation('purchasing');
+  // What the form was filled from (its version is sent): as it was on opening, or what Load latest brought.
+  const [{ order, line }, setBase] = useState({ order: opened, line: openedLine });
+  const add = useAddLine(order.id);
+  const put = usePutLine(order.id);
+  const placed = order.status === 'placed';
+  const linked = !!line?.itemId;
+  const mutation = line ? put : add;
+  const form = useForm({
+    resolver: zodResolver(lineSchema(order.currency, placed)),
+    defaultValues: toForm(line),
+  });
+  // Editing: the line's current values replace the input. A new line has none to take, so what was typed stays.
+  const lock = useOrderLock(order.id, (latest) => {
+    const now = line && latest.lines.find((l) => l.id === line.id);
+    setBase({ order: latest, line: now ?? line });
+    if (now) form.reset(toForm(now));
+  }, mutation.reset);
+  useReportError(errorRef, mutation.error);
+  const fieldError = useFieldError();
+  const err = form.formState.errors;
+  const submit = form.handleSubmit((v) => {
+    const body = { teamId: v.teamId, name: v.name.trim(), sku: v.sku.trim(), quantity: Number(v.quantity), unitPrice: v.price.trim() || null };
+    if (lock.locked) return;
+    if (line) put.mutate({ line, body, version: order.version }, { onSuccess: onClose });
+    else add.mutate({ ...body, version: order.version }, { onSuccess: onClose });
+  });
+
+  return (
+    <>
+      <Dialog.Body>
+        <form id="line-form" onSubmit={submit} noValidate>
+          <Stack gap="3">
+            <Controller control={form.control} name="teamId" render={({ field }) => (
+              <SelectField
+                label={t('line.team')} required name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur}
+                placeholder={t('line.chooseTeam')} disabled={placed || linked} errorText={fieldError(err.teamId)}
+                options={teams.map((x) => ({ value: x.id, label: x.name }))}
+              />
+            )} />
+            <FormField label={t('line.name')} required errorText={fieldError(err.name)}><Input {...form.register('name')} /></FormField>
+            <FormField label={t('line.sku')}><Input {...form.register('sku')} /></FormField>
+            <SimpleGrid columns={2} gap="3">
+              <FormField label={t('line.quantity')} required errorText={fieldError(err.quantity)} disabled={placed}>
+                <Input inputMode="numeric" {...form.register('quantity')} />
+              </FormField>
+              <FormField label={t('line.unitPrice', { currency: order.currency })} required={placed} errorText={fieldError(err.price)}>
+                <Input inputMode="decimal" {...form.register('price')} />
+              </FormField>
+            </SimpleGrid>
+            <ErrorAlert error={mutation.error} {...lock} />
+          </Stack>
+        </form>
+      </Dialog.Body>
+      <DialogFooter>
+        <Button size="sm" type="submit" form="line-form" loading={mutation.isPending} disabled={lock.locked}>{t('common:actions.save')}</Button>
+      </DialogFooter>
+    </>
+  );
+}
+
+/** Add a standalone line to a draft order, or edit a line (after placing: name, SKU and price only). */
+export function LineFormModal({ open, onClose, ...rest }: Props) {
+  const { t } = useTranslation('purchasing');
+  const { error, close } = useReleaseOnClose(rest.order.id, onClose);
+  return (
+    <AppDialog open={open} onClose={close} title={rest.line ? t('line.edit') : t('line.add')}>
+      <Form onClose={onClose} errorRef={error} {...rest} />
+    </AppDialog>
+  );
+}

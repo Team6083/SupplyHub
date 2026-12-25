@@ -1,4 +1,19 @@
 import { Skeleton, Stack } from '@chakra-ui/react';
+import { StatusPage } from '@team6083/ui';
+import { useTranslation } from 'react-i18next';
+import { LuShieldX } from 'react-icons/lu';
+import { RouteButton } from './RouteLinks';
+
+/** A page the user's roles do not open. */
+export function Forbidden({ description }: { description?: string }) {
+  const { t } = useTranslation();
+  return (
+    <StatusPage
+      icon={<LuShieldX />} title={t('forbidden.title')} description={description ?? t('forbidden.body')}
+      actions={<RouteButton size="sm" to="/" variant="outline">{t('notFound.home')}</RouteButton>}
+    />
+  );
+}
 
 /** First load of a page: a header line and a content block. */
 export function PageSkeleton() {

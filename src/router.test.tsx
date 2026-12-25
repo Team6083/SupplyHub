@@ -17,7 +17,43 @@ function stub(name: string) {
   };
 }
 vi.mock('./components/AppFrame', () => ({ AppFrame: ({ children }: { children: ReactNode }) => children }));
-vi.mock('./auth/PartbookGate', () => ({ PartbookGate: ({ children }: { children: ReactNode }) => children }));
+// The purchasing pages: their gate and roles let everyone through here; `/` follows what the test says about access.
+const access = vi.hoisted(() => ({ status: 'denied' }));
+vi.mock('./auth/useAccess', () => ({ useBackendAccess: () => access }));
+vi.mock('./auth/PurchasingGate', async () => {
+  const { Outlet } = await import('react-router');
+  return { PurchasingGate: () => <Outlet />, RoleGuard: ({ children }: { children: ReactNode }) => children };
+});
+vi.mock('./pages/HomePage', () => ({ HomePage: stub('home') }));
+vi.mock('./pages/BatchesPage', () => ({ BatchesPage: stub('batches') }));
+vi.mock('./pages/BatchPage', () => ({ BatchPage: stub('batch') }));
+vi.mock('./pages/AdminLayout', async () => {
+  const { Outlet } = await import('react-router');
+  return { AdminLayout: () => <Outlet /> };
+});
+vi.mock('./pages/RoleMappingsPage', () => ({ RoleMappingsPage: stub('role-mappings') }));
+vi.mock('./pages/ReferenceRatesPage', () => ({ ReferenceRatesPage: stub('reference-rates') }));
+vi.mock('./pages/VendorsPage', () => ({ VendorsPage: stub('vendors') }));
+vi.mock('./pages/TeamShell', async () => {
+  const { Outlet } = await import('react-router');
+  return { TeamShell: () => <Outlet /> };
+});
+vi.mock('./pages/TeamOverview', () => ({ TeamOverview: stub('team-overview') }));
+vi.mock('./pages/TeamMembersPage', () => ({ TeamMembersPage: stub('team-members') }));
+vi.mock('./pages/settings/GeneralSettings', () => ({ GeneralSettings: stub('settings-general') }));
+vi.mock('./pages/settings/SubgroupsSettings', () => ({ SubgroupsSettings: stub('settings-subgroups') }));
+vi.mock('./pages/PurchasingLayout', () => ({ PurchasingLayout: ({ children }: { children: ReactNode }) => children }));
+vi.mock('./pages/PurchasingPage', () => ({ PurchasingPage: stub('purchasing') }));
+vi.mock('./pages/VendorOrdersPage', () => ({ VendorOrdersPage: stub('vendor-orders') }));
+vi.mock('./pages/VendorOrderPage', () => ({ VendorOrderPage: stub('vendor-order') }));
+vi.mock('./pages/ReceivingLayout', async () => {
+  const { Outlet } = await import('react-router');
+  return { ReceivingLayout: () => <Outlet /> };
+});
+vi.mock('./pages/ReceivingPage', () => ({ ReceivingPage: stub('receiving') }));
+vi.mock('./pages/DeliveriesPage', () => ({ DeliveriesPage: stub('deliveries') }));
+vi.mock('./pages/DeliveryNewPage', () => ({ DeliveryNewPage: stub('delivery-new') }));
+vi.mock('./pages/DeliveryPage', () => ({ DeliveryPage: stub('delivery') }));
 vi.mock('./pages/PartsPage', async () => {
   const { RouteAnchor: Anchor } = await import('./components/RouteLinks');
   const { paths: p } = await import('./paths');
@@ -42,6 +78,7 @@ beforeAll(() => {
 });
 
 afterEach(() => {
+  access.status = 'denied';
   cleanup();
   window.history.replaceState(null, '', '/');
 });
@@ -73,7 +110,39 @@ describe('routes', () => {
     expect(page()).toBe(expected);
   });
 
-  it('sends / to /parts', () => {
+  it.each([
+    ['/batches', 'batches {} /batches'],
+    ['/batches/42', 'batch {"id":"42"} /batches/42'],
+    ['/purchasing', 'purchasing {} /purchasing'],
+    ['/purchasing/vendors', 'vendors {} /admin/vendors'],
+    ['/vendor-orders', 'vendor-orders {} /vendor-orders'],
+    ['/vendor-orders/7', 'vendor-order {"id":"7"} /vendor-orders/7'],
+    ['/receiving', 'receiving {} /receiving'],
+    ['/deliveries', 'deliveries {} /deliveries'],
+    ['/deliveries/new', 'delivery-new {} /deliveries/new'],
+    ['/deliveries/d1', 'delivery {"id":"d1"} /deliveries/d1'],
+    ['/admin', 'vendors {} /admin/vendors'],
+    ['/admin/reference-rates', 'reference-rates {} /admin/reference-rates'],
+    ['/admin/role-mappings', 'role-mappings {} /admin/role-mappings'],
+    ['/teams/robotics', 'team-overview {"slug":"robotics"} /teams/robotics'],
+    ['/teams/robotics/members', 'team-members {"slug":"robotics"} /teams/robotics/members'],
+    ['/teams/robotics/settings', 'settings-general {"slug":"robotics"} /teams/robotics/settings'],
+    ['/teams/robotics/settings/subgroups', 'settings-subgroups {"slug":"robotics"} /teams/robotics/settings/subgroups'],
+    ['/teams/robotics/settings/members', 'team-members {"slug":"robotics"} /teams/robotics/settings/members'],
+  ])('%s', async (url, expected) => {
+    renderAt(url);
+    // The purchasing pages are loaded when first shown.
+    expect((await screen.findByTestId('page')).textContent).toBe(expected);
+  });
+
+  it('shows the home page at / to those purchasing grants', async () => {
+    access.status = 'granted';
+    const router = renderAt('/');
+    expect((await screen.findByTestId('page')).textContent).toBe('home {} /');
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('sends / to /parts otherwise', () => {
     const router = renderAt('/');
     expect(router.state.location.pathname).toBe('/parts');
     expect(page()).toBe('parts /parts');
@@ -85,8 +154,8 @@ describe('routes', () => {
     expect(page()).toBe('parts /parts?q=screw&status=all');
   });
 
-  it('shows a not-found page inside the layout for unknown paths, including the reserved procurement ones', () => {
-    for (const url of ['/nope', '/vendors', '/batches', '/admin/x', '/parts/1/extra']) {
+  it('shows a not-found page inside the layout for unknown paths', () => {
+    for (const url of ['/nope', '/vendors', '/reports', '/admin/x', '/parts/1/extra']) {
       renderAt(url);
       expect(screen.getByRole('heading', { name: 'Page not found' })).toBeTruthy();
       cleanup();

@@ -17,8 +17,10 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "gen:api": "npm run gen:api:partbook",
+    "gen:api": "npm run gen:api:partbook && npm run gen:api:procurementHub && npm run gen:api:scantally",
     "gen:api:partbook": "node scripts/fetch-openapi.mjs partbook && openapi-typescript .generated/partbook-openapi.yaml -o src/api/partbook/schema.d.ts && orval --config orval.config.mjs --project partbook",
+    "gen:api:procurementHub": "node scripts/fetch-openapi.mjs procurementHub && openapi-typescript .generated/procurementHub-openapi.yaml -o src/api/procurementHub/schema.d.ts && orval --config orval.config.mjs --project procurementHub",
+    "gen:api:scantally": "node scripts/fetch-openapi.mjs scantally && openapi-typescript .generated/scantally-openapi.yaml -o src/api/scantally/schema.d.ts && orval --config orval.config.mjs --project scantally",
     "postinstall": "npm run gen:api",
     "e2e": "playwright test",
     "e2e:up": "sh e2e/env.sh up",
@@ -27,14 +29,16 @@
     "e2e:screenshots": "playwright test e2e/00-screenshots.spec.ts"
   },
   "config": {
-    "partbookOpenapi": "6c4a52f4dd1e030ca77e225464b8a546cfb6d80d"
+    "partbookOpenapi": "6c4a52f4dd1e030ca77e225464b8a546cfb6d80d",
+    "procurementHubOpenapi": "1d02e3b7ba8e88c62187608dfee7f913d677fc71",
+    "scantallyOpenapi": "a852608ee571f8a72fb35f06a442524a1d0c9b43"
   },
   "dependencies": {
     "@chakra-ui/react": "^3.38.0",
     "@emotion/react": "^11.14.0",
     "@hookform/resolvers": "^7.0.9",
     "@tanstack/react-query": "^5.108.8",
-    "@team6083/ui": "0.4.0",
+    "@team6083/ui": "0.5.1",
     "diff": "^9.0.0",
     "i18next": "^27.2.10",
     "next-themes": "^0.4.6",

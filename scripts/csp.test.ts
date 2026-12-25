@@ -46,6 +46,10 @@ describe('buildCsp', () => {
     const many = { ...config, apis: { ...config.apis, other: { baseUrl: 'https://other.example.org' } } };
     expect(buildCsp(many)).toContain("connect-src 'self' https://partbook.example.org https://other.example.org https://sso.example.org");
   });
+  it('takes a config without the optional backend: nothing is opened for it', () => {
+    const config = { apis: { partbook: { baseUrl: 'https://partbook.example.org' } }, oidc: { authority: 'https://sso.example.org/realms/x' } };
+    expect(buildCsp(config)).toContain("connect-src 'self' https://partbook.example.org https://sso.example.org ");
+  });
   it('names the backend whose origin is not https', () => {
     expect(() => buildCsp({ ...config, apis: { partbook: { baseUrl: 'http://localhost:8081' } } })).toThrow(/apis\.partbook\.baseUrl/);
     expect(() => buildCsp({ ...config, apis: {} })).toThrow(/at least one backend/);

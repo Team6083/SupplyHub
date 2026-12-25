@@ -1,7 +1,9 @@
 {
   "orgName": "Example Robotics Club",
   "apis": {
-    "partbook": { "baseUrl": "http://localhost:8081" }
+    "partbook": { "baseUrl": "http://localhost:8081" },
+    "procurementHub": { "baseUrl": "http://localhost:8080" },
+    "scantally": { "baseUrl": "http://localhost:8787" }
   },
   "oidc": {
     "authority": "https://sso.example.org/realms/example",

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { expectSignedIn } from './support/app';
-import { storageStatePath } from './support/env';
+import { API_URL, PARTBOOK_URL, storageStatePath } from './support/env';
 
 const NEXT = '0123456789abcdef0123456789abcdef01234567';
 
@@ -43,7 +43,7 @@ test('version.json is served for revalidation on every load', async ({ request }
 test('the build details list partbook\'s build, read from its exposed response headers', async ({ browser }) => {
   const context = await browser.newContext({ storageState: storageStatePath('peter') });
   const page = await context.newPage();
-  const exposed = page.waitForResponse((r) => r.url().includes('/api/v1/me'));
+  const exposed = page.waitForResponse((r) => r.url() === `${PARTBOOK_URL}/api/v1/me`);
   await page.goto('/parts');
   await expectSignedIn(page, 'peter');
   const headers = (await exposed).headers();
@@ -52,6 +52,20 @@ test('the build details list partbook\'s build, read from its exposed response h
   await page.getByRole('button', { name: 'Build details' }).first().click();
   const details = page.getByRole('dialog').or(page.getByRole('tooltip')).or(page.locator('[data-scope="popover"][data-part="content"]')).first();
   await expect(details).toContainText('partbook API');
+  await expect(details).toContainText(headers['x-app-commit']!.slice(0, 7));
+  await context.close();
+});
+
+test('the build details list procurement-hub\'s build too', async ({ browser }) => {
+  const context = await browser.newContext({ storageState: storageStatePath('pat') });
+  const page = await context.newPage();
+  const exposed = page.waitForResponse((r) => r.url() === `${API_URL}/api/v1/me` && r.request().method() === 'GET');
+  await page.goto('/');
+  await expectSignedIn(page, 'pat');
+  const headers = (await exposed).headers();
+  await page.getByRole('button', { name: 'Build details' }).first().click();
+  const details = page.getByRole('dialog').or(page.getByRole('tooltip')).or(page.locator('[data-scope="popover"][data-part="content"]')).first();
+  await expect(details).toContainText('procurement-hub API');
   await expect(details).toContainText(headers['x-app-commit']!.slice(0, 7));
   await context.close();
 });

@@ -5,14 +5,16 @@
 #   npm run e2e:down    stop everything and delete its data
 #   npm run e2e:ci      up, run the tests (extra arguments go to Playwright), down
 #
-# The SPA is built from the working tree; E2E_COMMIT (default: git HEAD) is the commit embedded in it. partbook runs
-# from PARTBOOK_IMAGE, by default the image of the commit pinned in package.json (config.partbookOpenapi).
+# The SPA is built from the working tree; E2E_COMMIT (default: git HEAD) is the commit embedded in it. The backends
+# run from PARTBOOK_IMAGE and PROCUREMENT_HUB_IMAGE, by default the images of the commits pinned in package.json
+# (config.partbookOpenapi and config.procurementHubOpenapi).
 set -eu
 
 cd "$(dirname "$0")/.."
 E2E_COMMIT="${E2E_COMMIT:-$(git rev-parse --verify --quiet HEAD 2>/dev/null || echo 0000000000000000000000000000000000000000)}"
 PARTBOOK_IMAGE="${PARTBOOK_IMAGE:-ghcr.io/team6083/partbook:sha-$(node -p "require('./package.json').config.partbookOpenapi.slice(0, 7)")}"
-export E2E_COMMIT PARTBOOK_IMAGE
+PROCUREMENT_HUB_IMAGE="${PROCUREMENT_HUB_IMAGE:-ghcr.io/team6083/procurement-hub:sha-$(node -p "require('./package.json').config.procurementHubOpenapi.slice(0, 7)")}"
+export E2E_COMMIT PARTBOOK_IMAGE PROCUREMENT_HUB_IMAGE
 
 compose() {
   docker compose -f e2e/docker-compose.yml "$@"

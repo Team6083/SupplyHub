@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError, apiErrorMessage } from '@team6083/ui';
 import { AuditObjectType, ErrorBodyCode, FieldErrorCode } from '../api/partbook/generated/model';
+import { ErrorCode } from '../api/procurementHub/generated/model';
 import { resources } from './index';
 
 function keys(obj: unknown, prefix = ''): string[] {
@@ -43,13 +44,26 @@ describe('English plurals', () => {
         for (const [k, v] of Object.entries(o)) {
           const p = path ? `${path}.${k}` : k;
           if (typeof v === 'string') {
-            if (/\{\{count\}\}\s+(items?|parts?|supplier parts?|manufacturer parts?|companies|company|variants?)\b|item\(s\)|part\(s\)/.test(v) && !/_(one|other)$/.test(k)) bad.push(`${ns}:${p}`);
+            if (/\{\{count\}\}\s+(items?|parts?|supplier parts?|manufacturer parts?|companies|company|variants?|lines?|teams?|entries|entry|deliveries)\b|item\(s\)|part\(s\)/.test(v) && !/_(one|other)$/.test(k)) bad.push(`${ns}:${p}`);
           } else walk(v, p);
         }
       };
       walk(tree, '');
     }
     expect(bad).toEqual([]);
+  });
+});
+
+describe('purchasing error codes', () => {
+  it('has a translation for every error code of the pinned contract, in both languages', () => {
+    const fallback = apiErrorMessage(new ApiError(400, 'no_such_code', '', {}), 'en');
+    for (const lng of Object.values(resources)) {
+      const codes = Object.keys(lng.errors.codes);
+      const unknown = Object.values(ErrorCode).filter(
+        (c) => !codes.includes(c) && c !== 'if_match_required' && c !== 'version_conflict' && apiErrorMessage(new ApiError(400, c, '', {}), 'en') === fallback,
+      );
+      expect(unknown).toEqual([]);
+    }
   });
 });
 
@@ -77,5 +91,19 @@ describe('partbook error codes', () => {
     expect(resources.en.errors.codes.duplicate).not.toMatch(/company/i);
     expect(resources.en.errors.codes.in_use).not.toMatch(/company/i);
     expect(resources.en.errors.codes.blocked_by_dependency).not.toMatch(/company/i);
+  });
+});
+
+describe('backend names', () => {
+  it('are used only in the footer build list', () => {
+    const named: string[] = [];
+    const walk = (o: unknown, path: string): void => {
+      if (typeof o === 'string') {
+        if (/part[\s_-]*book|procurement[\s_-]*hub|scan[\s_-]*tally/i.test(o)) named.push(path);
+      } else if (o && typeof o === 'object') Object.entries(o).forEach(([k, v]) => walk(v, `${path}.${k}`));
+    };
+    walk(resources, 'resources');
+    const footer = ['en', 'zh-TW'].flatMap((lng) => ['partbook', 'procurementHub', 'scantally'].map((s) => `resources.${lng}.common.build.${s}`));
+    expect(named.sort()).toEqual(footer.sort());
   });
 });

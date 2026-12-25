@@ -32,5 +32,16 @@
   "noSupplierParts": "沒有供應商零件。",
   "syncNote": "採購功能會把供應商公司複製成廠商並定期同步，因此公司資料的變更會在下次同步後出現在那邊。",
   "createdToast": "已新增公司。",
-  "savedToast": "已儲存公司。"
+  "savedToast": "已儲存公司。",
+  "purchasingSettings": "採購設定",
+  "vendorStatus": "狀態",
+  "vendorActive": "啟用中",
+  "vendorCurrency": "預設幣別",
+  "vendorNotes": "備註",
+  "vendorOrders": "廠商訂單",
+  "vendorOrdersLimited": "只列出含有你團隊或申請明細的訂單，數量也只計算這些明細。",
+  "noVendorOrders": "還沒有廠商訂單",
+  "noVisibleVendorOrders": "沒有你可查看的廠商訂單",
+  "noVendor": "採購尚未有連結到這家公司的廠商。",
+  "manageVendors": "管理廠商"
 }

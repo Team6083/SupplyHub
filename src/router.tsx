@@ -1,9 +1,13 @@
-import { Spinner } from '@chakra-ui/react';
+import { Alert, Button, Spinner, Stack } from '@chakra-ui/react';
 import { StatusPage } from '@team6083/ui';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Outlet, createBrowserRouter, useRouteError, type RouteObject } from 'react-router';
 import { AppFrame } from './components/AppFrame';
 import { ErrorAlert } from './components/ErrorAlert';
+import { ChunkLoadError, lazyPage } from './components/lazyPage';
+import { PageSkeleton } from './components/PageStates';
+import { PurchasingGate, RoleGuard } from './auth/PurchasingGate';
+import { useBackendAccess } from './auth/useAccess';
 import { BASE_PATH } from './config';
 import { CompaniesPage } from './pages/CompaniesPage';
 import { CompanyNewPage } from './pages/CompanyNewPage';
@@ -14,6 +18,56 @@ import { PartPage } from './pages/PartPage';
 import { PartsPage } from './pages/PartsPage';
 import { paths } from './paths';
 
+// The purchasing pages are fetched when first shown; the catalog pages are in the main bundle.
+const AdminLayout = lazyPage(() => import('./pages/AdminLayout').then((m) => m.AdminLayout));
+const BatchPage = lazyPage(() => import('./pages/BatchPage').then((m) => m.BatchPage));
+const BatchesPage = lazyPage(() => import('./pages/BatchesPage').then((m) => m.BatchesPage));
+const DeliveriesPage = lazyPage(() => import('./pages/DeliveriesPage').then((m) => m.DeliveriesPage));
+const DeliveryNewPage = lazyPage(() => import('./pages/DeliveryNewPage').then((m) => m.DeliveryNewPage));
+const DeliveryPage = lazyPage(() => import('./pages/DeliveryPage').then((m) => m.DeliveryPage));
+const HomePage = lazyPage(() => import('./pages/HomePage').then((m) => m.HomePage));
+const PurchasingLayout = lazyPage(() => import('./pages/PurchasingLayout').then((m) => m.PurchasingLayout));
+const PurchasingPage = lazyPage(() => import('./pages/PurchasingPage').then((m) => m.PurchasingPage));
+const ReceivingLayout = lazyPage(() => import('./pages/ReceivingLayout').then((m) => m.ReceivingLayout));
+const ReceivingPage = lazyPage(() => import('./pages/ReceivingPage').then((m) => m.ReceivingPage));
+const ReferenceRatesPage = lazyPage(() => import('./pages/ReferenceRatesPage').then((m) => m.ReferenceRatesPage));
+const RoleMappingsPage = lazyPage(() => import('./pages/RoleMappingsPage').then((m) => m.RoleMappingsPage));
+const GeneralSettings = lazyPage(() => import('./pages/settings/GeneralSettings').then((m) => m.GeneralSettings));
+const SubgroupsSettings = lazyPage(() => import('./pages/settings/SubgroupsSettings').then((m) => m.SubgroupsSettings));
+const TeamMembersPage = lazyPage(() => import('./pages/TeamMembersPage').then((m) => m.TeamMembersPage));
+const TeamOverview = lazyPage(() => import('./pages/TeamOverview').then((m) => m.TeamOverview));
+const TeamShell = lazyPage(() => import('./pages/TeamShell').then((m) => m.TeamShell));
+const VendorOrderPage = lazyPage(() => import('./pages/VendorOrderPage').then((m) => m.VendorOrderPage));
+const VendorOrdersPage = lazyPage(() => import('./pages/VendorOrdersPage').then((m) => m.VendorOrdersPage));
+const VendorsPage = lazyPage(() => import('./pages/VendorsPage').then((m) => m.VendorsPage));
+
+/** `/`: the home page (my tasks and teams) for those purchasing grants; the parts list for everyone else. */
+function HomeRoute() {
+  const { t } = useTranslation();
+  const access = useBackendAccess('procurementHub');
+  switch (access.status) {
+    case 'pending':
+      return <PageSkeleton />;
+    case 'denied':
+      return <Navigate to={paths.parts} replace />;
+    case 'error':
+      return (
+        <Stack gap="3">
+          <ErrorAlert error={access.error} />
+          <Button size="sm" variant="outline" alignSelf="start" onClick={access.retry}>{t('actions.retry')}</Button>
+        </Stack>
+      );
+    case 'granted':
+      return <HomePage />;
+  }
+}
+
+/** /purchasing is for purchasers only; the queue request is never made for anyone else (it would answer 403). */
+function PurchasingQueue() {
+  const { t } = useTranslation('purchasing');
+  return <RoleGuard allow={(a) => a.isPurchaser} description={t('queue.purchasersOnly')}><PurchasingPage /></RoleGuard>;
+}
+
 function Layout() {
   return (
     <AppFrame>
@@ -23,8 +77,21 @@ function Layout() {
 }
 
 /** Errors thrown while rendering a page stay inside the layout instead of replacing the app. */
-function RouteError() {
-  return <ErrorAlert error={useRouteError()} />;
+export function RouteError() {
+  const { t } = useTranslation();
+  const error = useRouteError();
+  if (error instanceof ChunkLoadError) {
+    return (
+      <Stack gap="3">
+        <Alert.Root status="error" role="alert">
+          <Alert.Indicator />
+          <Alert.Description>{t('chunkError.body')}</Alert.Description>
+        </Alert.Root>
+        <Button size="sm" variant="outline" alignSelf="start" onClick={() => window.location.reload()}>{t('chunkError.reload')}</Button>
+      </Stack>
+    );
+  }
+  return <ErrorAlert error={error} />;
 }
 
 function Callback() {
@@ -40,7 +107,7 @@ export const routes: RouteObject[] = [
       {
         errorElement: <RouteError />,
         children: [
-          { path: '/', element: <Navigate to={paths.parts} replace /> },
+          { path: '/', element: <HomeRoute /> },
           { path: '/parts', element: <PartsPage /> },
           // /parts/new is matched before /parts/:id
           { path: '/parts/new', element: <PartNewPage /> },
@@ -48,6 +115,53 @@ export const routes: RouteObject[] = [
           { path: '/companies', element: <CompaniesPage /> },
           { path: '/companies/new', element: <CompanyNewPage /> },
           { path: '/companies/:id', element: <CompanyPage /> },
+          {
+            element: <PurchasingGate />,
+            children: [
+              { path: '/batches', element: <BatchesPage /> },
+              { path: '/batches/:id', element: <BatchPage /> },
+              {
+                element: <PurchasingLayout><Outlet /></PurchasingLayout>,
+                children: [
+                  { path: '/purchasing', element: <PurchasingQueue /> },
+                  { path: '/vendor-orders', element: <VendorOrdersPage /> },
+                ],
+              },
+              // The one vendor screen is under Admin; the old address leads there.
+              { path: '/purchasing/vendors', element: <Navigate to={paths.adminVendors} replace /> },
+              { path: '/vendor-orders/:id', element: <VendorOrderPage /> },
+              {
+                element: <ReceivingLayout />,
+                children: [
+                  { path: '/receiving', element: <ReceivingPage /> },
+                  { path: '/deliveries', element: <DeliveriesPage /> },
+                ],
+              },
+              { path: '/deliveries/new', element: <DeliveryNewPage /> },
+              { path: '/deliveries/:id', element: <DeliveryPage /> },
+              {
+                path: '/teams/:slug',
+                element: <TeamShell />,
+                children: [
+                  { index: true, element: <TeamOverview /> },
+                  { path: 'members', element: <TeamMembersPage /> },
+                  { path: 'settings', element: <GeneralSettings /> },
+                  { path: 'settings/subgroups', element: <SubgroupsSettings /> },
+                  { path: 'settings/members', element: <TeamMembersPage /> },
+                ],
+              },
+              {
+                path: '/admin',
+                element: <AdminLayout />,
+                children: [
+                  { index: true, element: <Navigate to="vendors" replace /> },
+                  { path: 'vendors', element: <VendorsPage /> },
+                  { path: 'reference-rates', element: <ReferenceRatesPage /> },
+                  { path: 'role-mappings', element: <RoleMappingsPage /> },
+                ],
+              },
+            ],
+          },
           { path: '/auth/callback', element: <Callback /> },
           { path: '*', element: <NotFound /> },
         ],

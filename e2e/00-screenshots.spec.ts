@@ -1,6 +1,8 @@
 import { devices, expect, test, type Browser, type Page } from '@playwright/test';
 import { expectSignedIn } from './support/app';
 import { openWithToken, partbookAs } from './support/api';
+import { seedPurchasing } from './support/screenshotData';
+import { serveScanTally, type StubJob } from './support/scantally';
 import { storageStatePath, type UserKey } from './support/env';
 import { applySource, serveSourceFiles, SOURCE_COMPANY_NAME, SOURCE_PART_NAME } from './support/source';
 
@@ -26,6 +28,9 @@ interface Seed {
   partId: string;
   templateId: string;
   companyId: string;
+  /** A supplier whose name a local vendor uses, and one with no vendor at all. */
+  northwindId: string;
+  initechId: string;
 }
 
 async function seed(browser: Browser): Promise<Seed> {
@@ -77,7 +82,7 @@ async function seed(browser: Browser): Promise<Seed> {
   const acme = await company('Acme Fasteners', { isManufacturer: true, isSupplier: true, aliases: ['ACME', 'Acme Inc.'], website: 'https://acme.example.org', defaultCurrency: 'USD', description: 'Fasteners and hardware.' });
   const northwind = await company('Northwind Electronics', { isSupplier: true, aliases: ['NWE'], website: 'https://northwind.example.org', defaultCurrency: 'EUR' });
   const globex = await company('Globex Components', { isManufacturer: true, website: 'https://globex.example.org' });
-  await company('Initech Supply', { isSupplier: true, defaultCurrency: 'TWD' });
+  const initech = await company('Initech Supply', { isSupplier: true, defaultCurrency: 'TWD' });
 
   const mpart = await ensure(api, `/parts/${template.id}/manufacturer-parts?status=all`, `/parts/${template.id}/manufacturer-parts`, { companyId: acme, mpn: 'AF-M3-PAN' } as never, 'mpn');
   await ensure(api, `/parts/${template.id}/supplier-parts?status=all`, `/parts/${template.id}/supplier-parts`, { companyId: acme, manufacturerPartId: mpart.id, sku: 'ACME-100', gtin: '4006381333931', packQuantity: '100' } as never, 'sku');
@@ -93,7 +98,7 @@ async function seed(browser: Browser): Promise<Seed> {
   await ensure(api, `/parts/${template.id}/supplier-parts?status=all`, `/parts/${template.id}/supplier-parts`, { companyId: northwind, sku: 'NW-M3-500', packQuantity: '500', description: 'Bulk box' } as never, 'sku');
   await s.context.close();
   await request.dispose();
-  return { partId: template.id, templateId: template.id, companyId: acme };
+  return { partId: template.id, templateId: template.id, companyId: acme, northwindId: northwind, initechId: initech };
 }
 
 async function ready(page: Page, heading: string | RegExp, level = 1) {
@@ -315,5 +320,212 @@ for (const viewport of ['desktop', 'phone'] as const) {
     await expect(plain.page.getByRole('heading', { name: 'No access to the part catalog' })).toBeVisible();
     await shot(plain.page, 'no-access');
     await plain.context.close();
+  });
+}
+
+const PARCEL_COUNT: StubJob = {
+  id: 'job-screens-parcels', name: 'Monday parcel count', closedDaysAgo: 1,
+  lines: [
+    { lineType: 'sku', sku: 'AF-BRG-8F', displayName: 'Flanged bearing 8 mm', location: 'A-1', barcode: '4006381333931', quantity: 16 },
+    { lineType: 'sku', sku: 'AF-BRG-8F', displayName: 'Flanged bearing 8 mm', location: 'B-3', barcode: '4006381333931', quantity: 4 },
+    { lineType: 'sku', sku: 'DP-M2212', displayName: 'Brushless motor 2212', location: 'A-1', barcode: '012345678905', quantity: 6 },
+    { lineType: 'unknown', barcode: '4901234567894', location: 'A-2', quantity: 2 },
+    { lineType: 'sku', sku: 'WIRE-18AWG', displayName: 'Silicone wire 18 AWG', location: 'A-2', barcode: '4901234567000', quantity: 1.5 },
+  ],
+};
+
+for (const viewport of ['desktop', 'phone'] as const) {
+  test(`screenshots: purchasing pages and dialogs, ${viewport}`, async ({ browser }) => {
+    test.setTimeout(300_000);
+    const ids = await seed(browser);
+    const request = await (await import('@playwright/test')).request.newContext();
+    const data = await seedPurchasing(browser, request, { acme: ids.companyId, northwind: ids.northwindId });
+    const phone = viewport === 'phone';
+    const base = phone ? devices['Pixel 7'] : devices['Desktop Chrome'];
+    const open = async (user: UserKey, path: string) => {
+      const context = await browser.newContext({ ...base, locale: 'en-US', timezoneId: 'UTC', storageState: storageStatePath(user) });
+      await serveScanTally(context, [PARCEL_COUNT]);
+      const page = await context.newPage();
+      await page.goto(path);
+      await expectSignedIn(page, user);
+      return { context, page };
+    };
+    const shot = async (page: Page, name: string) => {
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+      await page.screenshot({ path: `e2e/screenshots/${viewport}-${name}.png`, fullPage: true });
+    };
+    const visit = async (page: Page, path: string, heading: string | RegExp, name?: string) => {
+      await page.goto(path);
+      await ready(page, heading);
+      if (name) await shot(page, name);
+    };
+    /** Shoots the open dialog and closes it without doing anything. */
+    const dialogShot = async (page: Page, title: string | RegExp, name: string) => {
+      const dialog = page.getByRole('dialog', { name: title });
+      await expect(dialog).toBeVisible();
+      await expect(dialog.locator('.chakra-skeleton')).toHaveCount(0);
+      await shot(page, name);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+    };
+    const rowMenu = async (page: Page, row: string | RegExp, item: string) => {
+      await page.getByRole('row', { name: row }).first().getByRole('button', { name: 'More actions' }).click();
+      await page.getByRole('menuitem', { name: item, exact: true }).click();
+    };
+    const select = async (page: Page, row: string | RegExp) =>
+      page.getByRole('row', { name: row }).getByRole('checkbox', { name: 'Select row' }).dispatchEvent('click');
+    /** A batch's action: a button on a desktop, an item of the one menu on a phone. */
+    const batchAction = async (page: Page, action: string) => {
+      if (phone) {
+        await page.getByRole('button', { name: 'Batch actions' }).click();
+        await page.getByRole('menuitem', { name: action, exact: true }).click();
+      } else await page.getByRole('button', { name: action, exact: true }).click();
+    };
+    const batch = (id: string) => `/batches/${id}`;
+
+    // The team admin: home, batches and their dialogs, the team.
+    const tara = await open('tara', '/');
+    await ready(tara.page, 'Home');
+    await shot(tara.page, 'home-team-admin');
+    if (phone) {
+      await tara.page.getByRole('button', { name: 'Open menu' }).click();
+      await dialogShot(tara.page, 'Menu', 'menu');
+    }
+    await visit(tara.page, '/batches', 'Batches', 'batches');
+    await tara.page.getByRole('button', { name: 'New batch' }).click();
+    await dialogShot(tara.page, 'New batch', 'batch-new');
+
+    await visit(tara.page, batch(data.batches.collecting), /Sensor restock/, 'batch-collecting');
+    await tara.page.getByRole('button', { name: 'Add item' }).click();
+    await dialogShot(tara.page, 'Add item', 'batch-add-item');
+    await batchAction(tara.page, 'Edit');
+    await dialogShot(tara.page, 'Edit batch', 'batch-edit');
+
+    await visit(tara.page, batch(data.batches.reviewing), /Arm prototype/, 'batch-reviewing');
+    await select(tara.page, /Limit switch with roller/);
+    await expect(tara.page.getByRole('region', { name: /selected$/ })).toBeVisible();
+    await shot(tara.page, 'batch-reviewing-selected');
+    await tara.page.getByRole('region', { name: /selected$/ }).getByRole('button', { name: 'Return', exact: true }).click();
+    await dialogShot(tara.page, 'Return', 'batch-return');
+
+    await visit(tara.page, batch(data.batches.draft), /Ground station upgrade/, 'batch-draft');
+    await batchAction(tara.page, 'Open for items');
+    await dialogShot(tara.page, 'Open for items', 'batch-open');
+    await visit(tara.page, batch(data.batches.proposed), /Workshop consumables/, 'batch-proposed');
+
+    await visit(tara.page, batch(data.batches.approved), /Spring drivetrain parts/, 'batch-purchasing');
+    for (const tab of ['Purchasing', 'Timeline']) {
+      await tara.page.getByRole('tab', { name: tab, exact: true }).click();
+      await ready(tara.page, /Spring drivetrain parts/);
+      await shot(tara.page, `batch-tab-${tab.toLowerCase()}`);
+    }
+
+    const team = `/teams/${data.teamSlug}`;
+    await visit(tara.page, team, 'Rover team', 'team');
+    await visit(tara.page, `${team}/members`, 'Rover team', 'team-members');
+    await tara.page.getByRole('button', { name: 'Add member' }).click();
+    await dialogShot(tara.page, 'Add member', 'team-add-member');
+    await visit(tara.page, `${team}/settings`, 'Rover team', 'team-settings');
+    await visit(tara.page, `${team}/settings/subgroups`, 'Rover team', 'team-subgroups');
+    await tara.page.getByRole('button', { name: 'Add subgroup' }).click();
+    await dialogShot(tara.page, 'Add subgroup', 'team-add-subgroup');
+    await tara.context.close();
+
+    // A member: home, their own unsubmitted draft, proposing a batch.
+    const alice = await open('alice', '/');
+    await ready(alice.page, 'Home');
+    await shot(alice.page, 'home-member');
+    await visit(alice.page, batch(data.batches.memberDraft), /Field trial spares/, 'batch-proposal-draft');
+    await visit(alice.page, '/batches', 'Batches');
+    await alice.page.getByRole('button', { name: 'Propose batch' }).click();
+    await dialogShot(alice.page, 'New batch', 'batch-propose');
+    await alice.context.close();
+
+    // The purchaser: the queue, orders, receiving, vendors and rates, the company pages.
+    const pat = await open('pat', '/');
+    await ready(pat.page, 'Home');
+    await shot(pat.page, 'home-purchaser');
+    await visit(pat.page, '/purchasing', 'Purchasing', 'purchasing');
+    await select(pat.page, /Carbon tube 10 mm/);
+    await pat.page.getByRole('region', { name: /selected$/ }).getByRole('button', { name: 'Add to order' }).click();
+    await dialogShot(pat.page, 'Add to a vendor order', 'purchasing-add-to-order');
+    await visit(pat.page, '/vendor-orders', 'Purchasing', 'vendor-orders');
+
+    await visit(pat.page, `/vendor-orders/${data.placedOrderId}`, /VO-\d+/, 'vendor-order-placed');
+    await pat.page.getByRole('button', { name: 'Add cost or adjustment' }).click();
+    await dialogShot(pat.page, 'Add cost or adjustment', 'vendor-order-add-cost');
+    await visit(pat.page, `/vendor-orders/${data.draftOrderId}`, /VO-\d+/, 'vendor-order-draft');
+    await pat.page.getByRole('button', { name: 'Add line' }).click();
+    await dialogShot(pat.page, 'Add line', 'vendor-order-add-line');
+    await rowMenu(pat.page, /Brushless motor 2212/, 'Edit line');
+    await dialogShot(pat.page, 'Edit line', 'vendor-order-edit-line');
+
+    await visit(pat.page, '/receiving', 'Receiving', 'receiving');
+    await rowMenu(pat.page, /damaged/, 'Settle problem');
+    await dialogShot(pat.page, 'Settle problem', 'receiving-settle-problem');
+    await visit(pat.page, '/deliveries', 'Receiving', 'deliveries');
+    await visit(pat.page, `/deliveries/${data.matchedDeliveryId}`, /DL-\d+/, 'delivery');
+
+    await visit(pat.page, '/admin/vendors', 'Admin', 'admin-vendors');
+    await pat.page.getByRole('button', { name: 'Add vendor' }).click();
+    await dialogShot(pat.page, 'Add vendor', 'admin-vendor-add');
+    await rowMenu(pat.page, /DigiParts/, 'Edit');
+    await dialogShot(pat.page, 'Edit vendor', 'admin-vendor-edit');
+    await pat.page.getByRole('button', { name: 'Review', exact: true }).click();
+    await expect(pat.page.getByRole('button', { name: 'Link to Northwind Electronics' })).toBeVisible();
+    await dialogShot(pat.page, /not imported/, 'admin-vendor-conflicts');
+    await visit(pat.page, '/admin/reference-rates', 'Admin', 'admin-reference-rates');
+
+    await visit(pat.page, `/companies/${ids.companyId}`, 'Acme Fasteners');
+    await expect(pat.page.getByRole('heading', { name: 'Vendor orders' })).toBeVisible();
+    await expect(pat.page.locator('[aria-busy="true"], .chakra-skeleton')).toHaveCount(0);
+    await shot(pat.page, 'company-purchasing');
+    await pat.page.getByRole('button', { name: 'Edit', exact: true }).last().click();
+    await dialogShot(pat.page, 'Edit vendor', 'company-vendor-edit');
+    await visit(pat.page, `/companies/${ids.initechId}`, 'Initech Supply');
+    // On a used environment a vendor sync (partbook-vendors.spec.ts) may have given this supplier a vendor by now.
+    const manageVendors = pat.page.getByRole('main').locator('a[href="/admin/vendors"]');
+    await expect(manageVendors.or(pat.page.getByRole('heading', { name: 'Purchasing settings' }))).toBeVisible();
+    if (await manageVendors.isVisible()) await shot(pat.page, 'company-without-vendor');
+    await pat.context.close();
+
+    // The system admin: creating a team, role mappings.
+    const sys = await open('sysadmin', '/');
+    await ready(sys.page, 'Home');
+    await sys.page.getByRole('button', { name: 'Create team' }).click();
+    await dialogShot(sys.page, 'Create team', 'team-create');
+    // Only a system admin may change a rate; the purchaser above sees the same page read-only.
+    await visit(sys.page, '/admin/reference-rates', 'Admin', 'admin-reference-rates-sysadmin');
+    await rowMenu(sys.page, /USD/, 'Edit rate');
+    await dialogShot(sys.page, 'Edit rate', 'admin-reference-rate-edit');
+    await visit(sys.page, '/admin/role-mappings', 'Admin', 'admin-role-mappings');
+    await sys.page.getByRole('button', { name: 'Create rule' }).click();
+    await dialogShot(sys.page, 'Create rule', 'admin-role-mapping-create');
+    await sys.context.close();
+
+    // The receiver: a new box by hand and from scan results (nothing is saved), matching a delivery.
+    const rita = await open('rita', '/deliveries/new');
+    await ready(rita.page, 'Register a box');
+    await shot(rita.page, 'delivery-new');
+    await rita.page.getByRole('button', { name: 'Fill from scan results' }).click();
+    const scan = rita.page.getByRole('dialog', { name: 'Fill from scan results' });
+    await expect(scan.getByRole('button', { name: /Monday parcel count/ })).toBeVisible();
+    await shot(rita.page, 'scan-results-list');
+    await scan.getByRole('button', { name: /Monday parcel count/ }).click();
+    await expect(scan.getByRole('button', { name: 'Add to the form' })).toBeEnabled();
+    await shot(rita.page, 'scan-results-preview');
+    await scan.getByRole('button', { name: 'Add to the form' }).click();
+    await expect(scan).toBeHidden();
+    await shot(rita.page, 'delivery-new-filled');
+    await visit(rita.page, `/deliveries/${data.unmatchedDeliveryId}`, /DL-\d+/, 'delivery-unmatched');
+    await rita.page.getByRole('button', { name: 'Match', exact: true }).click();
+    await dialogShot(rita.page, /^Match line/, 'delivery-match');
+    await rita.context.close();
+
+    const outsider = await open('peter', '/batches');
+    await expect(outsider.page.getByRole('heading', { name: 'No access to purchasing' })).toBeVisible();
+    await shot(outsider.page, 'no-purchasing-access');
+    await outsider.context.close();
+    await request.dispose();
   });
 }

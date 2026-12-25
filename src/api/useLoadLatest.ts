@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { unlockConflict, useConflictLocked } from './versioned';
 
 /**
@@ -23,4 +23,9 @@ export function useLoadLatest<T>(key: string, reload: () => Promise<T | undefine
     }
   };
   return { locked, loading, loadLatest };
+}
+
+/** For a form that is part of its page (no dialog or Cancel to release the lock): leaving it releases the lock. */
+export function useUnlockOnLeave(key: string): void {
+  useEffect(() => () => unlockConflict(key), [key]);
 }

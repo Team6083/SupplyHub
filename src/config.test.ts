@@ -52,3 +52,12 @@ describe('parseConfig scope rules', () => {
     expect(() => parseConfig({ ...valid, typo: true })).toThrow(ConfigError);
   });
 });
+
+describe('parseConfig optional backends', () => {
+  it('works without apis.procurementHub, and checks its origin when given', () => {
+    expect(parseConfig(valid).apis.procurementHub).toBeUndefined();
+    const hub = (baseUrl: string) => parseConfig({ ...valid, apis: { ...valid.apis, procurementHub: { baseUrl } } });
+    expect(hub('https://hub.example.org').apis.procurementHub?.baseUrl).toBe('https://hub.example.org');
+    expect(() => hub('https://hub.example.org/api/v1')).toThrow(ConfigError);
+  });
+});

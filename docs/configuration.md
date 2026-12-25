@@ -7,7 +7,9 @@ SupplyHub is built once and configured at runtime: the build contains no environ
 ```json
 {
   "apis": {
-    "partbook": { "baseUrl": "https://partbook.example.org" }
+    "partbook": { "baseUrl": "https://partbook.example.org" },
+    "procurementHub": { "baseUrl": "https://procurement.example.org" },
+    "scantally": { "baseUrl": "https://scan.example.org" }
   },
   "oidc": {
     "authority": "https://sso.example.org/realms/example",
@@ -22,12 +24,14 @@ The schema is strict: unknown fields are rejected.
 | Field | Required | Meaning |
 |---|---|---|
 | `apis.partbook.baseUrl` | yes | Origin of the partbook API: `http(s)://host[:port]`, no path, query or credentials. Requests go to `<baseUrl>/api/v1/...`. The origin must allow the SupplyHub origin in its CORS setting (`CORS_ALLOWED_ORIGINS` for partbook). |
+| `apis.procurementHub.baseUrl` | no | Origin of the procurement-hub API, same form. Left out, there are no purchasing screens and it is never called. Set its `CORS_ALLOWED_ORIGINS` to include the SupplyHub origin. |
+| `apis.scantally.baseUrl` | no | Origin of the ScanTally API (its external API, `/api/v1`, read only), same form. Left out, a new delivery cannot be filled from scan results and it is never called. Its API does not support CORS yet: see [keycloak.md](keycloak.md#scantally-scan-results). |
 | `orgName` | no | The organization shown next to the app name in the header. Left out, the header shows the app name only. |
 | `oidc.authority` | yes | The OIDC issuer URL (the Keycloak realm URL). |
 | `oidc.clientId` | yes | The public client of the SPA, `supplyhub-web` (see [keycloak.md](keycloak.md)). |
 | `oidc.scope` | no | Default `openid profile email`. Must include `openid`; must not include `offline_access`. |
 
-`apis` has one key per backend. In this version `apis.partbook` is required and no other key is accepted; adding a backend adds a key (see [CONTRIBUTING.md](../CONTRIBUTING.md)).
+`apis` has one key per backend. `apis.partbook` is required, `apis.procurementHub` and `apis.scantally` are optional, and no other key is accepted; adding a backend adds a key (see [CONTRIBUTING.md](../CONTRIBUTING.md)). The access token is the same for every backend: see [keycloak.md](keycloak.md) for the audiences, roles and claims it needs.
 
 ## Local development
 
@@ -75,8 +79,8 @@ npx wrangler deploy -c wrangler.generated.jsonc
 
 Every build writes `version.json` (`{"commit": "...", "builtAt": "..."}`). The running app polls it with `useFrontendOutdated` from `@team6083/ui` (on start, when the tab becomes visible again and every five minutes); when it names another commit than the running build, the library's banner asks the user to reload. Writes are not blocked, and the check only compares the front end with its own deployment, never with a backend. It is off for a build whose commit is not a SHA.
 
-The footer's build line shows this app's commit and build time. Its details also list each backend's build, read from the `X-App-Version` and `X-App-Commit` response headers of that backend, for display only (never compared). A browser lets the app read them only when the backend lists them in `Access-Control-Expose-Headers`; partbook does when `CORS_ALLOWED_ORIGINS` is set. Without that, the backend is listed without a version. Another backend adds one entry in `src/components/AppFrame.tsx`.
+The footer's build line shows this app's commit and build time. Its details also list each backend's build, read from the `X-App-Version` and `X-App-Commit` response headers of that backend, for display only (never compared). A browser lets the app read them only when the backend lists them in `Access-Control-Expose-Headers`; partbook does when `CORS_ALLOWED_ORIGINS` is set. procurement-hub exposes them for its `CORS_ALLOWED_ORIGINS`. Without that, the backend is listed without a version. A backend appears once it has answered. Another backend adds one entry in `src/components/AppFrame.tsx`.
 
 ## OpenAPI pins
 
-`package.json` `config.partbookOpenapi` is the commit SHA of the partbook repository whose `api/openapi.yaml` the API client is generated from. `npm run gen:api` (also run by `postinstall`, `predev` and `prebuild`) downloads that file to `.generated/` and generates `src/api/partbook/generated/`. Neither is committed. See [CONTRIBUTING.md](../CONTRIBUTING.md) for how to change the pin.
+`package.json` `config.partbookOpenapi`, `config.procurementHubOpenapi` and `config.scantallyOpenapi` are commit SHAs of the partbook, procurement-hub and ScanTally repositories whose `api/openapi.yaml` each API client is generated from. `npm run gen:api` (also run by `postinstall`, `predev` and `prebuild`) downloads those files to `.generated/` and generates `src/api/<service>/`. Neither is committed. See [CONTRIBUTING.md](../CONTRIBUTING.md) for how to change the pin.

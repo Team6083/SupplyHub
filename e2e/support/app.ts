@@ -30,3 +30,9 @@ export async function openAs(browser: Browser, user: UserKey, path = '/'): Promi
   await expectSignedIn(page, user);
   return { context, page };
 }
+
+/** Full reload: a new token through the SSO session (and with it a role-mapping sync in procurement-hub). */
+export async function reloadSignedIn(page: Page, user: UserKey): Promise<void> {
+  await page.reload();
+  await expectSignedIn(page, user);
+}

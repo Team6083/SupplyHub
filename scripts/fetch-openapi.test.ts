@@ -23,7 +23,7 @@ describe('openapiUrl', () => {
     expect(openapiUrl('other', { otherOpenapi: SHA }, table).url).toContain('Example/other');
   });
   it('is a single table whose paths are git-ignored by name', () => {
-    expect(Object.keys(SERVICES)).toEqual(['partbook']);
+    expect(Object.keys(SERVICES)).toEqual(['partbook', 'procurementHub', 'scantally']);
     expect(outputPath('partbook')).toBe(path.join('.generated', 'partbook-openapi.yaml'));
   });
 });

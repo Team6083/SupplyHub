@@ -1,5 +1,8 @@
 import { ApiError } from '@team6083/ui';
 import { useGetMe } from '../api/partbook/generated/endpoints';
+import { useMe } from '../api/procurementHub/me';
+import { useOptionalApi } from '../api/context';
+import { useGetJobs } from '../api/scantally/generated/endpoints';
 import type { ServiceName } from '../configSchema';
 
 /** How long a backend's /me answer is trusted before it is asked again. */
@@ -34,9 +37,40 @@ function usePartbookAccess(): BackendAccess {
   return { status: 'pending' };
 }
 
-/** Access to every backend, for the navigation. The list of services is fixed, so the hooks run in a stable order. */
-export function useAllBackendAccess(): Record<ServiceName, BackendAccess> {
-  return { partbook: ACCESS_HOOKS.partbook() };
+/**
+ * Procurement-hub: its GET /me. Any allowed member may propose items, so whoever is granted may write; the finer roles
+ * (purchaser, receiver, team admin) are in usePurchasingRoles. Its answer has no `allowed`: a user without access gets
+ * a 403. A deployment that does not configure this backend denies everyone, and nothing is ever requested from it.
+ */
+function useProcurementHubAccess(): BackendAccess {
+  const q = useMe();
+  if (!q.configured) return { status: 'denied' };
+  if (q.error && isNoAccess(q.error)) return { status: 'denied' };
+  if (q.data) return { status: 'granted', canWrite: true };
+  if (q.error) return { status: 'error', error: q.error, retry: () => void q.refetch() };
+  return { status: 'pending' };
+}
+
+/**
+ * ScanTally (read only): it has no /me, so a one-row job list is the probe; a 403 denies. It is not part of
+ * useAllBackendAccess, so the probe is sent only where its feature is shown.
+ */
+function useScantallyAccess(): BackendAccess {
+  const configured = !!useOptionalApi('scantally');
+  const q = useGetJobs({ limit: '1' }, { query: { enabled: configured, staleTime: ME_STALE_MS } });
+  if (!configured) return { status: 'denied' };
+  if (q.error && isNoAccess(q.error)) return { status: 'denied' };
+  if (q.data) return { status: 'granted', canWrite: false };
+  if (q.error) return { status: 'error', error: q.error, retry: () => void q.refetch() };
+  return { status: 'pending' };
+}
+
+/** A backend the navigation can depend on; ScanTally only serves one action inside a page. */
+export type NavService = Exclude<ServiceName, 'scantally'>;
+
+/** Access to every backend with pages, for the navigation. The list of services is fixed, so the hooks run in a stable order. */
+export function useAllBackendAccess(): Record<NavService, BackendAccess> {
+  return { partbook: ACCESS_HOOKS.partbook(), procurementHub: ACCESS_HOOKS.procurementHub() };
 }
 
 /**
@@ -45,6 +79,8 @@ export function useAllBackendAccess(): Record<ServiceName, BackendAccess> {
  */
 const ACCESS_HOOKS: Record<ServiceName, () => BackendAccess> = {
   partbook: usePartbookAccess,
+  procurementHub: useProcurementHubAccess,
+  scantally: useScantallyAccess,
 };
 
 /** Access to one backend. `service` must not change between renders of the same component. */

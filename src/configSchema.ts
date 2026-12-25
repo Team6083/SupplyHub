@@ -32,6 +32,10 @@ export const configSchema = z.strictObject({
   // One entry per backend service. Adding a backend adds a key here; nothing else is accepted.
   apis: z.strictObject({
     partbook: z.strictObject({ baseUrl: origin }),
+    // Optional: a deployment without it has no purchasing pages and never calls that service.
+    procurementHub: z.strictObject({ baseUrl: origin }).optional(),
+    // Optional: a deployment without it cannot fill a new delivery from scan results and never calls that service.
+    scantally: z.strictObject({ baseUrl: origin }).optional(),
   }),
   oidc: z.strictObject({
     authority: z.url({ protocol: /^https?$/ }),

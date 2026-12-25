@@ -4,7 +4,14 @@
   },
   "nav": {
     "parts": "Parts",
-    "companies": "Companies"
+    "companies": "Companies",
+    "batches": "Batches",
+    "admin": "Admin",
+    "purchasing": "Purchasing",
+    "receiving": "Receiving",
+    "vendors": "Vendors",
+    "rates": "Reference rates",
+    "roleMappings": "Role mappings"
   },
   "language": {
     "en": "English",
@@ -15,7 +22,9 @@
   },
   "loading": "Loading…",
   "pages": {
-    "notFound": "Page not found"
+    "notFound": "Page not found",
+    "home": "Home",
+    "batches": "Batches"
   },
   "actions": {
     "save": "Save",
@@ -29,7 +38,10 @@
     "confirm": "Confirm",
     "deactivate": "Deactivate",
     "activate": "Activate",
-    "more": "More actions"
+    "more": "More actions",
+    "delete": "Delete",
+    "saved": "Saved.",
+    "loadMore": "Load more"
   },
   "validation": {
     "required": "This field is required.",
@@ -47,7 +59,13 @@
   },
   "build": {
     "name": "App",
-    "partbook": "partbook API"
+    "partbook": "partbook API",
+    "procurementHub": "procurement-hub API",
+    "scantally": "ScanTally API"
+  },
+  "chunkError": {
+    "body": "This page could not be loaded. The app may have been updated: reload to continue.",
+    "reload": "Reload"
   },
   "pager": {
     "label": "Pages",
@@ -57,5 +75,28 @@
   },
   "managedInGit": "Managed in git",
   "noMatches": "No matches",
-  "barcodeValue": "Barcode {{value}}"
+  "barcodeValue": "Barcode {{value}}",
+  "userSearch": {
+    "placeholder": "Search by name or email",
+    "minChars": "Type at least 2 characters.",
+    "none": "No users found. Users appear here after their first login."
+  },
+  "undo": {
+    "reason": "Reason",
+    "blockedTitle": "Undo these first:",
+    "blockedLine": "Line",
+    "blockedItem": "Item",
+    "blockedBatch": "Batch",
+    "blockedVendorOrder": "Vendor order",
+    "blockedDelivery": "Delivery",
+    "blockedProblem": "Problem",
+    "blockedClosure": "Line closure",
+    "blockedCostEntry": "Refund or extra charge",
+    "blockedMore": "and {{count}} more"
+  },
+  "unknownTeam": "Unknown team",
+  "forbidden": {
+    "title": "No access",
+    "body": "Your roles do not open this page."
+  }
 }

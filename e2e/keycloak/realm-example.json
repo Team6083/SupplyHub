@@ -29,6 +29,24 @@
           "name": "external-source-apply",
           "description": "May apply external sources (EXTERNAL_SOURCE_APPLY_ROLES=partbook-api:external-source-apply)"
         }
+      ],
+      "procurement-hub-api": [
+        {
+          "name": "admin",
+          "description": "System admin (ADMIN_ROLES=procurement-hub-api:admin)"
+        },
+        {
+          "name": "user",
+          "description": "May use the service (ALLOWED_ROLES=procurement-hub-api:user)"
+        },
+        {
+          "name": "purchaser",
+          "description": "Global purchaser (PURCHASER_ROLES=procurement-hub-api:purchaser)"
+        },
+        {
+          "name": "receiver",
+          "description": "Global receiver (RECEIVER_ROLES=procurement-hub-api:receiver)"
+        }
       ]
     }
   },
@@ -36,6 +54,18 @@
     {
       "clientId": "partbook-api",
       "name": "partbook API (audience and client roles only)",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [],
+      "webOrigins": []
+    },
+    {
+      "clientId": "procurement-hub-api",
+      "name": "procurement-hub API (audience and client roles only)",
       "enabled": true,
       "publicClient": true,
       "standardFlowEnabled": false,
@@ -78,6 +108,32 @@
             "id.token.claim": "false",
             "introspection.token.claim": "true"
           }
+        },
+        {
+          "name": "procurement-hub-api audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "procurement-hub-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "groups",
+            "full.path": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
         }
       ]
     },
@@ -87,6 +143,33 @@
       "enabled": true,
       "publicClient": false,
       "secret": "e2e-sync-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "protocolMappers": [
+        {
+          "name": "partbook-api audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "partbook-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "procurement-hub-partbook",
+      "name": "procurement-hub service account for partbook (client credentials)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "e2e-only-partbook-secret",
+      "clientAuthenticatorType": "client-secret",
       "standardFlowEnabled": false,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
@@ -122,6 +205,23 @@
         "client": "parts-sync",
         "roles": [
           "external-source-apply"
+        ]
+      },
+      {
+        "client": "procurement-hub-partbook",
+        "roles": [
+          "user"
+        ]
+      }
+    ],
+    "procurement-hub-api": [
+      {
+        "client": "supplyhub-web",
+        "roles": [
+          "admin",
+          "user",
+          "purchaser",
+          "receiver"
         ]
       }
     ]
@@ -191,6 +291,190 @@
           "external-source-apply"
         ]
       }
+    },
+    {
+      "username": "service-account-procurement-hub-partbook",
+      "enabled": true,
+      "serviceAccountClientId": "procurement-hub-partbook",
+      "clientRoles": {
+        "partbook-api": [
+          "user"
+        ]
+      }
+    },
+    {
+      "username": "sysadmin",
+      "email": "sysadmin@example.org",
+      "emailVerified": true,
+      "firstName": "Sam",
+      "lastName": "Sysadmin",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "e2e-password",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "procurement-hub-api": [
+          "admin"
+        ],
+        "partbook-api": [
+          "user"
+        ]
+      }
+    },
+    {
+      "username": "tara",
+      "email": "tara@example.org",
+      "emailVerified": true,
+      "firstName": "Tara",
+      "lastName": "Teamadmin",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "e2e-password",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "procurement-hub-api": [
+          "user"
+        ]
+      }
+    },
+    {
+      "username": "alice",
+      "email": "alice@example.org",
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Member",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "e2e-password",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "procurement-hub-api": [
+          "user"
+        ]
+      }
+    },
+    {
+      "username": "bob",
+      "email": "bob@example.org",
+      "emailVerified": true,
+      "firstName": "Bob",
+      "lastName": "Member",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "e2e-password",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "procurement-hub-api": [
+          "user"
+        ]
+      }
+    },
+    {
+      "username": "carol",
+      "email": "carol@example.org",
+      "emailVerified": true,
+      "firstName": "Carol",
+      "lastName": "Reviewer",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "e2e-password",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "procurement-hub-api": [
+          "user"
+        ]
+      }
+    },
+    {
+      "username": "oscar",
+      "email": "oscar@example.org",
+      "emailVerified": true,
+      "firstName": "Oscar",
+      "lastName": "Outsider",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "e2e-password",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "procurement-hub-api": [
+          "user"
+        ]
+      }
+    },
+    {
+      "username": "pat",
+      "email": "pat@example.org",
+      "emailVerified": true,
+      "firstName": "Pat",
+      "lastName": "Purchaser",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "e2e-password",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "procurement-hub-api": [
+          "user",
+          "purchaser"
+        ],
+        "partbook-api": [
+          "user"
+        ]
+      }
+    },
+    {
+      "username": "rita",
+      "email": "rita@example.org",
+      "emailVerified": true,
+      "firstName": "Rita",
+      "lastName": "Receiver",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "e2e-password",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "procurement-hub-api": [
+          "user",
+          "receiver"
+        ]
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "teams",
+      "path": "/teams"
     }
   ]
 }

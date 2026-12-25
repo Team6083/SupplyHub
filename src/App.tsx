@@ -3,7 +3,9 @@ import { useMemo } from 'react';
 import { RouterProvider } from 'react-router';
 import { ApiContext, type ApiClients } from './api/context';
 import { createPartbookClient } from './api/partbook/client';
+import { createProcurementHubClient } from './api/procurementHub/client';
 import { createQueryClient } from './api/queryClient';
+import { createScantallyClient } from './api/scantally/client';
 import { AppAuthProvider } from './auth/AuthGate';
 import { createUserManager } from './auth/oidc';
 import { createSession } from './auth/session';
@@ -23,7 +25,12 @@ export function App() {
   const queryClient = useMemo(() => createQueryClient(), []);
   const apis = useMemo<ApiClients>(() => {
     const auth = { getToken: session.getToken, renew: session.renew, onAuthFailure: session.onAuthFailure };
-    return { partbook: createPartbookClient(config.apis.partbook.baseUrl, auth) };
+    const { partbook, procurementHub, scantally } = config.apis;
+    return {
+      partbook: createPartbookClient(partbook.baseUrl, auth),
+      procurementHub: procurementHub && createProcurementHubClient(procurementHub.baseUrl, auth),
+      scantally: scantally && createScantallyClient(scantally.baseUrl, auth),
+    };
   }, [config, session]);
   return (
     <QueryClientProvider client={queryClient}>

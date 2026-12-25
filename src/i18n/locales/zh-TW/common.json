@@ -4,7 +4,14 @@
   },
   "nav": {
     "parts": "零件",
-    "companies": "公司"
+    "companies": "公司",
+    "batches": "採購申請",
+    "admin": "管理",
+    "purchasing": "採購",
+    "receiving": "點收",
+    "vendors": "廠商",
+    "rates": "參考匯率",
+    "roleMappings": "角色對應"
   },
   "language": {
     "en": "English",
@@ -15,7 +22,9 @@
   },
   "loading": "載入中…",
   "pages": {
-    "notFound": "找不到頁面"
+    "notFound": "找不到頁面",
+    "home": "首頁",
+    "batches": "採購申請"
   },
   "actions": {
     "save": "儲存",
@@ -29,7 +38,10 @@
     "confirm": "確認",
     "deactivate": "停用",
     "activate": "啟用",
-    "more": "更多動作"
+    "more": "更多動作",
+    "delete": "刪除",
+    "saved": "已儲存。",
+    "loadMore": "載入更多"
   },
   "validation": {
     "required": "此欄位為必填。",
@@ -47,7 +59,13 @@
   },
   "build": {
     "name": "App",
-    "partbook": "partbook API"
+    "partbook": "partbook API",
+    "procurementHub": "procurement-hub API",
+    "scantally": "ScanTally API"
+  },
+  "chunkError": {
+    "body": "無法載入這個頁面，可能是系統已更新。請重新載入後繼續。",
+    "reload": "重新載入"
   },
   "pager": {
     "label": "分頁",
@@ -57,5 +75,28 @@
   },
   "managedInGit": "由 git 管理",
   "noMatches": "沒有符合的項目",
-  "barcodeValue": "條碼 {{value}}"
+  "barcodeValue": "條碼 {{value}}",
+  "userSearch": {
+    "placeholder": "以姓名或電子郵件搜尋",
+    "minChars": "請至少輸入 2 個字元。",
+    "none": "找不到使用者。使用者首次登入後才會出現在這裡。"
+  },
+  "undo": {
+    "reason": "原因",
+    "blockedTitle": "請先撤銷這些：",
+    "blockedLine": "明細",
+    "blockedItem": "品項",
+    "blockedBatch": "申請",
+    "blockedVendorOrder": "廠商訂單",
+    "blockedDelivery": "到貨紀錄",
+    "blockedProblem": "到貨問題",
+    "blockedClosure": "明細結案",
+    "blockedCostEntry": "退款或補款",
+    "blockedMore": "另有 {{count}} 筆"
+  },
+  "unknownTeam": "未知的團隊",
+  "forbidden": {
+    "title": "無法存取",
+    "body": "你的角色無法開啟這個頁面。"
+  }
 }

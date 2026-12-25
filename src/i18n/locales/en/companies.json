@@ -32,5 +32,16 @@
   "noSupplierParts": "No supplier parts.",
   "syncNote": "Purchasing copies supplier companies as vendors and syncs them periodically, so a change to a company appears there after the next sync.",
   "createdToast": "Company added.",
-  "savedToast": "Company saved."
+  "savedToast": "Company saved.",
+  "purchasingSettings": "Purchasing settings",
+  "vendorStatus": "Status",
+  "vendorActive": "Active",
+  "vendorCurrency": "Default currency",
+  "vendorNotes": "Notes",
+  "vendorOrders": "Vendor orders",
+  "vendorOrdersLimited": "Only orders with lines of your teams or batches are listed, and counts cover just those lines.",
+  "noVendorOrders": "No vendor orders yet",
+  "noVisibleVendorOrders": "No vendor orders that you can see",
+  "noVendor": "Purchasing has no vendor linked to this company.",
+  "manageVendors": "Manage vendors"
 }

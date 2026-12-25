@@ -1,15 +1,15 @@
 import { expect, type APIRequestContext, type Browser } from '@playwright/test';
 import { expectSignedIn, type Session } from './app';
-import { PARTBOOK_URL, storageStatePath, type UserKey } from './env';
+import { API_URL, KEYCLOAK_URL, PARTBOOK_URL, REALM, storageStatePath, type UserKey } from './env';
 
 /**
  * Opens the app as a user and keeps the bearer token the SPA sends, so a test can set up server state through the API
- * (the SPA holds tokens in memory only).
+ * (the SPA holds tokens in memory only). One token serves both backends: it carries both audiences.
  */
 export async function openWithToken(browser: Browser, user: UserKey, path = '/'): Promise<Session & { token: string }> {
   const context = await browser.newContext({ storageState: storageStatePath(user) });
   const page = await context.newPage();
-  const request = page.waitForRequest((r) => r.url().startsWith(PARTBOOK_URL) && !!r.headers().authorization);
+  const request = page.waitForRequest((r) => (r.url().startsWith(PARTBOOK_URL) || r.url().startsWith(API_URL)) && !!r.headers().authorization);
   await page.goto(path);
   const token = (await request).headers().authorization ?? '';
   await expectSignedIn(page, user);
@@ -30,6 +30,27 @@ export function partbookAs(request: APIRequestContext, token: string) {
     expect(res.ok(), `${method} ${path}: ${res.status()} ${await res.text()}`).toBe(true);
     return { body: (await res.json()) as T, etag: res.headers().etag ?? '' };
   };
+}
+
+/** A procurement-hub client as one user: like partbookAs, with other headers (If-None-Match) allowed. */
+export function apiAs(request: APIRequestContext, token: string) {
+  return async <T = Record<string, unknown>>(method: string, path: string, data?: unknown, ifMatch?: string, headers?: Record<string, string>): Promise<ApiReply<T>> => {
+    const res = await request.fetch(`${API_URL}/api/v1${path}`, {
+      method, data, headers: { Authorization: token, ...(ifMatch ? { 'If-Match': ifMatch } : {}), ...headers },
+    });
+    expect(res.ok(), `${method} ${path}: ${res.status()} ${await res.text()}`).toBe(true);
+    const text = await res.text();
+    return { body: (text ? JSON.parse(text) : {}) as T, etag: res.headers().etag ?? '' };
+  };
+}
+
+/** The Authorization value of a realm client's own token (client credentials), for fixtures that act as a service. */
+export async function clientToken(request: APIRequestContext, clientId: string, secret: string): Promise<string> {
+  const res = await request.post(`${KEYCLOAK_URL}/realms/${REALM}/protocol/openid-connect/token`, {
+    form: { grant_type: 'client_credentials', client_id: clientId, client_secret: secret },
+  });
+  expect(res.ok(), await res.text()).toBe(true);
+  return `Bearer ${((await res.json()) as { access_token: string }).access_token}`;
 }
 
 export interface Catalog {

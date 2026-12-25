@@ -1,9 +1,11 @@
 # End-to-end test environment (test-only, never a deployment template): Keycloak with the committed realm, a
-# single-node MongoDB replica set, partbook (`partbook-migrate`, then `partbook`; image PARTBOOK_IMAGE) and the
-# production SPA build served by nginx with a fixed config.json.
+# single-node MongoDB replica set, partbook (`partbook-migrate`, then `partbook`; image PARTBOOK_IMAGE),
+# procurement-hub (`procurement-hub-migrate`, then `procurement-hub`; image PROCUREMENT_HUB_IMAGE), which reads supplier
+# companies from partbook with a Keycloak service account, and the production SPA build served by nginx with a fixed
+# config.json. ScanTally has no image: the tests answer its requests themselves (e2e/support/scantally.ts).
 #
 # Everything is plain http on localhost. The browser reaches Keycloak as http://keycloak:18180 through Chromium's
-# --host-resolver-rules (see playwright.config.ts), so the issuer URL is the same for the browser and for partbook.
+# --host-resolver-rules (see playwright.config.ts), so the issuer URL is the same for the browser and for the backends.
 # Bring it up with `npm run e2e:up` (it builds dist/ first) or run everything at once with `npm run e2e:ci`.
 name: supplyhub-e2e
 
@@ -92,6 +94,60 @@ services:
         condition: service_completed_successfully
       keycloak:
         condition: service_healthy
+
+  # procurement-hub shares the MongoDB (its own database) and trusts the same Keycloak realm.
+  procurement-hub-migrate:
+    image: ${PROCUREMENT_HUB_IMAGE:?set PROCUREMENT_HUB_IMAGE (e2e/env.sh does)}
+    command: ["migrate"]
+    restart: "no"
+    environment: &procurement-hub-env
+      MONGO_URI: mongodb://mongo:27017/procurement_hub?replicaSet=rs0
+      LOG_LEVEL: info
+      CORS_ALLOWED_ORIGINS: http://localhost:18173
+      FRONTEND_URL: http://localhost:18173
+      OIDC_ISSUER: http://keycloak:18180/realms/example
+      OIDC_AUDIENCE: procurement-hub-api
+      ADMIN_ROLES: procurement-hub-api:admin
+      MEMBERSHIP_SYNC_CLIENTS: supplyhub-web
+      PURCHASER_ROLES: procurement-hub-api:purchaser
+      RECEIVER_ROLES: procurement-hub-api:receiver
+      ALLOWED_ROLES: procurement-hub-api:user
+      # The purchasing tests buy in USD and pay some costs in the base currency.
+      BASE_CURRENCY: TWD
+      SUPPORTED_CURRENCIES: TWD,USD
+      # Test-only key; never reuse it anywhere else.
+      WEBHOOK_ENCRYPTION_KEY: ZTJlLW9ubHktd2ViaG9vay1rZXktbm90LWEtc2VjcmV0IQ==
+      # partbook, read with the service account of the realm (test-only secret). The periodic sync is off so tests
+      # control when vendors change.
+      PARTBOOK_URL: http://partbook:8080
+      PARTBOOK_CLIENT_ID: procurement-hub-partbook
+      PARTBOOK_CLIENT_SECRET: e2e-only-partbook-secret
+      PARTBOOK_SYNC_INTERVAL: "0"
+      ROLE_MAPPINGS_FILE: /etc/procurement-hub/role-mappings.yaml
+    volumes: &procurement-hub-volumes
+      - ./role-mappings.yaml:/etc/procurement-hub/role-mappings.yaml:ro
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  procurement-hub:
+    image: ${PROCUREMENT_HUB_IMAGE:?set PROCUREMENT_HUB_IMAGE (e2e/env.sh does)}
+    command: ["serve"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment: *procurement-hub-env
+    volumes: *procurement-hub-volumes
+    ports:
+      - "127.0.0.1:18080:8080"
+      - "127.0.0.1:19090:9090"
+    depends_on:
+      procurement-hub-migrate:
+        condition: service_completed_successfully
+      keycloak:
+        condition: service_healthy
+      partbook:
+        condition: service_started
 
   web:
     image: nginx:1.31.8-alpine

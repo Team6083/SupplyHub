@@ -1,6 +1,7 @@
 import { apiErrorMessage, ApiError, resolveUiLocale } from '@team6083/ui';
 import i18next, { type TFunction } from 'i18next';
 import { AuditObjectType } from './partbook/generated/model';
+import type { ItemVersionResult } from './procurementHub/generated/model';
 import { isVersionConflict } from './versioned';
 
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
@@ -67,10 +68,22 @@ export function errorMessage(t: TFunction, err: unknown, standard: (e: unknown) 
     case 'if_match_required':
       return t('errors:generic');
   }
+  // Details such as `remaining` and `lineNo` (line_quantity_exceeded) fill the text's placeholders, and a code that has a
+  // `_value` text uses it to name a clashing `details.value` (subgroup_name_conflict).
   const key = `errors:codes.${err.code}`;
-  if (i18next.exists(key)) return t(key);
+  const vars = Object.fromEntries(Object.entries(d).filter(([, v]) => typeof v === 'string' || typeof v === 'number'));
+  if (value !== undefined && i18next.exists(`${key}_value`)) return t(`${key}_value`, vars);
+  if (i18next.exists(key)) return t(key, vars);
   // The standard codes (and the generic text for an unknown one) come from the UI package; the server's English message is never shown.
   return standard(new ApiError(err.status, err.code, '', {}));
+}
+
+/** The ids of the items a version conflict of the review batch names as stale (`details.items`); empty otherwise. */
+export function staleItemIdsOf(err: unknown): string[] {
+  if (!(err instanceof ApiError) || !isVersionConflict(err) || !Array.isArray(err.details.items)) return [];
+  return err.details.items
+    .filter((i): i is ItemVersionResult => typeof i === 'object' && i !== null && typeof (i as ItemVersionResult).itemId === 'string' && (i as ItemVersionResult).stale === true)
+    .map((i) => i.itemId);
 }
 
 /** One entry of `details.fields` of a 400 invalid_request: `field` is a JSON path such as `aliases[1]`. */

@@ -50,6 +50,8 @@ export class ConflictLockedError extends ApiError {
 
 export function unlockConflict(key: string): void {
   if (!locked.has(key)) return;
+  // The next write starts from the data just loaded: a record deleted and made again counts its versions anew.
+  written.delete(key);
   const next = new Set(locked);
   next.delete(key);
   locked = next;
@@ -84,9 +86,9 @@ export function resetWrittenVersions(): void {
  * One write on a record, queued behind earlier writes on it. `version` is the version of the data the user acted on
  * (the form's loaded data, or Load latest; never a background refetch); the newer of that and the version of this
  * session's last write on the record is sent, so successive writes of one session do not race themselves. A record
- * locked by a conflict is refused (ConflictLockedError). `call` receives the `If-Match` header.
+ * locked by a conflict is refused (ConflictLockedError). `call` receives the `If-Match` header; a delete returns nothing.
  */
-export function writeVersioned<T extends { version: number }>(
+export function writeVersioned<T extends { version: number } | void>(
   key: string,
   version: number,
   call: (headers: { 'If-Match': string }) => Promise<T>,
@@ -95,7 +97,8 @@ export function writeVersioned<T extends { version: number }>(
     if (locked.has(key)) throw new ConflictLockedError();
     try {
       const result = await call(ifMatch(Math.max(version, written.get(key) ?? 0)));
-      written.set(key, result.version);
+      if (result) written.set(key, result.version);
+      else written.delete(key); // deleted
       return result;
     } catch (err) {
       if (isVersionConflict(err)) {
