@@ -19,7 +19,7 @@ import { NeededBy } from './NeededBy';
 import { itemNeededState } from './neededDate';
 import { FulfillmentBadge, ItemStatusBadge, ItemStatusIcon } from './StatusBadges';
 
-type SortKey = 'name' | 'priority' | 'requester' | 'subgroup' | 'quantity' | 'lineTotal' | 'vendor' | 'neededBy' | 'status';
+type SortKey = 'name' | 'priority' | 'requester' | 'subgroup' | 'quantity' | 'lineTotal' | 'vendor' | 'status';
 
 interface Props {
   items: Item[];
@@ -139,6 +139,7 @@ export function ItemsTable({ items, allItems = items, team, nameOf, showRequeste
                 </Box>
               )}
             </Flex>
+            {it.neededBy && <NeededBy date={it.neededBy} state={itemNeededState(it)} />}
             {it.purpose && <NoteLine color="fg.muted" text={it.purpose} />}
             {/* A related item that moved to another batch has no number here (the backend keeps the link). */}
             {it.relatedItemId && seqById.has(it.relatedItemId) && <NoteLine color="fg.muted" text={t('item.relatedTo', { seq: seqById.get(it.relatedItemId) })} />}
@@ -163,7 +164,6 @@ export function ItemsTable({ items, allItems = items, team, nameOf, showRequeste
     ...(showRequester ? [col('requester', t('item.requester'), (i) => nameOf(i.requesterId), { cell: (it) => <PersonAvatar name={nameOf(it.requesterId)} /> })] : []),
     col('subgroup', t('item.subgroup'), (i) => subgroupName(i.subgroupId), { priority: 'secondary', cell: (it) => subgroupName(it.subgroupId) || null }),
     col('vendor', t('item.vendor'), (i) => i.vendorName, { cell: (it) => it.vendorName || null }),
-    col('neededBy', t('item.neededBy'), (i) => i.neededBy || null, { cell: (it) => (it.neededBy ? <NeededBy date={it.neededBy} state={itemNeededState(it)} /> : null) }),
     col('quantity', t('item.quantity'), (i) => i.quantity, {
       numeric: true,
       cell: (it) => (onQuantityChange && canEditQuantity?.(it)

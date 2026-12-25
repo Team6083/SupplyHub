@@ -236,7 +236,6 @@
     "tab": "To purchase",
     "external": "Mark as handled outside the system",
     "externalHelp": "\"{{name}}\" will leave the queue and is handled outside the system. You can undo this later.",
-    "neededBy": "Needed by",
     "approver": "Approved by"
   },
   "send": {

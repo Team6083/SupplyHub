@@ -37,7 +37,7 @@ describe('a batch seen from outside the team', () => {
     renderWithHub(<PurchasingTab batch={confirmed} items={[approved]} />, { 'GET /meta': meta });
     await screen.findByRole('table');
     expect(screen.getByText('Carol')).toBeTruthy();
-    expect(screen.getByText(shortDay('2000-01-15'))).toBeTruthy();
+    expect(screen.getByText(`Needed by ${shortDay('2000-01-15')}`)).toBeTruthy();
     expect(screen.queryByText('Overdue')).toBeNull();
   });
 

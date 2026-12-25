@@ -392,6 +392,7 @@
     "deleteConfirm": "Delete this draft and its items? This cannot be undone."
   },
   "neededBy": {
+    "line": "Needed by {{date}}",
     "overdue": "Overdue",
     "soon": "Within 7 days",
     "none": "No date",

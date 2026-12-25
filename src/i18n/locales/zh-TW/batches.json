@@ -385,6 +385,7 @@
     "deleteConfirm": "要刪除這份草稿與其中的品項嗎？此操作無法復原。"
   },
   "neededBy": {
+    "line": "需要日期 {{date}}",
     "overdue": "已逾期",
     "soon": "7 天內",
     "none": "沒有日期",

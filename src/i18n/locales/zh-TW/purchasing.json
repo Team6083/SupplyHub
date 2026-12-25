@@ -233,7 +233,6 @@
     "tab": "待採購",
     "external": "標記為系統外處理",
     "externalHelp": "「{{name}}」將離開待採購清單，改在系統外處理，之後可以撤銷。",
-    "neededBy": "需要日期",
     "approver": "核准人"
   },
   "send": {
