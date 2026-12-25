@@ -56,6 +56,30 @@ describe('PartPage', () => {
     expect(section.queryAllByText('Missing')).toHaveLength(count);
   });
 
+  it('links every category of the part\'s path to its list, without "All categories"', async () => {
+    const category = (id: string, name: string, parentId: string | null) => ({ id, name, parentId, ancestorIds: parentId ? [parentId] : [], version: 1, description: '', createdAt: at, updatedAt: at });
+    page({ 'GET /parts/p1': base, 'GET /categories': { items: [category('top', 'Hardware', null), category(CAT, 'Screws', 'top')] } });
+    const path = within(await screen.findByRole('navigation', { name: 'Category path' }));
+    expect(path.getAllByRole('link').map((l) => [l.textContent, l.getAttribute('href')])).toEqual([['Hardware', '/parts?categoryId=top'], ['Screws', `/parts?categoryId=${CAT}`]]);
+  });
+
+  it('shows the id of an unknown category as text', async () => {
+    page({ 'GET /parts/p1': base, 'GET /categories': { items: [] } });
+    expect(await screen.findByText(CAT)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: CAT })).toBeNull();
+  });
+
+  it('leads to the part list of a template part\'s variants once it has some', async () => {
+    page({ 'GET /parts/p1': { ...base, isTemplate: true }, 'GET /parts/p1/variants': { items: [{ ...base, id: 'p2', name: 'M3 x 6', variantOfId: 'p1' }], nextCursor: null } });
+    expect((await screen.findByRole('link', { name: 'Show in part list' })).getAttribute('href')).toBe(`/parts?categoryId=${CAT}&status=all&variantOf=p1`);
+  });
+
+  it('offers no variant list without variants', async () => {
+    page({ 'GET /parts/p1': { ...base, isTemplate: true }, 'GET /parts/p1/variants': { items: [], nextCursor: null } });
+    await screen.findByText('No variants.');
+    expect(screen.queryByRole('link', { name: 'Show in part list' })).toBeNull();
+  });
+
   it('sets a parameter value with the part\'s version and shows the response without a manual reload', async () => {
     let current: Record<string, unknown> = base;
     const { calls } = page({

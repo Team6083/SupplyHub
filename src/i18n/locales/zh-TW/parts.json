@@ -55,6 +55,7 @@
   "variantOf": "變體來源",
   "variants": "變體",
   "noVariants": "沒有變體。",
+  "showInList": "在零件列表中檢視",
   "variantCount_other": "{{count}} 個變體",
   "variantsMatching_other": "{{count}} 個變體中有 {{matching}} 個符合",
   "parameters": "參數",

@@ -2,6 +2,8 @@ import { Button, HStack, Stack, Text } from '@chakra-ui/react';
 import { ToggleTip } from '@team6083/ui';
 import { useTranslation } from 'react-i18next';
 import type { PartListManufacturerPart } from '../../api/partbook/generated/model';
+import { RouteAnchor } from '../../components/RouteLinks';
+import { paths } from '../../paths';
 
 /** While searching, a manufacturer part whose MPN holds the text comes first: it is why the row matched. */
 function matchesFirst(items: PartListManufacturerPart[], q: string) {
@@ -15,7 +17,10 @@ function matchesFirst(items: PartListManufacturerPart[], q: string) {
 function Maker({ item }: { item: PartListManufacturerPart }) {
   return (
     <Text as="span" minW="0" overflowWrap="anywhere">
-      <Text as="span" color="fg.muted">{item.company.name} · </Text>{item.mpn}
+      <Text as="span" color="fg.muted">
+        <RouteAnchor to={paths.company(item.company.id)} display="inline" color="inherit">{item.company.name}</RouteAnchor> ·{' '}
+      </Text>
+      {item.mpn}
     </Text>
   );
 }

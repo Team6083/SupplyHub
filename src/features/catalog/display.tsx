@@ -1,4 +1,4 @@
-import { Badge, HStack, IconButton, Link as ChakraLink, Stack, Text } from '@chakra-ui/react';
+import { Badge, HStack, Link as ChakraLink, Stack, Text } from '@chakra-ui/react';
 import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuExternalLink } from 'react-icons/lu';
@@ -72,12 +72,9 @@ export function ExternalUrl({ url, label }: { url: string | null; label: string 
   if (!url) return <>—</>;
   if (!href) return <>{url}</>;
   return (
-    <HStack as="span" gap="1" minW="0">
-      <span style={{ overflowWrap: 'anywhere' }}>{url}</span>
-      <IconButton asChild variant="ghost" size="2xs" aria-label={label}>
-        <a href={href} target="_blank" rel="noopener noreferrer"><LuExternalLink /></a>
-      </IconButton>
-    </HStack>
+    <ChakraLink href={href} target="_blank" rel="noopener noreferrer" aria-label={`${url}: ${label}`} minW="0">
+      <span style={{ overflowWrap: 'anywhere' }}>{url}</span><LuExternalLink />
+    </ChakraLink>
   );
 }
 

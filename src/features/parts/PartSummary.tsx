@@ -15,9 +15,10 @@ import { paths } from '../../paths';
 import { PartFlags, PartLink, StatusBadge, levelBadges } from '../catalog/display';
 import { isManaged, ManagedBadge } from '../catalog/ManagedBadge';
 import { useCategories } from '../catalog/reference';
-import { categoryPath } from './categories';
+import { CategoryBreadcrumb } from './CategoryBreadcrumb';
 import { PartCreateDialog } from './PartCreateDialog';
 import { PartEditDialog } from './PartEditForm';
+import { emptyFilters, partListPath, withCategory } from './partFilters';
 import { SuggestChange } from './SuggestChange';
 
 interface Props {
@@ -81,7 +82,13 @@ export function PartSummary({ part, reload, parameterEditorOpen }: Props) {
         <Card.Body>
           <FactList
             items={[
-              { label: t('category'), value: categoryPath(categories, part.categoryId) || part.categoryId },
+              {
+                label: t('category'),
+                // The id while the category is unknown.
+                value: categories.some((c) => c.id === part.categoryId)
+                  ? <CategoryBreadcrumb categories={categories} selected={part.categoryId} to={(id) => partListPath(withCategory(emptyFilters, id))} ofPart />
+                  : part.categoryId,
+              },
               { label: t('unit'), value: part.unit ?? t('pieces') },
               { label: t('trackingMode'), value: t(`tracking.${part.trackingMode}`) },
               ...(part.variantOfId ? [{ label: t('variantOf'), value: <PartLink id={part.variantOfId} /> }] : []),

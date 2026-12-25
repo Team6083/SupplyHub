@@ -56,6 +56,7 @@
   "variantOf": "Variant of",
   "variants": "Variants",
   "noVariants": "No variants.",
+  "showInList": "Show in part list",
   "variantCount_one": "{{count}} variant",
   "variantCount_other": "{{count}} variants",
   "variantsMatching_one": "{{matching}} of {{count}} variant matches",
