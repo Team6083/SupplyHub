@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { itemNeededState, neededState } from './neededDate';
+import { byNeededDate, itemNeededState, neededState } from './neededDate';
 
 // Shortly after local midnight, when the UTC date is still the day before east of Greenwich.
 const now = new Date(2026, 11, 28, 0, 30);
@@ -21,4 +21,9 @@ describe('neededState', () => {
     for (const status of ['withdrawn', 'rejected'] as const) expect(itemNeededState({ ...late, status, fulfillment: null }, now)).toBeNull();
     expect(itemNeededState(late, now)).toBeNull();
   });
+});
+
+it('byNeededDate puts the earliest date first and keeps the order of the rest', () => {
+  const items = [{ id: 'a', neededBy: null }, { id: 'b', neededBy: '2027-01-04' }, { id: 'c' }, { id: 'd', neededBy: '2026-12-27' }, { id: 'e', neededBy: '2027-01-04' }];
+  expect(byNeededDate(items).map((i) => i.id)).toEqual(['d', 'b', 'e', 'a', 'c']);
 });

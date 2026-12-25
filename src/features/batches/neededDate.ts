@@ -21,3 +21,9 @@ export function itemNeededState(i: { neededBy?: string | null; status: ItemStatu
   if (i.status === 'withdrawn' || i.status === 'rejected' || i.fulfillment === undefined || isFinished(i.fulfillment)) return null;
   return neededState(i.neededBy, now);
 }
+
+/** The items with the earliest needed-by date first and those without one last; otherwise the order stays. */
+export function byNeededDate<T extends { neededBy?: string | null }>(items: readonly T[]): T[] {
+  const key = (i: T) => i.neededBy || '9999-99-99';
+  return [...items].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+}

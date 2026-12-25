@@ -22,7 +22,7 @@ import { lineTotal } from '../features/batches/estimates';
 import { safeHttpUrl } from '../features/batches/itemForm';
 import { PriorityBadge } from '../features/batches/PriorityBadge';
 import { NeededBy } from '../features/batches/NeededBy';
-import { neededState } from '../features/batches/neededDate';
+import { byNeededDate, neededState } from '../features/batches/neededDate';
 import { format } from '../features/batches/decimal';
 import { paths } from '../paths';
 import { StatusBadge } from '../components/StatusBadge';
@@ -77,7 +77,7 @@ export function PurchasingPage() {
   const lockProps = { locked, loadingLatest: loading, onLoadLatest: () => void loadLatest() };
 
   const groups = useMemo(() => queue.data ?? [], [queue.data]);
-  const items = useMemo(() => groups.flatMap((g) => g.items), [groups]);
+  const items = useMemo(() => groups.flatMap((g) => byNeededDate(g.items)), [groups]);
   const groupOf = (key: string): QueueGroup | undefined => groups.find((g) => (g.vendorId ?? '') === key);
   const selected = items.filter((i) => picked.includes(i.id));
   const keys = new Set(selected.map(groupKey));
