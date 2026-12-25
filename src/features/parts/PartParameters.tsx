@@ -12,7 +12,7 @@ import { isVersionConflict, unlockConflict, useConflictLocked } from '../../api/
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { isManaged } from '../catalog/ManagedBadge';
 import { ParameterInput } from './ParameterInput';
-import type { ParamInput } from './partForm';
+import { paramBody, type ParamInput } from './partForm';
 import { templateName, useCategoryTemplates, useTemplates, useUnits } from '../catalog/reference';
 
 interface Row {
@@ -120,10 +120,10 @@ function ParameterEditor({ part, template, templateId, current, inherited, onDon
   const issue = fieldIssues(set.error)[0];
 
   const save = () => {
-    const value = input.value.trim();
-    if (!value) return;
+    const body = paramBody(template, input);
+    if (!body) return;
     set.mutate(
-      { version: base.version, templateId, value, ...(template.type === 'number' && template.unit ? { unit: input.unit || template.unit } : {}) },
+      { version: base.version, templateId, ...body },
       { onSuccess: () => { toaster.success({ title: t('savedToast') }); onDone(); } },
     );
   };

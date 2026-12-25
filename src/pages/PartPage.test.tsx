@@ -56,6 +56,30 @@ describe('PartPage', () => {
     expect(section.queryAllByText('Missing')).toHaveLength(count);
   });
 
+  it('links every category of the part\'s path to its list, without "All categories"', async () => {
+    const category = (id: string, name: string, parentId: string | null) => ({ id, name, parentId, ancestorIds: parentId ? [parentId] : [], version: 1, description: '', createdAt: at, updatedAt: at });
+    page({ 'GET /parts/p1': base, 'GET /categories': { items: [category('top', 'Hardware', null), category(CAT, 'Screws', 'top')] } });
+    const path = within(await screen.findByRole('navigation', { name: 'Category path' }));
+    expect(path.getAllByRole('link').map((l) => [l.textContent, l.getAttribute('href')])).toEqual([['Hardware', '/parts?categoryId=top'], ['Screws', `/parts?categoryId=${CAT}`]]);
+  });
+
+  it('shows the id of an unknown category as text', async () => {
+    page({ 'GET /parts/p1': base, 'GET /categories': { items: [] } });
+    expect(await screen.findByText(CAT)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: CAT })).toBeNull();
+  });
+
+  it('leads to the part list of a template part\'s variants once it has some', async () => {
+    page({ 'GET /parts/p1': { ...base, isTemplate: true }, 'GET /parts/p1/variants': { items: [{ ...base, id: 'p2', name: 'M3 x 6', variantOfId: 'p1' }], nextCursor: null } });
+    expect((await screen.findByRole('link', { name: 'Show in part list' })).getAttribute('href')).toBe(`/parts?categoryId=${CAT}&status=all&variantOf=p1`);
+  });
+
+  it('offers no variant list without variants', async () => {
+    page({ 'GET /parts/p1': { ...base, isTemplate: true }, 'GET /parts/p1/variants': { items: [], nextCursor: null } });
+    await screen.findByText('No variants.');
+    expect(screen.queryByRole('link', { name: 'Show in part list' })).toBeNull();
+  });
+
   it('sets a parameter value with the part\'s version and shows the response without a manual reload', async () => {
     let current: Record<string, unknown> = base;
     const { calls } = page({
@@ -216,6 +240,59 @@ describe('PartPage', () => {
   it('shows "not found" for an unknown part', async () => {
     page({ 'GET /parts/p1': apiError(404, 'not_found') });
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeTruthy();
+  });
+});
+
+describe('PartPage "New variant" parameters', () => {
+  const [LEN, DIA, MAT, NOTE] = ['len', 'dia', 'mat', 'note'];
+  const template = (id: string, name: string, type: string, unit: string | null) => ({ id, name, type, unit, choices: [], description: '', version: 1, createdAt: at, updatedAt: at });
+  // Length and diameter are required without a value on the template part; material has one, the note is not required.
+  const open = async (routes: Record<string, unknown> = {}) => {
+    const api = page({
+      'GET /parts/p1': { ...base, isTemplate: true, effectiveParameters: [{ templateId: MAT, value: 'Steel', unit: null, source: 'own', required: true }] },
+      'GET /parts/p1/variants': { items: [], nextCursor: null },
+      [`GET /categories/${CAT}/parameters`]: { items: [{ templateId: LEN, required: true }, { templateId: DIA, required: true }, { templateId: MAT, required: true }, { templateId: NOTE, required: false }] },
+      'GET /parameter-templates': { items: [template(LEN, 'Length', 'number', 'mm'), template(DIA, 'Diameter', 'number', 'mm'), template(MAT, 'Material', 'text', null), template(NOTE, 'Note', 'text', null)] },
+      'POST /parts': { ...base, id: 'p2', version: 1 },
+      ...routes,
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'New variant' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    const group = within(await dialog.findByRole('group', { name: 'Parameters' }));
+    fireEvent.change(dialog.getByLabelText(/^Name/), { target: { value: 'M3 x 6' } });
+    const save = async () => {
+      fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(api.calls.some((c) => c.method === 'POST')).toBe(true));
+      return api.calls.find((c) => c.method === 'POST')!.body as Record<string, unknown>;
+    };
+    return { dialog, group, save };
+  };
+
+  it('asks only for the required parameters the template part has no value for, and sends the filled one with its unit', async () => {
+    const { group, save } = await open();
+    expect(group.getByLabelText('Length')).toBeTruthy();
+    expect(group.queryByLabelText('Material')).toBeNull();
+    expect(group.queryByLabelText('Note')).toBeNull();
+    fireEvent.change(group.getByLabelText('Diameter'), { target: { value: ' 3 ' } });
+    expect((await save()).parameters).toEqual([{ templateId: DIA, value: '3', unit: 'mm' }]);
+  });
+
+  it('saves with all of them empty', async () => {
+    const { save } = await open();
+    const body = await save();
+    expect(body).toMatchObject({ name: 'M3 x 6', variantOfId: 'p1' });
+    expect(body).not.toHaveProperty('parameters');
+  });
+
+  it('puts a server error under its input when an earlier one was left empty', async () => {
+    const { dialog, group, save } = await open({
+      'POST /parts': apiError(400, 'invalid_request', { fields: [{ field: 'parameters[0].value', code: 'invalid', message: 'x' }] }),
+    });
+    fireEvent.change(group.getByLabelText('Diameter'), { target: { value: 'wide' } });
+    await save();
+    await waitFor(() => expect(group.getByLabelText('Diameter').getAttribute('aria-invalid')).toBe('true'));
+    expect(group.getByLabelText('Length').getAttribute('aria-invalid')).toBeNull();
+    expect(dialog.getByRole('alert').textContent).not.toContain('parameters[0]');
   });
 });
 

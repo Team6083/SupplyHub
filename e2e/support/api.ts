@@ -4,7 +4,7 @@ import { API_URL, KEYCLOAK_URL, PARTBOOK_URL, REALM, storageStatePath, type User
 
 /**
  * Opens the app as a user and keeps the bearer token the SPA sends, so a test can set up server state through the API
- * (the SPA holds tokens in memory only). One token serves both backends: it carries both audiences.
+ * (taken from a request, as the SPA would send it). One token serves both backends: it carries both audiences.
  */
 export async function openWithToken(browser: Browser, user: UserKey, path = '/'): Promise<Session & { token: string }> {
   const context = await browser.newContext({ storageState: storageStatePath(user) });

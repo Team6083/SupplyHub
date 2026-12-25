@@ -55,6 +55,7 @@
   "variantOf": "變體來源",
   "variants": "變體",
   "noVariants": "沒有變體。",
+  "showInList": "在零件列表中檢視",
   "variantCount_other": "{{count}} 個變體",
   "variantsMatching_other": "{{count}} 個變體中有 {{matching}} 個符合",
   "parameters": "參數",
@@ -127,7 +128,8 @@
     "isPurchaseable": "可以向供應商採購。",
     "isAssembly": "由其他零件組成。"
   },
-  "categoryLockedNew": "變體沿用範本零件的分類。儲存後請在變體的頁面設定參數。",
+  "categoryLockedNew": "變體沿用範本零件的分類。其他參數請在儲存後到變體的頁面設定。",
+  "variantParametersNote": "這些是分類的必填參數，範本零件沒有它們的值。也可以之後在變體的頁面填寫。",
   "addSupplierPartFrom": "以此新增供應商零件",
   "alsoAddSupplierPart": "同時新增為供應商零件",
   "supplierPart": "供應商零件",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Part } from '../../api/partbook/generated/model';
-import { createBody, partField, partSchema, partValues, patchBody } from './partForm';
+import type { ParameterTemplate, Part } from '../../api/partbook/generated/model';
+import { createBody, parameterField, partField, partSchema, partValues, patchBody } from './partForm';
 
 const part = {
   id: 'p1', version: 4, name: 'M3 screw', description: 'Pan head', categoryId: 'c1', unit: null, trackingMode: 'quantity',
@@ -42,7 +42,38 @@ describe('createBody', () => {
   });
 });
 
+describe('createBody parameters', () => {
+  const v = { ...partValues(null), name: 'Bolt', categoryId: 'c1' };
+  const template = (id: string, type: string, unit: string | null) => ({ id, type, unit }) as ParameterTemplate;
+  const length = template('len', 'number', 'mm');
+  const material = template('mat', 'text', null);
+  it('sends the filled ones trimmed, with a unit for numbers that have one', () => {
+    expect(createBody(v, 'tpl', [
+      { template: length, input: { value: ' 6 ', unit: '' } },
+      { template: template('dia', 'number', 'mm'), input: { value: '1/4', unit: 'in' } },
+      { template: material, input: { value: 'Steel', unit: '' } },
+      { template: template('count', 'number', null), input: { value: '2', unit: '' } },
+    ]).parameters).toEqual([
+      { templateId: 'len', value: '6', unit: 'mm' }, { templateId: 'dia', value: '1/4', unit: 'in' },
+      { templateId: 'mat', value: 'Steel' }, { templateId: 'count', value: '2' },
+    ]);
+  });
+  it('leaves empty ones out, and the key when nothing is filled in', () => {
+    const body = createBody(v, 'tpl', [{ template: length, input: { value: ' ', unit: 'in' } }, { template: material, input: undefined }]);
+    expect(body).not.toHaveProperty('parameters');
+  });
+});
+
 describe('field mapping', () => {
+  it('maps a parameter path to the template sent at that place', () => {
+    const sent = [{ templateId: 'a', value: '1' }, { templateId: 'b', value: '2' }];
+    expect(parameterField('parameters[1].value', sent)).toBe('b');
+    expect(parameterField('parameters[0]', sent)).toBe('a');
+    expect(parameterField('parameters[2].value', sent)).toBeUndefined();
+    expect(parameterField('parameters[0].templateId', sent)).toBeUndefined();
+    expect(parameterField('name', sent)).toBeUndefined();
+  });
+
   it('maps server paths to form fields', () => {
     expect(partField('name')).toBe('name');
     expect(partField('categoryId')).toBe('categoryId');

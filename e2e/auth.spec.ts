@@ -1,11 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Request } from '@playwright/test';
 import { expectSignedIn, signInOnKeycloak } from './support/app';
 import { users } from './support/env';
 
 const KEYCLOAK_AUTH = /^http:\/\/keycloak:18180\/realms\/example\/protocol\/openid-connect\/auth\?/;
 
 test.describe('sign-in', () => {
-  test('signs in through Keycloak, returns to the route, and survives a reload via the SSO session', async ({ page }) => {
+  test('signs in through Keycloak, returns to the route, survives a reload and signs out', async ({ page }) => {
     // A deep link: the route travels through the OIDC state and is restored after /auth/callback.
     await page.goto('/batches?status=collecting');
     await signInOnKeycloak(page, 'alice');
@@ -13,19 +13,18 @@ test.describe('sign-in', () => {
     await expect(page).toHaveURL('/batches?status=collecting');
     await expect(page.getByRole('heading', { name: 'Batches', exact: true })).toBeVisible();
 
-    // Tokens are in memory only: nothing token-like in web storage.
-    const stored = await page.evaluate(() =>
-      [...Object.keys(localStorage), ...Object.keys(sessionStorage)].filter((k) => k.startsWith('oidc.user')),
-    );
-    expect(stored).toEqual([]);
-
-    // So a reload must go back to Keycloak, which answers from its SSO session without a form.
-    const bounce = page.waitForRequest(KEYCLOAK_AUTH);
+    // The tab keeps its tokens, so a reload shows the page again without going to Keycloak.
+    let redirects = 0;
+    const count = (r: Request) => {
+      if (KEYCLOAK_AUTH.test(r.url())) redirects++;
+    };
+    page.on('request', count);
     await page.reload();
-    await bounce;
     await expectSignedIn(page, 'alice');
     await expect(page).toHaveURL('/batches?status=collecting');
     await expect(page.getByRole('heading', { name: 'Batches', exact: true })).toBeVisible();
+    expect(redirects).toBe(0);
+    page.off('request', count);
 
     // Sign-out ends the SSO session (signoutRedirect with post_logout_redirect_uri = app root):
     // back at the app, the next sign-in shows the Keycloak form again.

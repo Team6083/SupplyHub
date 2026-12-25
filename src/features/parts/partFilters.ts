@@ -1,4 +1,5 @@
 import type { ListPartsParams, TrackingMode } from '../../api/partbook/generated/model';
+import { paths } from '../../paths';
 import { barcodeSearchText } from './barcode';
 
 /** A yes/no filter: '' for "any". */
@@ -118,6 +119,11 @@ export function toSearchParams(f: PartFilters): URLSearchParams {
     if (p.max?.trim()) s.set(`param.${id}.max`, p.max.trim());
   }
   return s;
+}
+
+/** The URL of the part list with these filters. */
+export function partListPath(f: PartFilters): string {
+  return `${paths.parts}?${toSearchParams(f)}`;
 }
 
 /** GET /parts's parameters for the filters (the dynamic `param.*` names are not in the generated type). */

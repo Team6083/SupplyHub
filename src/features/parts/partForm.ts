@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Part, PartCreate, PartPatch } from '../../api/partbook/generated/model';
+import type { ParameterTemplate, Part, PartCreate, PartPatch } from '../../api/partbook/generated/model';
 import { requiredText } from '../../components/ui/form';
 
 export const TRACKING_MODES = ['quantity', 'serialized', 'packaged'] as const;
@@ -41,8 +41,23 @@ export interface ParamInput {
   unit: string;
 }
 
-/** The body of POST /parts. Without an own category-compatible description, empty optional fields are left out. */
-export function createBody(v: PartValues, variantOfId?: string): PartCreate {
+/** A typed parameter as the API takes it, null when nothing is typed. Only a number whose template has a unit sends one. */
+export function paramBody(template: ParameterTemplate, input: ParamInput): { value: string; unit?: string } | null {
+  const value = input.value.trim();
+  if (!value) return null;
+  return { value, ...(template.type === 'number' && template.unit ? { unit: input.unit || template.unit } : {}) };
+}
+
+/** The body of POST /parts. Empty optional fields and parameters are left out. */
+export function createBody(
+  v: PartValues,
+  variantOfId?: string,
+  params: readonly { template: ParameterTemplate; input: ParamInput | undefined }[] = [],
+): PartCreate {
+  const parameters = params.flatMap(({ template, input }) => {
+    const body = input && paramBody(template, input);
+    return body ? [{ templateId: template.id, ...body }] : [];
+  });
   return {
     name: v.name.trim(),
     ...(v.description.trim() ? { description: v.description.trim() } : {}),
@@ -54,7 +69,14 @@ export function createBody(v: PartValues, variantOfId?: string): PartCreate {
     isPurchaseable: v.isPurchaseable,
     isAssembly: v.isAssembly,
     ...(variantOfId ? { variantOfId } : {}),
+    ...(parameters.length ? { parameters } : {}),
   };
+}
+
+/** The template a server field error such as `parameters[1].value` is about: the index is into the array that was sent. */
+export function parameterField(field: string, sent: PartCreate['parameters']): string | undefined {
+  const index = /^parameters\[(\d+)\](\.value|\.unit)?$/.exec(field)?.[1];
+  return index === undefined ? undefined : sent?.[Number(index)]?.templateId;
 }
 
 /**

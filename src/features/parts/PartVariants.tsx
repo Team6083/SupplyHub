@@ -10,6 +10,7 @@ import { ErrorAlert } from '../../components/ErrorAlert';
 import { RouteAnchor } from '../../components/RouteLinks';
 import { paths } from '../../paths';
 import { StatusBadge } from '../catalog/display';
+import { emptyFilters, partListPath } from './partFilters';
 
 /** The variants of a template part, paged. */
 export function PartVariants({ part }: { part: Part }) {
@@ -23,7 +24,10 @@ export function PartVariants({ part }: { part: Part }) {
   ];
   return (
     <Stack gap="3" as="section" aria-label={t('variants')}>
-      <TitleBar level={2} title={t('variants')} />
+      <TitleBar level={2} title={t('variants')} end={rows.length > 0 && (
+        // The list has the filters and parameter columns. Variants are in their template part's category.
+        <RouteAnchor to={partListPath({ ...emptyFilters, categoryId: part.categoryId, status: 'all', variantOf: part.id })} textStyle="sm">{t('showInList')}</RouteAnchor>
+      )} />
       {list.error && <ErrorAlert error={list.error} />}
       {list.data && (
         <DataTable aria-label={t('variants')} rows={rows} columns={columns} getRowId={(p) => p.id} empty={<EmptyState size="sm" icon={<LuPlus />} title={t('noVariants')} />} />

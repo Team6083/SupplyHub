@@ -116,7 +116,7 @@ export function PartsPage({ creating = false, templatePart = null }: { creating?
         );
       },
     },
-    ...(oneCategory ? [] : [{ key: 'category', header: t('category'), cell: (p: PartListItem) => { const n = categoryName(p.categoryId); return n ? <span title={categoryPath(categories, p.categoryId)}>{n}</span> : null; } }]),
+    ...(oneCategory ? [] : [{ key: 'category', header: t('category'), cell: (p: PartListItem) => { const n = categoryName(p.categoryId); return n ? <RouteAnchor to={categoryTo(p.categoryId)} title={categoryPath(categories, p.categoryId)}>{n}</RouteAnchor> : null; } }]),
     ...paramColumns,
     { key: 'updatedAt', header: t('updated'), priority: 'secondary', sortValue: (p) => p.updatedAt, cell: (p) => new Date(p.updatedAt).toLocaleDateString() },
   ];

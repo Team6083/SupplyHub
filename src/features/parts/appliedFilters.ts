@@ -1,10 +1,13 @@
 import type { TFunction } from 'i18next';
 import type { ParameterTemplate } from '../../api/partbook/generated/model';
+import { paths } from '../../paths';
 import type { ParamFilter, PartFilters } from './partFilters';
 
 export interface AppliedFilter {
   key: string;
   label: string;
+  /** The page of what the filter names. */
+  to?: string;
   /** The filters with this one reset. */
   without: PartFilters;
 }
@@ -15,10 +18,10 @@ export interface AppliedFilter {
  */
 export function appliedFilters(t: TFunction<'parts'>, f: PartFilters, templates: ReadonlyMap<string, ParameterTemplate>, variantOfName?: string): AppliedFilter[] {
   const out: AppliedFilter[] = [];
-  const add = (key: string, label: string, patch: Partial<PartFilters>) => out.push({ key, label, without: { ...f, ...patch } });
+  const add = (key: string, label: string, patch: Partial<PartFilters>, to?: string) => out.push({ key, label, to, without: { ...f, ...patch } });
   const named = (label: string, value: string) => t('chips.value', { label, value });
 
-  if (f.variantOf && variantOfName !== undefined) add('variantOf', t('chips.variantsOf', { name: variantOfName }), { variantOf: '' });
+  if (f.variantOf && variantOfName !== undefined) add('variantOf', t('chips.variantsOf', { name: variantOfName }), { variantOf: '' }, paths.part(f.variantOf));
   if (f.separateVariants) add('separateVariants', t('filters.separateVariants'), { separateVariants: false });
   if (f.status !== 'active') add('status', named(t('statusLabel'), t(`statusOptions.${f.status}`)), { status: 'active' });
   for (const key of ['isTemplate', 'isVirtual', 'isPurchaseable'] as const) {

@@ -1,4 +1,6 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
+import { OidcClient, User, type UserManager } from 'oidc-client-ts';
+import { StrictMode } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Provider } from '../components/ui/provider';
@@ -18,33 +20,74 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   window.history.replaceState(null, '', '/');
 });
 
-function mount(signinRedirect: () => Promise<void>) {
-  const manager = createUserManager(config, window.location.origin, '/');
+const newManager = () => createUserManager(config, window.location.origin, '/');
+
+/** A manager holding what a reload finds in storage. */
+async function storedUser(expiresIn: number) {
+  const manager = newManager();
+  await manager.storeUser(new User({
+    access_token: 'a1', refresh_token: 'r1', token_type: 'Bearer', expires_at: Math.floor(Date.now() / 1000) + expiresIn,
+    profile: { sub: 's', iss: 'i', aud: 'c', exp: 0, iat: 0 },
+  }));
+  return manager;
+}
+
+function mount(signinRedirect: () => Promise<void>, manager: UserManager = newManager()) {
   const session = createSession(manager, { storage: null });
   const redirect = vi.spyOn(manager, 'signinRedirect').mockImplementation(signinRedirect);
   render(
-    <I18nextProvider i18n={i18n}>
-      <Provider>
-        <AppAuthProvider manager={manager} session={session}>
-          <p>secret app</p>
-        </AppAuthProvider>
-      </Provider>
-    </I18nextProvider>,
+    <StrictMode>
+      <I18nextProvider i18n={i18n}>
+        <Provider>
+          <AppAuthProvider manager={manager} session={session}>
+            <p>secret app</p>
+          </AppAuthProvider>
+        </Provider>
+      </I18nextProvider>
+    </StrictMode>,
   );
   return { redirect };
 }
 
 describe('AppAuthProvider', () => {
-  it('starts sign-in with the current route when there is no user (tokens are not persisted)', async () => {
+  it('starts sign-in with the current route when there is no user', async () => {
     window.history.replaceState(null, '', '/parts/7?tab=review');
     const { redirect } = mount(async () => undefined);
     await act(async () => {});
     expect(redirect).toHaveBeenCalledTimes(1);
     expect(redirect).toHaveBeenCalledWith({ state: { returnTo: '/parts/7?tab=review' } });
     expect(screen.getByText('Signing you in…')).toBeTruthy();
+    expect(screen.queryByText('secret app')).toBeNull();
+  });
+
+  it('renders with a stored valid user, without a redirect', async () => {
+    const refresh = vi.spyOn(OidcClient.prototype, 'useRefreshToken');
+    const { redirect } = mount(async () => undefined, await storedUser(300));
+    expect(await screen.findByText('secret app')).toBeTruthy();
+    expect(redirect).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('renews an expired stored user with its refresh token instead of redirecting', async () => {
+    const refresh = vi.spyOn(OidcClient.prototype, 'useRefreshToken').mockImplementation(async () => ({
+      access_token: 'a2', refresh_token: 'r2', token_type: 'Bearer', expires_at: Math.floor(Date.now() / 1000) + 300,
+    }) as Awaited<ReturnType<OidcClient['useRefreshToken']>>);
+    const { redirect } = mount(async () => undefined, await storedUser(-10));
+    expect(await screen.findByText('secret app')).toBeTruthy();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it('redirects exactly once when that renewal fails', async () => {
+    const refresh = vi.spyOn(OidcClient.prototype, 'useRefreshToken').mockRejectedValue(new Error('invalid_grant'));
+    const { redirect } = mount(async () => undefined, await storedUser(-10));
+    await act(async () => {});
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(redirect).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('secret app')).toBeNull();
   });
 

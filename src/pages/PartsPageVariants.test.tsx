@@ -141,6 +141,7 @@ describe('PartsPage variants of one part', () => {
   it('names the part in a chip, without a Variant badge on every row; removing it keeps the other filters', async () => {
     const { calls } = page(`/parts?variantOf=${SCREW}&status=all`, variants);
     expect((await row('M3 x 6')).queryByText('Variant')).toBeNull();
+    expect((await screen.findByRole('link', { name: 'Variants of M3 screw' })).getAttribute('href')).toBe(`/parts/${SCREW}`);
     fireEvent.click(await screen.findByRole('button', { name: 'Remove filter: Variants of M3 screw' }));
     await waitFor(() => expect(where()).toBe('/parts?status=all'));
     await waitFor(() => expect(listQueries(calls).at(-1)!.get('groupVariants')).toBe('true'));

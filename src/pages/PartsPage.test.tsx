@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-rou
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
 import { apiError, meAnswer, renderWithApi } from '../test/fakeApi';
+import { PartNewPage } from './PartNewPage';
 import { PartsPage } from './PartsPage';
 
 vi.mock('../auth/AuthGate', () => ({ useSession: () => ({ logout: () => undefined }) }));
@@ -149,6 +150,34 @@ describe('PartsPage', () => {
   });
 });
 
+describe('the create dialog opened by URL', () => {
+  const open = (url: string) =>
+    renderWithApi(
+      <MemoryRouter initialEntries={[url]}>
+        <Routes><Route path="/parts/new" element={<PartNewPage />} /></Routes>
+      </MemoryRouter>,
+      {
+        ...reference,
+        'GET /me': meAnswer({ isMaintainer: true }),
+        'GET /parts': { items: [], nextCursor: null },
+        'GET /parts/p1': { ...part('p1', 'Screw template'), isTemplate: true },
+        [`GET /categories/${SUB}/parameters`]: { items: [{ templateId: TPL, required: true }] },
+      },
+    );
+
+  it('asks a variant for what its category requires', async () => {
+    open('/parts/new?variantOf=p1');
+    expect(await within(await screen.findByRole('dialog')).findByLabelText('Length')).toBeTruthy();
+  });
+
+  it('asks a plain new part for no parameters', async () => {
+    const { qc } = open('/parts/new');
+    const dialog = within(await screen.findByRole('dialog'));
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
+    expect(dialog.queryByRole('group', { name: 'Parameters' })).toBeNull();
+  });
+});
+
 describe('PartsPage externally managed parts', () => {
   it('marks them by name without asking for the source', async () => {
     const managed = { ...part('p1', 'M3 screw'), managedBy: { source: 'lib', key: 'm3', path: 'parts/m3.yaml' } };
@@ -198,8 +227,12 @@ describe('PartsPage category navigation', () => {
     fireEvent.click(toggle);
     expect(nav.queryByRole('link', { name: 'Screws' })).toBeNull();
     const path = within(screen.getByRole('navigation', { name: 'Category path' }));
+    expect(path.getByRole('link', { name: 'All categories' }).getAttribute('href')).toBe('/parts');
     fireEvent.click(path.getByRole('link', { name: 'Hardware' }));
     await waitFor(() => expect(where()).toBe(`/parts?categoryId=${CAT}`));
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Category path' })).getByRole('link', { name: 'All categories' }));
+    await waitFor(() => expect(where()).toBe('/parts'));
+    expect(screen.queryByRole('navigation', { name: 'Category path' })).toBeNull();
   });
 
   it('narrows the tree by name', async () => {
@@ -452,6 +485,15 @@ describe('PartsPage rows', () => {
     await waitFor(() => expect(screen.queryAllByRole('columnheader', { name: 'Category' })).toHaveLength(shown ? 1 : 0));
   });
 
+  it('links the category to its list, keeping the search and filters, without opening the part', async () => {
+    page('/parts?q=m3&status=all&cursor=c1', { 'GET /parts': { items: [part('p1', 'M3 screw')], nextCursor: null } });
+    const link = await within((await screen.findByRole('link', { name: 'M3 screw' })).closest('tr')!).findByRole('link', { name: 'Screws' });
+    expect(link.getAttribute('href')).toBe(`/parts?q=m3&categoryId=${SUB}&status=all`);
+    expect(link.getAttribute('title')).toBe('Hardware / Screws');
+    fireEvent.click(link);
+    await waitFor(() => expect(where()).toBe(`/parts?q=m3&categoryId=${SUB}&status=all`));
+  });
+
   it('marks only parts that cannot be bought, and names a unit only when the part has one', async () => {
     page('/parts', { 'GET /parts': { items: [part('p1', 'M3 screw'), { ...part('p2', 'Cable'), isPurchaseable: false, unit: 'm' }], nextCursor: null } });
     const row = async (name: string) => within((await screen.findByRole('link', { name })).closest('tr')!);
@@ -477,6 +519,24 @@ describe('PartsPage manufacturer parts', () => {
     const all = await screen.findByRole('dialog', { name: 'Manufacturer parts' });
     expect(all.textContent).toBe('Acme · AA-1Globex · GX-200-ZNInitech · IN-3');
     expect(where()).toBe('/parts'); // opening it does not open the part
+  });
+
+  it('links each company to its page, in the row and behind "+N more", without opening the part', async () => {
+    page('/parts', rows([{ ...part('p1', 'M3 screw'), manufacturerParts: three }]));
+    const r = within(await row('M3 screw'));
+    expect(r.getByRole('link', { name: 'Acme' }).getAttribute('href')).toBe('/companies/k-m1');
+    expect(r.queryByRole('link', { name: 'AA-1' })).toBeNull();
+    fireEvent.click(r.getByRole('button', { name: /\+2 more/ }));
+    const link = within(await screen.findByRole('dialog')).getByRole('link', { name: 'Globex' });
+    expect(link.getAttribute('href')).toBe('/companies/k-m2');
+    fireEvent.click(link);
+    await waitFor(() => expect(where()).toBe('/companies/k-m2'));
+  });
+
+  it('follows a company link in the row, not the row', async () => {
+    page('/parts', rows([{ ...part('p1', 'M3 screw'), manufacturerParts: three }]));
+    fireEvent.click(within(await row('M3 screw')).getByRole('link', { name: 'Acme' }));
+    await waitFor(() => expect(where()).toBe('/companies/k-m1'));
   });
 
   it('puts the manufacturer part that the search text matched first', async () => {

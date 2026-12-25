@@ -1,7 +1,8 @@
-import { InMemoryWebStorage, OidcClient, User } from 'oidc-client-ts';
+import { OidcClient, User } from 'oidc-client-ts';
 import { describe, expect, it } from 'vitest';
 import type { AppConfig } from '../config';
-import { createUserManager, currentRoute, isCallbackPath, returnToFromState, safeReturnTo } from './oidc';
+import { createUserManager, currentRoute, isCallbackPath, returnToFromState, safeReturnTo, userManagerFor } from './oidc';
+import { TabStorage } from './tabStorage';
 
 const config: AppConfig = {
   apis: { partbook: { baseUrl: 'https://partbook.example.org' } },
@@ -9,7 +10,7 @@ const config: AppConfig = {
 };
 
 describe('createUserManager', () => {
-  it('configures an in-memory, refresh-token-only code flow client', () => {
+  it('configures a per-tab, refresh-token-only code flow client', () => {
     const s = createUserManager(config, 'https://app.example.org', '/').settings;
     expect(s.client_id).toBe('supplyhub-web');
     expect(s.response_type).toBe('code');
@@ -18,7 +19,11 @@ describe('createUserManager', () => {
     expect(s.post_logout_redirect_uri).toBe('https://app.example.org/');
     expect(s.automaticSilentRenew).toBe(true);
     expect(s.disablePKCE).toBe(false);
-    expect((s.userStore as unknown as { _store: unknown })._store).toBeInstanceOf(InMemoryWebStorage);
+    expect((s.userStore as unknown as { _store: unknown })._store).toBeInstanceOf(TabStorage);
+  });
+
+  it('keeps one manager per config, so only one renews', () => {
+    expect(userManagerFor(config)).toBe(userManagerFor(config));
   });
 
   it('puts the callback and logout targets under the base path', () => {

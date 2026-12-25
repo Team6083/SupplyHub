@@ -1,5 +1,6 @@
 import { Tag, Wrap } from '@chakra-ui/react';
 import { useTranslation } from 'react-i18next';
+import { RouteAnchor } from '../../components/RouteLinks';
 import { usePartLookup, useTemplates } from '../catalog/reference';
 import { appliedFilters } from './appliedFilters';
 import type { PartFilters } from './partFilters';
@@ -15,7 +16,9 @@ export function AppliedFilterChips({ filters, onChange }: { filters: PartFilters
     <Wrap gap="2" role="group" aria-label={t('chips.list')}>
       {chips.map((c) => (
         <Tag.Root key={c.key} size="lg" maxW="full">
-          <Tag.Label overflowWrap="anywhere">{c.label}</Tag.Label>
+          <Tag.Label overflowWrap="anywhere">
+            {c.to ? <RouteAnchor to={c.to} display="inline" color="inherit" textDecoration="underline">{c.label}</RouteAnchor> : c.label}
+          </Tag.Label>
           <Tag.EndElement>
             <Tag.CloseTrigger aria-label={t('chips.remove', { filter: c.label })} onClick={() => onChange(c.without)} />
           </Tag.EndElement>

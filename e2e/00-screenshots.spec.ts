@@ -226,7 +226,8 @@ for (const viewport of ['desktop', 'phone'] as const) {
     await page.goto(`/parts/${ids.partId}`);
     await ready(page, 'M3 machine screw');
     await page.getByRole('button', { name: 'New variant' }).click();
-    await expect(page.getByRole('dialog', { name: /New variant of/ })).toBeVisible();
+    // The template part has no length, which its category requires: the dialog asks for it.
+    await expect(page.getByRole('dialog', { name: /New variant of/ }).getByLabel('Length', { exact: true })).toBeVisible();
     await shot(page, 'part-new-variant');
 
     await page.goto('/companies');
