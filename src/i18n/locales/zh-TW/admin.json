@@ -50,7 +50,11 @@
     "gone": "這個廠商已不存在。",
     "linkedElsewhere": "{{name}} 已連結到另一家公司。",
     "settings": "採購設定",
-    "unlinkedTitle": "尚未建檔的廠商"
+    "unlinkedTitle": "不在公司列表中的廠商",
+    "unlinkedIntro": "這些廠商目前只在採購中使用。加入公司列表後，就能一併記錄它們的零件和資料。",
+    "addCompany": "加入公司列表",
+    "createdNotLinked": "{{name}} 已加入公司列表，但尚未連結到廠商。",
+    "linkAgain": "重新連結"
   },
   "rates": {
     "title": "參考匯率",

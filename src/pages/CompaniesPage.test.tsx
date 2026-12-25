@@ -1,6 +1,7 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { toaster } from '@team6083/ui';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
 import { apiError, me, meAnswer, renderWithApi, renderWithHub, type Routes as ApiRoutes } from '../test/fakeApi';
 import { rowWith } from '../test/dataTable';
@@ -92,11 +93,11 @@ describe('CompaniesPage vendors without a company', () => {
       'GET /meta': { build: {}, baseCurrency: 'TWD', supportedCurrencies: ['TWD', 'USD'], partbookEnabled: false }, 'GET /vendors': vendors, ...extra,
     },
   );
-  const title = () => screen.queryByRole('heading', { name: 'Vendors without a company' });
+  const title = () => screen.queryByRole('heading', { name: 'Vendors not in the company list' });
 
   it('lists them, inactive ones marked, for vendor editors, who can edit them', async () => {
     const { calls } = hub({ isPurchaser: true });
-    expect(await screen.findByRole('heading', { name: 'Vendors without a company' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Vendors not in the company list' })).toBeTruthy();
     const row = rowWith('Loose');
     expect(row.textContent).toContain('Inactive');
     expect(row.textContent).toContain('loose.example.org');
@@ -132,5 +133,120 @@ describe('CompaniesPage vendors without a company', () => {
     hub({ isPurchaser: true }, { 'GET /vendors': apiError(503, 'unavailable') });
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Alpha' })).toBeTruthy();
+  });
+});
+
+describe('CompaniesPage adding a vendor to the company list', () => {
+  const loose = {
+    id: 'v1', version: 1, name: 'Loose', aliases: ['LS'], defaultCurrency: 'TWD', website: 'https://loose.example.org', notes: 'Ask for Kim',
+    active: true, partbookCompanyId: null,
+  };
+  const meta = { build: {}, baseCurrency: 'TWD', supportedCurrencies: ['TWD', 'USD'], partbookEnabled: true };
+  const created = { ...company('c9', 'Loose'), aliases: ['LS'] };
+  const linked = { ...loose, partbookCompanyId: 'c9', version: 2 };
+  const linkBody = { name: 'Loose', aliases: ['LS'], defaultCurrency: 'TWD', website: 'https://loose.example.org', notes: 'Ask for Kim', active: true, partbookCompanyId: 'c9' };
+
+  const hub = (extra: ApiRoutes = {}) => {
+    let done = false;
+    return renderWithHub(
+      <MemoryRouter initialEntries={['/companies']}><CompaniesPage /></MemoryRouter>,
+      {
+        'partbook GET /me': meAnswer({ isMaintainer: true }), 'procurementHub GET /me': me({ isPurchaser: true }),
+        'GET /companies': { items: [], nextCursor: null }, 'GET /meta': meta, 'GET /partbook/name-conflicts': { items: [] },
+        'GET /vendors': () => ({ items: done ? [] : [loose] }),
+        'POST /companies': created,
+        'PUT /vendors/v1': () => { done = true; return linked; },
+        ...extra,
+      },
+    );
+  };
+  const addButtons = () => screen.queryAllByRole('button', { name: 'Add to company list' });
+  const open = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to company list' }));
+    return within(await screen.findByRole('dialog'));
+  };
+  const save = async () => {
+    const dialog = await open();
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    return dialog;
+  };
+  const sent = (calls: { method: string; path: string; body: unknown }[], method: string) => calls.filter((c) => c.method === method).map((c) => c.body);
+  // A closed dialog can stay mounted in jsdom while it animates out.
+  const closed = () => waitFor(() => expect(screen.queryByRole('dialog')?.getAttribute('data-state') ?? 'closed').toBe('closed'));
+
+  it.each([
+    ['without the right to write the catalog', { 'partbook GET /me': meAnswer() }],
+    ['when purchasing is not connected to the companies', { 'GET /meta': { ...meta, partbookEnabled: false } }],
+    ['when the name clashes cannot be read', { 'GET /partbook/name-conflicts': apiError(503, 'unavailable') }],
+  ])('is not offered %s', async (_when, extra) => {
+    const { qc } = hub(extra);
+    await screen.findByRole('heading', { name: 'Vendors not in the company list' });
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
+    expect(addButtons()).toHaveLength(0);
+  });
+
+  it('is not offered for a vendor whose name a company already has', async () => {
+    const { calls } = hub({
+      'GET /vendors': { items: [loose, { ...loose, id: 'v2', name: 'Other', aliases: [] }] },
+      'GET /partbook/name-conflicts': { items: [{ id: 'a', name: 'Loose', website: '', vendorId: 'v1', vendorName: 'Loose' }] },
+    });
+    await screen.findByRole('button', { name: 'Add to company list' });
+    expect(addButtons()).toHaveLength(1);
+    expect(within(rowWith('Other')).getByRole('button', { name: 'Add to company list' })).toBeTruthy();
+    expect(calls.filter((c) => c.path === '/partbook/name-conflicts')).toHaveLength(1);
+  });
+
+  it('creates the company from the vendor, then links the vendor to it', async () => {
+    const success = vi.spyOn(toaster, 'success');
+    const { calls } = hub();
+    const dialog = await open();
+    const value = (name: RegExp | string) => (dialog.getByLabelText(name) as HTMLInputElement).value;
+    expect([value(/^Name/), value('Aliases'), value('Website'), value('Default currency'), value('Description')])
+      .toEqual(['Loose', 'LS', 'https://loose.example.org', 'TWD', '']);
+    const supplier = dialog.getByRole('checkbox', { name: 'Supplier' }) as HTMLInputElement;
+    expect([supplier.checked, supplier.disabled]).toEqual([true, true]);
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    await closed();
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Vendors not in the company list' })).toBeNull());
+    expect(sent(calls, 'POST')).toEqual([{
+      name: 'Loose', aliases: ['LS'], website: 'https://loose.example.org', description: '', defaultCurrency: 'TWD', isSupplier: true, isManufacturer: false,
+    }]);
+    expect(sent(calls, 'PUT')).toEqual([linkBody]);
+    expect(calls.find((c) => c.method === 'PUT')!.headers['if-match']).toBe('"1"');
+    expect(success.mock.calls).toEqual([[{ title: 'Vendor linked.' }]]);
+    success.mockRestore();
+  });
+
+  it('retries only the link when linking fails', async () => {
+    let tries = 0;
+    const { calls } = hub({ 'PUT /vendors/v1': () => (++tries === 1 ? apiError(409, 'partbook_company_linked') : linked) });
+    const dialog = await save();
+    expect(await dialog.findByText('Another vendor is already linked to that company.')).toBeTruthy();
+    expect(dialog.getByText('Loose was added to the company list, but the vendor is not linked to it yet.')).toBeTruthy();
+    fireEvent.click(dialog.getByRole('button', { name: 'Link again' }));
+    await closed();
+    expect(sent(calls, 'POST')).toHaveLength(1);
+    expect(sent(calls, 'PUT')).toEqual([linkBody, linkBody]);
+  });
+
+  it('asks for the latest vendor after a version conflict before linking again', async () => {
+    let changed = false;
+    const { calls } = hub({
+      'GET /vendors': () => ({ items: [changed ? { ...loose, notes: 'New', version: 2 } : loose] }),
+      'PUT /vendors/v1': () => {
+        if (changed) return { ...linked, version: 3 };
+        changed = true;
+        return apiError(412, 'version_conflict');
+      },
+    });
+    const dialog = await save();
+    const again = () => dialog.getByRole('button', { name: 'Link again' }) as HTMLButtonElement;
+    fireEvent.click(await dialog.findByRole('button', { name: 'Load latest' }));
+    await waitFor(() => expect(again().disabled).toBe(false));
+    fireEvent.click(again());
+    await closed();
+    expect(sent(calls, 'POST')).toHaveLength(1);
+    expect(sent(calls, 'PUT').at(-1)).toEqual({ ...linkBody, notes: 'New' });
+    expect(calls.filter((c) => c.method === 'PUT').at(-1)!.headers['if-match']).toBe('"2"');
   });
 });

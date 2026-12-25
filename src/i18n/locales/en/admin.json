@@ -51,7 +51,11 @@
     "gone": "This vendor no longer exists.",
     "linkedElsewhere": "{{name}} is already linked to another company.",
     "settings": "Purchasing settings",
-    "unlinkedTitle": "Vendors without a company"
+    "unlinkedTitle": "Vendors not in the company list",
+    "unlinkedIntro": "Only purchasing knows these vendors. Add one to the company list to keep its parts and details there too.",
+    "addCompany": "Add to company list",
+    "createdNotLinked": "{{name}} was added to the company list, but the vendor is not linked to it yet.",
+    "linkAgain": "Link again"
   },
   "rates": {
     "title": "Reference rates",

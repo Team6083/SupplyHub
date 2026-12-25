@@ -68,11 +68,36 @@ test('a purchaser links a name-clash supplier from the companies page', async ({
     await page.goto(old);
     await expect(page).toHaveURL('/companies');
   }
-  await expect(page.getByRole('table', { name: 'Vendors without a company' }).getByRole('row').filter({ hasText: name })).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Vendors not in the company list' }).getByRole('row').filter({ hasText: name })).toBeVisible();
   await page.getByRole('button', { name: 'Review', exact: true }).click();
   await page.getByRole('button', { name: `Link to ${name}`, exact: true }).click();
   await expect(page.getByText('Vendor linked.', { exact: true })).toBeVisible();
   const vendors = (await api<{ items: { id: string; partbookCompanyId: string | null }[] }>('GET', '/vendors')).body.items;
   expect(vendors.find((v) => v.id === vendor.id)?.partbookCompanyId).toBe(company.id);
+  await context.close();
+});
+
+test('a vendor that is not in the company list is added to it from the companies page', async ({ browser, playwright }) => {
+  const request = await playwright.request.newContext();
+  const name = `Loose Vendor ${runId()}`;
+  const { context, page, token } = await openWithToken(browser, 'olga');
+  const api = apiAs(request, token);
+  const vendor = (await api<{ id: string }>('POST', '/vendors', { name, aliases: [], defaultCurrency: 'USD', website: 'https://loose.example.org' })).body;
+
+  await page.goto('/companies');
+  const row = page.getByRole('table', { name: 'Vendors not in the company list' }).getByRole('row').filter({ hasText: name });
+  await row.getByRole('button', { name: 'Add to company list' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('textbox', { name: 'Name' })).toHaveValue(name);
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Vendor linked.', { exact: true })).toBeVisible();
+  await expect(row).toHaveCount(0);
+
+  const vendors = (await api<{ items: { id: string; partbookCompanyId: string | null }[] }>('GET', '/vendors')).body.items;
+  const companyId = vendors.find((v) => v.id === vendor.id)?.partbookCompanyId;
+  expect(companyId).toBeTruthy();
+  await page.goto(`/companies/${companyId}`);
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+  await expect(page.getByText('Purchasing status')).toBeVisible();
   await context.close();
 });

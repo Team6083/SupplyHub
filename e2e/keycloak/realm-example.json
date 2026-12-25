@@ -450,6 +450,30 @@
       }
     },
     {
+      "username": "olga",
+      "email": "olga@example.org",
+      "emailVerified": true,
+      "firstName": "Olga",
+      "lastName": "Operator",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "e2e-password",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "procurement-hub-api": [
+          "user",
+          "purchaser"
+        ],
+        "partbook-api": [
+          "maintainer"
+        ]
+      }
+    },
+    {
       "username": "rita",
       "email": "rita@example.org",
       "emailVerified": true,

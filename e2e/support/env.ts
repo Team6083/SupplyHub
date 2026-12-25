@@ -39,6 +39,8 @@ export const users = {
   oscar: { username: 'oscar', name: 'Oscar Outsider' },
   /** procurement-hub-api:purchaser, and partbook-api:user. */
   pat: { username: 'pat', name: 'Pat Purchaser' },
+  /** procurement-hub-api:purchaser, and partbook-api:maintainer: may add a vendor to the company list. */
+  olga: { username: 'olga', name: 'Olga Operator' },
   /** procurement-hub-api:receiver. */
   rita: { username: 'rita', name: 'Rita Receiver' },
 } as const;
@@ -46,7 +48,7 @@ export const users = {
 export type UserKey = keyof typeof users;
 
 /** Users signed in once by auth.setup.ts, so they exist in procurement-hub and have an SSO session. */
-export const SIGNED_IN_USERS: UserKey[] = ['maya', 'peter', 'nora', 'sysadmin', 'tara', 'alice', 'bob', 'carol', 'oscar', 'pat', 'rita'];
+export const SIGNED_IN_USERS: UserKey[] = ['maya', 'peter', 'nora', 'sysadmin', 'tara', 'alice', 'bob', 'carol', 'oscar', 'pat', 'olga', 'rita'];
 
 export const storageStatePath = (user: UserKey) => `e2e/.auth/${user}.json`;
 

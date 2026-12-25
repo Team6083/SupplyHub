@@ -12,7 +12,7 @@ import { ErrorAlert } from '../../components/ErrorAlert';
 import { AppDialog, DialogFooter } from '../../components/ui/dialog';
 import { useServerFieldErrors } from '../../components/ui/form';
 import { CompanyFields } from './CompanyFields';
-import { companyField, companySchema, companyValues, createBody, patchBody } from './companyForm';
+import { companyField, companySchema, companyValues, createBody, patchBody, type CompanyValues } from './companyForm';
 
 interface Props {
   /** The company to edit, or null to create one. */
@@ -22,6 +22,12 @@ interface Props {
   onCancel: () => void;
   /** Refetches the company (after a conflict), resolving to its latest data. */
   reload?: () => Promise<Company | undefined>;
+  /** What a new company's form starts with. */
+  initial?: Partial<CompanyValues>;
+  /** The company must be a supplier: that box stays ticked. */
+  supplierRequired?: boolean;
+  /** No toast on saving: the caller reports what it goes on to do. */
+  quiet?: boolean;
 }
 
 interface DialogProps extends Omit<Props, 'onCancel'> {
@@ -43,14 +49,14 @@ export function CompanyDialog({ open, onClose, ...props }: DialogProps) {
  * The form of the company dialog. On a version conflict it keeps what the user typed; "Load latest" replaces it with
  * the current data. Nothing is resent automatically.
  */
-function CompanyForm({ company, onSaved, onCancel, reload }: Props) {
+export function CompanyForm({ company, onSaved, onCancel, reload, initial, supplierRequired, quiet }: Props) {
   const { t } = useTranslation('companies');
   // The form works from the company as it was when editing began (see useLoadLatest).
   const [base, setBase] = useState(company);
   const create = useCreateCompany();
   const update = useUpdateCompany(company?.id ?? '');
   const mutation = company ? update : create;
-  const form = useForm({ resolver: zodResolver(companySchema), defaultValues: companyValues(company) });
+  const form = useForm({ resolver: zodResolver(companySchema), defaultValues: { ...companyValues(company), ...initial } });
   const rest = useServerFieldErrors(form, mutation.error, companyField);
   const { locked, loading, loadLatest } = useLoadLatest(
     companyKey(company?.id ?? ''),
@@ -68,7 +74,7 @@ function CompanyForm({ company, onSaved, onCancel, reload }: Props) {
       if (Object.keys(patch).length === 0) return onCancel();
       update.mutate({ version: base.version, patch }, { onSuccess: (saved) => { toaster.success({ title: t('savedToast') }); onSaved(saved); } });
     } else {
-      create.mutate(createBody(v), { onSuccess: (saved) => { toaster.success({ title: t('createdToast') }); onSaved(saved); } });
+      create.mutate(createBody(v), { onSuccess: (saved) => { if (!quiet) toaster.success({ title: t('createdToast') }); onSaved(saved); } });
     }
   });
 
@@ -76,7 +82,7 @@ function CompanyForm({ company, onSaved, onCancel, reload }: Props) {
     <form onSubmit={submit} noValidate>
       <Dialog.Body>
       <Stack gap="3">
-        <CompanyFields form={form} />
+        <CompanyFields form={form} supplierRequired={supplierRequired} />
         <ErrorAlert error={mutation.error} locked={locked} issues={rest} onLoadLatest={reload ? () => void loadLatest() : undefined} loadingLatest={loading} />
       </Stack>
       </Dialog.Body>

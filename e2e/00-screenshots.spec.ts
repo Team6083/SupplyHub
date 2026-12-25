@@ -468,7 +468,7 @@ for (const viewport of ['desktop', 'phone'] as const) {
     await visit(pat.page, `/deliveries/${data.matchedDeliveryId}`, /DL-\d+/, 'delivery');
 
     await visit(pat.page, '/companies', 'Companies');
-    await expect(pat.page.getByRole('heading', { name: 'Vendors without a company' })).toBeVisible();
+    await expect(pat.page.getByRole('heading', { name: 'Vendors not in the company list' })).toBeVisible();
     await shot(pat.page, 'companies-vendors');
     await rowMenu(pat.page, /DigiParts/, 'Edit');
     await dialogShot(pat.page, 'Edit vendor', 'companies-vendor-edit');

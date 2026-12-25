@@ -16,7 +16,7 @@ import { useLinkCompany } from './useLinkCompany';
 /** One skipped company and the vendor that holds its name; linking it removes it from the list. */
 function ConflictRow({ item, vendors }: { item: PartbookNameConflictItem; vendors: Vendor[] | undefined }) {
   const { t } = useTranslation('admin');
-  const linker = useLinkCompany(item.id);
+  const linker = useLinkCompany();
   const target = vendors?.find((v) => v.id === item.vendorId);
   // Linking writes the vendor, so a conflict is that vendor's: Load latest refetches it before linking again.
   const key = vendorKey(item.vendorId);
@@ -34,7 +34,7 @@ function ConflictRow({ item, vendors }: { item: PartbookNameConflictItem; vendor
           {item.website && <Text fontSize="sm" color="fg.muted" overflowWrap="anywhere">{item.website}</Text>}
           <Text fontSize="sm" color="fg.muted">{t('vendors.nameTaken', { name: item.vendorName })}</Text>
         </Stack>
-        <Button size="sm" colorPalette="brand" disabled={!target || taken || locked} loading={linker.isPending} onClick={() => target && linker.link(target)}>
+        <Button size="sm" colorPalette="brand" disabled={!target || taken || locked} loading={linker.isPending} onClick={() => target && linker.link(target, item.id)}>
           <LuLink />{t('vendors.linkTo', { name: item.vendorName })}
         </Button>
       </HStack>

@@ -7,7 +7,7 @@ import type { CompanyValues } from './companyForm';
 import { CurrencyInput } from './CurrencyInput';
 
 /** A company's fields, shared by its dialog and by "Suggest a change". */
-export function CompanyFields({ form }: { form: UseFormReturn<CompanyValues> }) {
+export function CompanyFields({ form, supplierRequired }: { form: UseFormReturn<CompanyValues>; supplierRequired?: boolean }) {
   const { t } = useTranslation('companies');
   const fieldError = useFieldError();
   const err = form.formState.errors;
@@ -23,7 +23,7 @@ export function CompanyFields({ form }: { form: UseFormReturn<CompanyValues> }) 
           <HStack gap="4">
             {(['supplier', 'manufacturer'] as const).map((r) => (
               <Checkbox.Root size="sm"
-                key={r} checked={field.value.includes(r)}
+                key={r} checked={field.value.includes(r)} disabled={supplierRequired && r === 'supplier'}
                 onCheckedChange={(e) => field.onChange(e.checked === true ? [...field.value.filter((x) => x !== r), r] : field.value.filter((x) => x !== r))}
               >
                 <Checkbox.HiddenInput onBlur={field.onBlur} />
