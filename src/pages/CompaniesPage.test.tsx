@@ -1,8 +1,8 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeAll, describe, expect, it } from 'vitest';
 import i18n from '../i18n';
-import { meAnswer, renderWithApi } from '../test/fakeApi';
+import { apiError, me, meAnswer, renderWithApi, renderWithHub, type Routes as ApiRoutes } from '../test/fakeApi';
 import { rowWith } from '../test/dataTable';
 import { CompaniesPage } from './CompaniesPage';
 
@@ -77,5 +77,60 @@ describe('CompaniesPage websites', () => {
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
     expect(rowWith('Beta').textContent).toContain('javascript:alert(1)');
     expect(screen.queryByRole('link', { name: /Open Beta website/ })).toBeNull();
+  });
+});
+
+describe('CompaniesPage vendors without a company', () => {
+  const vendor = (id: string, name: string, over = {}) => ({
+    id, version: 1, name, aliases: [], defaultCurrency: 'USD', website: '', notes: '', active: true, partbookCompanyId: null, ...over,
+  });
+  const vendors = { items: [vendor('v1', 'Loose', { active: false, website: 'https://loose.example.org' }), vendor('v2', 'Linked', { partbookCompanyId: 'a' })] };
+  const hub = (roles: Parameters<typeof me>[0], extra: ApiRoutes = {}) => renderWithHub(
+    <MemoryRouter initialEntries={['/companies']}><CompaniesPage /></MemoryRouter>,
+    {
+      'partbook GET /me': meAnswer(), 'procurementHub GET /me': me(roles), 'GET /companies': { items: [company('a', 'Alpha')], nextCursor: null },
+      'GET /meta': { build: {}, baseCurrency: 'TWD', supportedCurrencies: ['TWD', 'USD'], partbookEnabled: false }, 'GET /vendors': vendors, ...extra,
+    },
+  );
+  const title = () => screen.queryByRole('heading', { name: 'Vendors without a company' });
+
+  it('lists them, inactive ones marked, for vendor editors, who can edit them', async () => {
+    const { calls } = hub({ isPurchaser: true });
+    expect(await screen.findByRole('heading', { name: 'Vendors without a company' })).toBeTruthy();
+    const row = rowWith('Loose');
+    expect(row.textContent).toContain('Inactive');
+    expect(row.textContent).toContain('loose.example.org');
+    expect(screen.queryByText('Linked')).toBeNull();
+    expect(calls.find((c) => c.path === '/vendors')!.query.get('includeInactive')).toBe('true');
+    expect(calls.some((c) => c.path === '/partbook/name-conflicts')).toBe(false);
+  });
+
+  it('shows the companies whose name a vendor uses', async () => {
+    hub({ isSystemAdmin: true }, {
+      'GET /meta': { build: {}, baseCurrency: 'TWD', supportedCurrencies: ['TWD'], partbookEnabled: true },
+      'GET /partbook/name-conflicts': { items: [{ id: 'a', name: 'Alpha', website: '', vendorId: 'v1', vendorName: 'Loose' }] },
+    });
+    expect(await screen.findByRole('button', { name: 'Review' })).toBeTruthy();
+  });
+
+  it('is hidden when there are none', async () => {
+    const { qc } = hub({ isPurchaser: true }, { 'GET /vendors': { items: [vendors.items[1]] } });
+    await screen.findByRole('link', { name: 'Alpha' });
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
+    expect(title()).toBeNull();
+  });
+
+  it('asks for nothing for other users', async () => {
+    const { qc, calls } = hub({});
+    await screen.findByRole('link', { name: 'Alpha' });
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
+    expect(title()).toBeNull();
+    expect(calls.some((c) => c.path === '/vendors')).toBe(false);
+  });
+
+  it('leaves the companies listed when purchasing fails', async () => {
+    hub({ isPurchaser: true }, { 'GET /vendors': apiError(503, 'unavailable') });
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Alpha' })).toBeTruthy();
   });
 });

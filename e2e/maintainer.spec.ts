@@ -30,7 +30,6 @@ test('a maintainer creates a company and a part and links them', async ({ browse
   await cdialog.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('heading', { name: company, level: 1 })).toBeVisible();
   await expect(page.getByText('TWD', { exact: true })).toBeVisible();
-  await expect(page.getByText(/Purchasing copies supplier companies/)).toBeVisible();
 
   // A part in the seeded category.
   const part = `Hex bolt ${id}`;

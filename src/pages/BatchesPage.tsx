@@ -1,5 +1,5 @@
 import { Button, Stack, Switch } from '@chakra-ui/react';
-import { EmptyState, FilterBar, TitleBar } from '@team6083/ui';
+import { EmptyState, FilterBar } from '@team6083/ui';
 import { LuPackage, LuPlus } from 'react-icons/lu';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,6 +17,7 @@ import { CreateBatchModal } from '../features/batches/CreateBatchModal';
 import { isEndedBatch } from '../features/batches/ended';
 import { BatchTable } from '../features/batches/BatchTable';
 import { ListSkeleton } from '../components/PageStates';
+import { SectionActions } from '../components/SectionLayout';
 
 const BATCH_STATUSES: BatchStatus[] = ['proposal_draft', 'proposed', 'proposal_rejected', 'draft', 'collecting', 'reviewing', 'purchasing', 'receiving', 'completed', 'cancelled'];
 
@@ -66,14 +67,14 @@ export function BatchesPage() {
 
   return (
     <Stack gap="4">
-      <TitleBar level={1} title={t('list.title')} end={
-          canCreate && (
-            <Button size="sm" onClick={() => setCreating(true)}>
-              <LuPlus />
-              {anyAdmin ? t('list.new') : t('list.propose')}
-            </Button>
-          )
-        } />
+      {canCreate && (
+        <SectionActions>
+          <Button size="sm" onClick={() => setCreating(true)}>
+            <LuPlus />
+            {anyAdmin ? t('list.new') : t('list.propose')}
+          </Button>
+        </SectionActions>
+      )}
       <FilterBar
         mb="0"
         search={{ value: text, onChange: setText, placeholder: t('filters.text') }}

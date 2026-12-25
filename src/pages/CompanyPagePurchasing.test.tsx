@@ -46,9 +46,10 @@ const settled = async (qc: { isFetching: () => number }) => {
 };
 
 describe('CompanyPage purchasing sections', () => {
-  it('shows the settings and orders of the linked vendor, inactive ones included', async () => {
+  it('shows the status, notes and orders of the linked vendor, inactive ones included', async () => {
     const { calls } = page({ 'procurementHub GET /me': purchaser(), 'GET /vendors': { items: [vendor({ id: 'v0', partbookCompanyId: null }), vendor({ active: false })] } });
-    expect(await screen.findByRole('heading', { name: 'Purchasing settings' })).toBeTruthy();
+    expect(await screen.findByText('Purchasing status')).toBeTruthy();
+    expect(screen.getByText('Purchasing notes')).toBeTruthy();
     expect(screen.getByText('Pay by card')).toBeTruthy();
     expect(screen.getByText('Inactive')).toBeTruthy();
     expect((await screen.findByRole('link', { name: 'VO-1' })).getAttribute('href')).toBe('/vendor-orders/o1');
@@ -65,23 +66,53 @@ describe('CompanyPage purchasing sections', () => {
     expect(screen.queryByText(/1,234/)).toBeNull();
     // The company's own Edit needs the catalog's write role, which this user lacks.
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit purchasing settings' })).toBeNull();
   });
 
-  it('opens the vendor dialog from Edit', async () => {
-    page({ 'procurementHub GET /me': purchaser() });
-    await screen.findByRole('heading', { name: 'Purchasing settings' });
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  it('edits only the purchasing fields of a linked vendor, sending every field', async () => {
+    const own = vendor({ aliases: ['ACME'], website: 'https://acme.example.org' });
+    const { calls } = page({ 'procurementHub GET /me': purchaser(), 'GET /vendors': { items: [own] }, 'PUT /vendors/v1': own });
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit purchasing settings' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('Edit vendor')).toBeTruthy();
-    expect((within(dialog).getByLabelText(/^Notes/) as HTMLTextAreaElement).value).toBe('Pay by card');
+    expect(within(dialog).getByRole('heading', { name: 'Purchasing settings' })).toBeTruthy();
+    expect(within(dialog).queryByLabelText(/^Name/)).toBeNull();
+    expect(within(dialog).queryByLabelText(/^Website/)).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText(/^Notes/), { target: { value: 'Ask for Kim' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
+      name: 'Acme', aliases: ['ACME'], defaultCurrency: 'USD', website: 'https://acme.example.org', notes: 'Ask for Kim', active: true, partbookCompanyId: 'c1',
+    }));
   });
 
-  it('tells a vendor editor that a supplier has no vendor', async () => {
-    const { calls, qc } = page({ 'procurementHub GET /me': me({ isSystemAdmin: true }), 'GET /vendors': { items: [] } });
-    expect((await screen.findByRole('link', { name: 'Manage vendors' })).getAttribute('href')).toBe('/admin/vendors');
+  it('lets a vendor editor make a vendor of a supplier', async () => {
+    let made = false;
+    const { calls } = page({
+      'procurementHub GET /me': me({ isSystemAdmin: true }),
+      'GET /meta': { ...(base['GET /meta'] as object), partbookEnabled: true },
+      'GET /vendors': () => ({ items: made ? [vendor()] : [] }),
+      'POST /vendors/import-from-partbook': () => { made = true; return vendor(); },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Use for purchasing' }));
+    expect(await screen.findByRole('heading', { name: 'Vendor orders' })).toBeTruthy();
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ partbookCompanyId: 'c1' });
+  });
+
+  it('says why a vendor could not be made', async () => {
+    page({
+      'procurementHub GET /me': purchaser(),
+      'GET /meta': { ...(base['GET /meta'] as object), partbookEnabled: true },
+      'GET /vendors': { items: [] },
+      'POST /vendors/import-from-partbook': apiError(422, 'vendor_name_taken'),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Use for purchasing' }));
+    expect(await screen.findByText('A vendor with this name or alias already exists.')).toBeTruthy();
+  });
+
+  it('offers no vendor when purchasing is not connected to the companies', async () => {
+    const { qc } = page({ 'procurementHub GET /me': purchaser(), 'GET /vendors': { items: [] } });
     await settled(qc);
+    expect(screen.queryByRole('button', { name: 'Use for purchasing' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Vendor orders' })).toBeNull();
-    expect(calls.some((c) => c.path === '/vendor-orders')).toBe(false);
   });
 
   it.each([
@@ -90,14 +121,14 @@ describe('CompanyPage purchasing sections', () => {
   ])('shows nothing for %s', async (_, extra) => {
     const { qc } = page(extra);
     await settled(qc);
-    expect(screen.queryByText(/no vendor linked/)).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'Purchasing settings' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Use for purchasing' })).toBeNull();
+    expect(screen.queryByText('Purchasing status')).toBeNull();
   });
 
   it('hides the sections, asking for nothing more, when purchasing denies the user', async () => {
     const { calls, qc } = page({ 'procurementHub GET /me': apiError(403, 'missing_role') });
     await settled(qc);
-    expect(screen.queryByRole('heading', { name: 'Purchasing settings' })).toBeNull();
+    expect(screen.queryByText('Purchasing status')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Supplier parts' })).toBeTruthy();
     expect(calls.filter((c) => c.service === 'procurementHub').map((c) => c.path)).toEqual(['/me']);
   });
@@ -105,7 +136,7 @@ describe('CompanyPage purchasing sections', () => {
   it('sends no purchasing request when it is not configured', async () => {
     const { calls, qc } = renderWithApi(ui, base);
     await settled(qc);
-    expect(screen.queryByRole('heading', { name: 'Purchasing settings' })).toBeNull();
+    expect(screen.queryByText('Purchasing status')).toBeNull();
     expect(calls.some((c) => ['/vendors', '/vendor-orders', '/meta'].includes(c.path) || c.service === 'procurementHub')).toBe(false);
   });
 

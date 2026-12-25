@@ -11,7 +11,7 @@ test.describe('sign-in', () => {
     await signInOnKeycloak(page, 'alice');
     await expectSignedIn(page, 'alice');
     await expect(page).toHaveURL('/batches?status=collecting');
-    await expect(page.getByRole('heading', { name: 'Batches', exact: true })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Batches', selected: true })).toBeVisible();
 
     // The tab keeps its tokens, so a reload shows the page again without going to Keycloak.
     let redirects = 0;
@@ -22,7 +22,7 @@ test.describe('sign-in', () => {
     await page.reload();
     await expectSignedIn(page, 'alice');
     await expect(page).toHaveURL('/batches?status=collecting');
-    await expect(page.getByRole('heading', { name: 'Batches', exact: true })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Batches', selected: true })).toBeVisible();
     expect(redirects).toBe(0);
     page.off('request', count);
 
@@ -66,9 +66,9 @@ test.describe('sign-in', () => {
 
     // Still signed in, without a new redirect, and the API accepts the renewed token.
     const me = page.waitForResponse((r) => r.url().includes('/api/v1/batches'));
-    await page.getByRole('link', { name: 'Batches' }).click();
+    await page.getByRole('banner').getByRole('link', { name: 'Purchasing' }).click();
     expect((await me).status()).toBe(200);
-    await expect(page.getByRole('heading', { name: 'Batches', exact: true })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Batches', selected: true })).toBeVisible();
     expect(redirects).toBe(0);
   });
 });

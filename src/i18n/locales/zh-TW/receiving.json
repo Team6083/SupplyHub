@@ -29,7 +29,9 @@
     "active": "未作廢",
     "from": "到貨日起",
     "to": "到貨日迄",
-    "empty": "還沒有到貨紀錄"
+    "empty": "還沒有到貨紀錄",
+    "allDeliveries": "所有到貨紀錄",
+    "back": "回到點收"
   },
   "draft": {
     "restored": "已還原草稿",
@@ -154,10 +156,6 @@
     "received": "已到 / 應到",
     "missing": "短少",
     "empty": "沒有待決定的短少明細"
-  },
-  "tabs": {
-    "workbench": "工作台",
-    "deliveries": "到貨紀錄"
   },
   "scan": {
     "action": "從掃描結果帶入",

@@ -6,12 +6,13 @@ const t = (key: string) => key;
 type Link = { href: string; label: string; active?: boolean; items?: unknown };
 const links = (pathname: string, denied: boolean) => navLinks(t, pathname, () => denied) as unknown as Link[];
 const hubLinks = (pathname: string, roles: NavRoles, denied: ServiceName[] = []) => navLinks(t, pathname, (s) => denied.includes(s), roles) as unknown as Link[];
-const everything: NavRoles = { isPurchaser: true, isSystemAdmin: true, canSeeReceiving: true };
+const everything: NavRoles = { isSystemAdmin: true };
 
 describe('navLinks', () => {
   it('is flat: the entries are top-level links, not a group', () => {
     const l = links('/parts', false);
     expect(l.map((i) => i.href)).toEqual(['/parts', '/companies', '/batches']);
+    expect(l.map((i) => i.label)).toEqual(['nav.parts', 'nav.companies', 'nav.purchasing']);
     expect(l.every((i) => i.items === undefined)).toBe(true);
   });
   it('marks the current page, subpages included', () => {
@@ -22,20 +23,19 @@ describe('navLinks', () => {
     expect(links('/parts', true)).toEqual([]);
     expect(links('/parts', false)).toHaveLength(3);
   });
-  it('adds the purchasing entries by role, in order', () => {
-    expect(hubLinks('/', everything).map((i) => i.href)).toEqual(['/parts', '/companies', '/batches', '/purchasing', '/receiving', '/admin']);
-    expect(hubLinks('/', { canSeeReceiving: true }).map((i) => i.href)).toEqual(['/parts', '/companies', '/batches', '/receiving']);
-    expect(hubLinks('/', { isSystemAdmin: true, canSeeReceiving: true }).map((i) => i.href)).toEqual(['/parts', '/companies', '/batches', '/receiving', '/admin']);
+  it('has one Purchasing entry for everyone, and Admin for system admins only', () => {
+    expect(hubLinks('/', everything).map((i) => i.href)).toEqual(['/parts', '/companies', '/batches', '/admin']);
+    expect(hubLinks('/', {}).map((i) => i.href)).toEqual(['/parts', '/companies', '/batches']);
+    expect(hubLinks('/', { isSystemAdmin: false }).map((i) => i.href)).toEqual(['/parts', '/companies', '/batches']);
   });
   it('keeps the two backends apart', () => {
     expect(hubLinks('/', everything, ['procurementHub']).map((i) => i.href)).toEqual(['/parts', '/companies']);
-    expect(hubLinks('/', everything, ['partbook']).map((i) => i.href)).toEqual(['/batches', '/purchasing', '/receiving', '/admin']);
+    expect(hubLinks('/', everything, ['partbook']).map((i) => i.href)).toEqual(['/batches', '/admin']);
   });
-  it('marks Purchasing on vendor orders and Receiving on deliveries', () => {
+  it('marks Purchasing on every page of the section', () => {
     const active = (pathname: string) => hubLinks(pathname, everything).filter((i) => i.active).map((i) => i.href);
-    expect(active('/vendor-orders/1')).toEqual(['/purchasing']);
-    expect(active('/deliveries/new')).toEqual(['/receiving']);
-    expect(active('/admin/vendors')).toEqual(['/admin']);
+    for (const path of ['/batches/1', '/purchasing', '/vendor-orders/1', '/receiving', '/deliveries/new']) expect(active(path)).toEqual(['/batches']);
+    expect(active('/admin/reference-rates')).toEqual(['/admin']);
   });
 });
 

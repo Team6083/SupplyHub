@@ -1,8 +1,7 @@
-import { Box } from '@chakra-ui/react';
 import { AccountMenu, AppCommitProvider, AppShell, BuildInfo, LanguageMenu, SignOutMenuItem, useFrontendOutdated, type NavItem, type NavLink } from '@team6083/ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LuBuilding, LuClipboardList, LuPackage, LuPackageCheck, LuShieldCheck, LuShoppingCart } from 'react-icons/lu';
+import { LuBuilding, LuPackage, LuShieldCheck, LuShoppingCart } from 'react-icons/lu';
 import { Link, useLocation } from 'react-router';
 import { useSession } from '../auth/AuthGate';
 import { useBackendBuilds } from '../api/builds';
@@ -33,19 +32,17 @@ interface NavEntry {
 }
 
 /** The purchasing roles the navigation depends on; none until /me is known. */
-export type NavRoles = Partial<Pick<PurchasingRoles, 'isPurchaser' | 'isSystemAdmin' | 'canSeeReceiving'>>;
+export type NavRoles = Partial<Pick<PurchasingRoles, 'isSystemAdmin'>>;
 
 /**
- * The navigation: flat entries by object or task (a purchaser who is also an admin sees six). A nav group (a menu) is
+ * The navigation: flat entries by object or task (a system admin sees four). A nav group (a menu) is
  * only for admin-style sets of pages, never one per backend. Later entries (stock) are added here.
  */
 const NAV: NavEntry[] = [
   { href: paths.parts, labelKey: 'nav.parts', icon: <LuPackage />, service: 'partbook' },
   { href: paths.companies, labelKey: 'nav.companies', icon: <LuBuilding />, service: 'partbook' },
-  { href: paths.batches, labelKey: 'nav.batches', icon: <LuClipboardList />, service: 'procurementHub' },
-  { href: paths.purchasing, labelKey: 'nav.purchasing', icon: <LuShoppingCart />, service: 'procurementHub', also: [paths.vendorOrders], allow: (r) => !!r.isPurchaser },
-  { href: paths.receiving, labelKey: 'nav.receiving', icon: <LuPackageCheck />, service: 'procurementHub', also: [paths.deliveries], allow: (r) => !!r.canSeeReceiving },
-  { href: paths.admin, labelKey: 'nav.admin', icon: <LuShieldCheck />, service: 'procurementHub', allow: (r) => !!(r.isSystemAdmin || r.isPurchaser) },
+  { href: paths.batches, labelKey: 'nav.purchasing', icon: <LuShoppingCart />, service: 'procurementHub', also: [paths.purchasing, paths.vendorOrders, paths.receiving, paths.deliveries] },
+  { href: paths.admin, labelKey: 'nav.admin', icon: <LuShieldCheck />, service: 'procurementHub', allow: (r) => !!r.isSystemAdmin },
 ];
 
 /**
@@ -88,8 +85,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
       {/* AppShell renders AppOutdatedBanner itself. */}
       <AppShell
         appName={t('app.name')}
-        // More than five entries leave no room beside them for the organization; phones, where they fold away, keep it.
-        orgName={orgName && <Box as="span" hideFrom={nav.length > 5 ? 'md' : undefined}>{orgName}</Box>}
+        orgName={orgName}
         nav={nav}
         renderLink={renderLink}
         account={

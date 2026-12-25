@@ -3,8 +3,8 @@ import { apiAs, openWithToken, partbookAs } from './support/api';
 import { runId } from './support/env';
 
 // procurement-hub reads partbook with the realm's service account (client credentials, audience partbook-api). A
-// supplier company created in the catalog is imported as a vendor, kept up to date by the sync, or linked to a local
-// vendor of the same name; the company page then shows the purchasing side of the company.
+// supplier company created in the catalog is made a vendor from its page, kept up to date by the sync, or linked to a
+// local vendor of the same name; the company page then shows the purchasing side of the company.
 
 /** A supplier company made in partbook by the maintainer. */
 async function supplier(browser: Browser, request: APIRequestContext, name: string) {
@@ -15,7 +15,7 @@ async function supplier(browser: Browser, request: APIRequestContext, name: stri
   return { id: company.id, token: maya.token };
 }
 
-test('a purchaser sees a supplier company, imports it as a vendor, and the sync updates it', async ({ browser, playwright }) => {
+test('a purchaser sees a supplier company, opens it for purchasing, and the sync updates it', async ({ browser, playwright }) => {
   const request = await playwright.request.newContext();
   const name = `Catalog Supplier ${runId()}`;
   const company = await supplier(browser, request, name);
@@ -23,44 +23,39 @@ test('a purchaser sees a supplier company, imports it as a vendor, and the sync 
   const { context, page, token } = await openWithToken(browser, 'pat');
   const api = apiAs(request, token);
 
-  // A supplier with no vendor yet: the company page says where to add one.
-  await page.goto(`/companies/${company.id}`);
-  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
-  await expect(page.getByRole('main').locator('a[href="/admin/vendors"]')).toBeVisible();
-
   const found = (await api<{ items: { id: string; vendorId: string | null }[] }>('GET', `/partbook/suppliers?q=${encodeURIComponent(name)}`)).body.items;
   expect(found.map((c) => c.id)).toEqual([company.id]);
   expect(found[0]?.vendorId).toBeNull();
-  const vendor = (await api<{ id: string }>('POST', '/vendors/import-from-partbook', { partbookCompanyId: company.id })).body;
-  expect(vendor).toMatchObject({ name, website: 'https://supplier.example.org', partbookCompanyId: company.id, active: true });
+
+  // A supplier with no vendor yet: the company page makes one.
+  await page.goto(`/companies/${company.id}`);
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'Use for purchasing' }).click();
+  await expect(page.getByText('Purchasing status')).toBeVisible();
+  const vendors = async () => (await api<{ items: { id: string; name: string; website: string; partbookCompanyId: string | null; active: boolean }[] }>('GET', '/vendors')).body.items;
+  const vendor = (await vendors()).find((v) => v.partbookCompanyId === company.id)!;
+  expect(vendor).toMatchObject({ name, website: 'https://supplier.example.org', active: true });
 
   const order = (await api<{ number: number }>('POST', '/vendor-orders', { vendorId: vendor.id })).body;
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Purchasing settings' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Edit purchasing settings' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Vendor orders' })).toBeVisible();
   await expect(page.getByRole('link', { name: `VO-${order.number}` })).toBeVisible();
-
-  // The vendor's name on the vendor list leads back to the company.
-  await page.goto('/admin/vendors');
-  await page.getByRole('link', { name, exact: true }).click();
-  await expect(page).toHaveURL(`/companies/${company.id}`);
 
   // Renamed in the catalog, then synced on demand.
   const renamed = `${name} renamed`;
   const maya = partbookAs(request, company.token);
   await maya('PATCH', `/companies/${company.id}`, { name: renamed }, (await maya('GET', `/companies/${company.id}`)).etag);
-  await page.goto('/admin/vendors');
-  await page.getByRole('button', { name: /^Sync/ }).click();
+  await api('POST', '/vendors/sync-partbook');
   await expect(async () => {
-    const vendors = (await api<{ items: { id: string; name: string }[] }>('GET', '/vendors')).body.items;
-    expect(vendors.find((v) => v.id === vendor.id)?.name).toBe(renamed);
+    expect((await vendors()).find((v) => v.id === vendor.id)?.name).toBe(renamed);
   }).toPass({ timeout: 30_000 });
   await context.close();
 });
 
-// A company whose name a local vendor already has is skipped by the sync and listed as a name clash; the vendors page
+// A company whose name a local vendor already has is skipped by the sync and listed as a name clash; the companies page
 // shows a notice for it, and the review dialog links the company to that vendor.
-test('a purchaser links a name-clash supplier from the vendors page', async ({ browser, playwright }) => {
+test('a purchaser links a name-clash supplier from the companies page', async ({ browser, playwright }) => {
   const request = await playwright.request.newContext();
   const name = `Catalog Clash ${runId()}`;
   const { context, page, token } = await openWithToken(browser, 'pat');
@@ -68,9 +63,12 @@ test('a purchaser links a name-clash supplier from the vendors page', async ({ b
   const vendor = (await api<{ id: string }>('POST', '/vendors', { name, aliases: [], defaultCurrency: 'USD' })).body;
   const company = await supplier(browser, request, name);
 
-  // The old address of the vendor list leads to the one vendor screen.
-  await page.goto('/purchasing/vendors');
-  await expect(page).toHaveURL('/admin/vendors');
+  // The old addresses of the vendor list lead to the companies.
+  for (const old of ['/admin/vendors', '/purchasing/vendors']) {
+    await page.goto(old);
+    await expect(page).toHaveURL('/companies');
+  }
+  await expect(page.getByRole('table', { name: 'Vendors without a company' }).getByRole('row').filter({ hasText: name })).toBeVisible();
   await page.getByRole('button', { name: 'Review', exact: true }).click();
   await page.getByRole('button', { name: `Link to ${name}`, exact: true }).click();
   await expect(page.getByText('Vendor linked.', { exact: true })).toBeVisible();

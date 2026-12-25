@@ -10,6 +10,7 @@ import { useTeams } from '../api/procurementHub/teams';
 import type { VendorOrderSummary } from '../api/procurementHub/types';
 import { useVendorOrderPage, type OrderFilters } from '../api/procurementHub/vendorOrders';
 import { useVendors } from '../api/procurementHub/vendors';
+import { usePurchasingRoles } from '../auth/usePurchasingRoles';
 import { FilterSelect } from '../components/FilterSelect';
 import { ErrorAlert } from '../components/ErrorAlert';
 import { ListSkeleton } from '../components/PageStates';
@@ -31,6 +32,8 @@ const FILTERS = ['status', 'vendorId', 'teamId', 'ownerId', 'completed', 'receiv
 export function VendorOrdersPage() {
   const { t, i18n } = useTranslation('purchasing');
   const baseCurrency = useBaseCurrency();
+  // Purchasers have no Admin entry: this is their way to the rates their orders are converted with.
+  const { isPurchaser } = usePurchasingRoles();
   const [search, setSearch] = useSearchParams();
   const filters: OrderFilters = Object.fromEntries(FILTERS.map((k) => [k, search.get(k) || undefined]));
   const q = search.get('q') ?? '';
@@ -86,6 +89,7 @@ export function VendorOrdersPage() {
 
   return (
     <Stack gap="4">
+      {isPurchaser && <RouteAnchor to={paths.referenceRates} alignSelf="flex-end" textStyle="sm">{t('common:nav.rates')}</RouteAnchor>}
       <FilterBar
         mb="0" search={{ value: text, onChange: setText, placeholder: t('list.search') }} activeCount={activeCount}
         onClear={() => update({ ...Object.fromEntries(FILTERS.map((k) => [k, ''])), ended: '' })}

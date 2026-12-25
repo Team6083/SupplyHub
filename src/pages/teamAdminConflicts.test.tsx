@@ -367,7 +367,7 @@ const vendor = {
 describe('vendor writes', () => {
   it('edit: a 412 locks, keeps the input, and Load latest replaces it', async () => {
     const server = record(vendor);
-    render(<VendorModal open vendor={vendor} onClose={() => undefined} />, {
+    render(<VendorModal vendor={vendor} onClose={() => undefined} />, {
       'GET /meta': meta,
       'GET /vendors': () => ({ items: [server.current], nextCursor: null }),
       'PUT /vendors/v1': server.write(),

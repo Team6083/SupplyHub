@@ -392,7 +392,7 @@ for (const viewport of ['desktop', 'phone'] as const) {
       await tara.page.getByRole('button', { name: 'Open menu' }).click();
       await dialogShot(tara.page, 'Menu', 'menu');
     }
-    await visit(tara.page, '/batches', 'Batches', 'batches');
+    await visit(tara.page, '/batches', 'Purchasing', 'batches');
     await tara.page.getByRole('button', { name: 'New batch' }).click();
     await dialogShot(tara.page, 'New batch', 'batch-new');
 
@@ -437,12 +437,12 @@ for (const viewport of ['desktop', 'phone'] as const) {
     await ready(alice.page, 'Home');
     await shot(alice.page, 'home-member');
     await visit(alice.page, batch(data.batches.memberDraft), /Field trial spares/, 'batch-proposal-draft');
-    await visit(alice.page, '/batches', 'Batches');
+    await visit(alice.page, '/batches', 'Purchasing');
     await alice.page.getByRole('button', { name: 'Propose batch' }).click();
     await dialogShot(alice.page, 'New batch', 'batch-propose');
     await alice.context.close();
 
-    // The purchaser: the queue, orders, receiving, vendors and rates, the company pages.
+    // The purchaser: the queue, orders, receiving, rates, the companies with their vendors.
     const pat = await open('pat', '/');
     await ready(pat.page, 'Home');
     await shot(pat.page, 'home-purchaser');
@@ -461,33 +461,33 @@ for (const viewport of ['desktop', 'phone'] as const) {
     await rowMenu(pat.page, /Brushless motor 2212/, 'Edit line');
     await dialogShot(pat.page, 'Edit line', 'vendor-order-edit-line');
 
-    await visit(pat.page, '/receiving', 'Receiving', 'receiving');
+    await visit(pat.page, '/receiving', 'Purchasing', 'receiving');
     await rowMenu(pat.page, /damaged/, 'Settle problem');
     await dialogShot(pat.page, 'Settle problem', 'receiving-settle-problem');
-    await visit(pat.page, '/deliveries', 'Receiving', 'deliveries');
+    await visit(pat.page, '/deliveries', 'Purchasing', 'deliveries');
     await visit(pat.page, `/deliveries/${data.matchedDeliveryId}`, /DL-\d+/, 'delivery');
 
-    await visit(pat.page, '/admin/vendors', 'Admin', 'admin-vendors');
-    await pat.page.getByRole('button', { name: 'Add vendor' }).click();
-    await dialogShot(pat.page, 'Add vendor', 'admin-vendor-add');
+    await visit(pat.page, '/companies', 'Companies');
+    await expect(pat.page.getByRole('heading', { name: 'Vendors without a company' })).toBeVisible();
+    await shot(pat.page, 'companies-vendors');
     await rowMenu(pat.page, /DigiParts/, 'Edit');
-    await dialogShot(pat.page, 'Edit vendor', 'admin-vendor-edit');
+    await dialogShot(pat.page, 'Edit vendor', 'companies-vendor-edit');
     await pat.page.getByRole('button', { name: 'Review', exact: true }).click();
     await expect(pat.page.getByRole('button', { name: 'Link to Northwind Electronics' })).toBeVisible();
-    await dialogShot(pat.page, /not imported/, 'admin-vendor-conflicts');
-    await visit(pat.page, '/admin/reference-rates', 'Admin', 'admin-reference-rates');
+    await dialogShot(pat.page, /not imported/, 'companies-vendor-conflicts');
+    await visit(pat.page, '/admin/reference-rates', 'Reference rates', 'admin-reference-rates');
 
     await visit(pat.page, `/companies/${ids.companyId}`, 'Acme Fasteners');
     await expect(pat.page.getByRole('heading', { name: 'Vendor orders' })).toBeVisible();
     await expect(pat.page.locator('[aria-busy="true"], .chakra-skeleton')).toHaveCount(0);
     await shot(pat.page, 'company-purchasing');
-    await pat.page.getByRole('button', { name: 'Edit', exact: true }).last().click();
-    await dialogShot(pat.page, 'Edit vendor', 'company-vendor-edit');
+    await pat.page.getByRole('button', { name: 'Edit purchasing settings' }).click();
+    await dialogShot(pat.page, 'Purchasing settings', 'company-vendor-edit');
     await visit(pat.page, `/companies/${ids.initechId}`, 'Initech Supply');
     // On a used environment a vendor sync (partbook-vendors.spec.ts) may have given this supplier a vendor by now.
-    const manageVendors = pat.page.getByRole('main').locator('a[href="/admin/vendors"]');
-    await expect(manageVendors.or(pat.page.getByRole('heading', { name: 'Purchasing settings' }))).toBeVisible();
-    if (await manageVendors.isVisible()) await shot(pat.page, 'company-without-vendor');
+    const use = pat.page.getByRole('button', { name: 'Use for purchasing' });
+    await expect(use.or(pat.page.getByRole('heading', { name: 'Vendor orders' }))).toBeVisible();
+    if (await use.isVisible()) await shot(pat.page, 'company-without-vendor');
     await pat.context.close();
 
     // The system admin: creating a team, role mappings.

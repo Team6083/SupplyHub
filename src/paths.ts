@@ -18,7 +18,6 @@ export const paths = {
   delivery: (id: string) => `/deliveries/${encodeURIComponent(id)}`,
   team: (slug: string, tab = '') => `/teams/${encodeURIComponent(slug)}${tab && `/${tab}`}`,
   admin: '/admin',
-  adminVendors: '/admin/vendors',
   referenceRates: '/admin/reference-rates',
   roleMappings: '/admin/role-mappings',
 };

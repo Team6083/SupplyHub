@@ -1,4 +1,4 @@
-import { Button, Card, HStack, Text } from '@chakra-ui/react';
+import { Button, Card, HStack } from '@chakra-ui/react';
 import { FactList, TitleBar } from '@team6083/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,14 +11,16 @@ import { isManaged, ManagedBadge } from '../catalog/ManagedBadge';
 import { lazyForm, SuggestButton } from '../catalog/SuggestDialog';
 import { CompanyDialog } from './CompanyForm';
 import { CompanyRoles } from './CompanyRoles';
+import { useVendorFacts } from './useVendorFacts';
 
 const SuggestCompanyForm = lazyForm(() => import('./SuggestCompanyForm'));
 
-/** The top of a company page: its title, its facts (edited in place by those who may write) and the sync note. */
+/** The top of a company page: its title and its facts (edited in place by those who may write). */
 export function CompanySummary({ company: c, reload }: { company: Company; reload: () => Promise<Company | undefined> }) {
   const { t } = useTranslation('companies');
   const canEdit = useCanWrite('partbook');
   const [editing, setEditing] = useState(false);
+  const vendor = useVendorFacts(c.id);
   return (
     <>
       <TitleBar
@@ -35,12 +37,13 @@ export function CompanySummary({ company: c, reload }: { company: Company; reloa
               { label: t('website'), value: <ExternalUrl url={c.website} label={t('openWebsiteOf', { name: c.name })} /> },
               { label: t('aliases'), value: <AliasList aliases={c.aliases} visible={5} /> },
               { label: t('currency'), value: c.defaultCurrency ?? '—' },
+              ...vendor.facts,
             ]}
           />
         </Card.Body>
       </Card.Root>
       {editing && <CompanyDialog open company={c} onSaved={() => setEditing(false)} onClose={() => setEditing(false)} reload={reload} />}
-      <Text textStyle="sm" color="fg.muted" hideBelow="md">{t('syncNote')}</Text>
+      {vendor.dialog}
     </>
   );
 }

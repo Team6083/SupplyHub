@@ -29,7 +29,9 @@
     "active": "Not voided",
     "from": "Received from",
     "to": "Received to",
-    "empty": "No deliveries yet"
+    "empty": "No deliveries yet",
+    "allDeliveries": "All deliveries",
+    "back": "Back to receiving"
   },
   "draft": {
     "restored": "Draft restored",
@@ -154,10 +156,6 @@
     "received": "Received / expected",
     "missing": "Missing",
     "empty": "No short lines waiting"
-  },
-  "tabs": {
-    "workbench": "Workbench",
-    "deliveries": "Deliveries"
   },
   "scan": {
     "action": "Fill from scan results",

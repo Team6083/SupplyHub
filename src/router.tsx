@@ -28,7 +28,6 @@ const DeliveryPage = lazyPage(() => import('./pages/DeliveryPage').then((m) => m
 const HomePage = lazyPage(() => import('./pages/HomePage').then((m) => m.HomePage));
 const PurchasingLayout = lazyPage(() => import('./pages/PurchasingLayout').then((m) => m.PurchasingLayout));
 const PurchasingPage = lazyPage(() => import('./pages/PurchasingPage').then((m) => m.PurchasingPage));
-const ReceivingLayout = lazyPage(() => import('./pages/ReceivingLayout').then((m) => m.ReceivingLayout));
 const ReceivingPage = lazyPage(() => import('./pages/ReceivingPage').then((m) => m.ReceivingPage));
 const ReferenceRatesPage = lazyPage(() => import('./pages/ReferenceRatesPage').then((m) => m.ReferenceRatesPage));
 const RoleMappingsPage = lazyPage(() => import('./pages/RoleMappingsPage').then((m) => m.RoleMappingsPage));
@@ -39,7 +38,6 @@ const TeamOverview = lazyPage(() => import('./pages/TeamOverview').then((m) => m
 const TeamShell = lazyPage(() => import('./pages/TeamShell').then((m) => m.TeamShell));
 const VendorOrderPage = lazyPage(() => import('./pages/VendorOrderPage').then((m) => m.VendorOrderPage));
 const VendorOrdersPage = lazyPage(() => import('./pages/VendorOrdersPage').then((m) => m.VendorOrdersPage));
-const VendorsPage = lazyPage(() => import('./pages/VendorsPage').then((m) => m.VendorsPage));
 
 /**
  * `/`: the home page (my tasks and teams) for those purchasing grants; the parts list for everyone else. When
@@ -72,6 +70,12 @@ function HomeRoute() {
 function PurchasingQueue() {
   const { t } = useTranslation('purchasing');
   return <RoleGuard allow={(a) => a.isPurchaser} description={t('queue.purchasersOnly')}><PurchasingPage /></RoleGuard>;
+}
+
+/** The workbench and the deliveries list are for purchasers, receivers and system admins; nothing is asked for anyone else. */
+function ReceivingOnly() {
+  const { t } = useTranslation('receiving');
+  return <RoleGuard allow={(a) => a.canSeeReceiving} description={t('access.denied')}><Outlet /></RoleGuard>;
 }
 
 function Layout() {
@@ -121,28 +125,29 @@ export const routes: RouteObject[] = [
           { path: '/companies', element: <CompaniesPage /> },
           { path: '/companies/new', element: <CompanyNewPage /> },
           { path: '/companies/:id', element: <CompanyPage /> },
+          // Vendors are managed from the companies; the old addresses lead there.
+          { path: '/admin/vendors', element: <Navigate to={paths.companies} replace /> },
+          { path: '/purchasing/vendors', element: <Navigate to={paths.companies} replace /> },
           {
             element: <PurchasingGate />,
             children: [
-              { path: '/batches', element: <BatchesPage /> },
-              { path: '/batches/:id', element: <BatchPage /> },
               {
-                element: <PurchasingLayout><Outlet /></PurchasingLayout>,
+                element: <PurchasingLayout />,
                 children: [
+                  { path: '/batches', element: <BatchesPage /> },
                   { path: '/purchasing', element: <PurchasingQueue /> },
                   { path: '/vendor-orders', element: <VendorOrdersPage /> },
+                  {
+                    element: <ReceivingOnly />,
+                    children: [
+                      { path: '/receiving', element: <ReceivingPage /> },
+                      { path: '/deliveries', element: <DeliveriesPage /> },
+                    ],
+                  },
                 ],
               },
-              // The one vendor screen is under Admin; the old address leads there.
-              { path: '/purchasing/vendors', element: <Navigate to={paths.adminVendors} replace /> },
+              { path: '/batches/:id', element: <BatchPage /> },
               { path: '/vendor-orders/:id', element: <VendorOrderPage /> },
-              {
-                element: <ReceivingLayout />,
-                children: [
-                  { path: '/receiving', element: <ReceivingPage /> },
-                  { path: '/deliveries', element: <DeliveriesPage /> },
-                ],
-              },
               { path: '/deliveries/new', element: <DeliveryNewPage /> },
               { path: '/deliveries/:id', element: <DeliveryPage /> },
               {
@@ -160,8 +165,7 @@ export const routes: RouteObject[] = [
                 path: '/admin',
                 element: <AdminLayout />,
                 children: [
-                  { index: true, element: <Navigate to="vendors" replace /> },
-                  { path: 'vendors', element: <VendorsPage /> },
+                  { index: true, element: <Navigate to="reference-rates" replace /> },
                   { path: 'reference-rates', element: <ReferenceRatesPage /> },
                   { path: 'role-mappings', element: <RoleMappingsPage /> },
                 ],

@@ -159,14 +159,16 @@ function LinesToClose({ canPurchase, baseDigits }: { canPurchase: boolean; baseD
   );
 }
 
-/** /receiving: the receiving workbench, the first tab of the Receiving page (ReceivingLayout). */
+/** /receiving: the receiving workbench, under the Receiving tab of Purchasing. */
 export function ReceivingPage() {
+  const { t } = useTranslation('receiving');
   const { isPurchaser: canPurchase, isSystemAdmin } = usePurchasingRoles();
   const baseDigits = currencyFractionDigits(useBaseCurrency()) ?? 2;
   // Receivers see only the matching worklist; problems and closing are the purchasers' (admins read them).
   const purchasingView = canPurchase || isSystemAdmin;
   return (
     <Stack gap="6">
+      <RouteAnchor to={paths.deliveries} alignSelf="flex-start">{t('list.allDeliveries')}</RouteAnchor>
       <PendingLines />
       {purchasingView && <Problems canPurchase={canPurchase} baseDigits={baseDigits} />}
       {purchasingView && <LinesToClose canPurchase={canPurchase} baseDigits={baseDigits} />}

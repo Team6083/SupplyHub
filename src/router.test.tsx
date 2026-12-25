@@ -35,7 +35,6 @@ vi.mock('./pages/AdminLayout', async () => {
 });
 vi.mock('./pages/RoleMappingsPage', () => ({ RoleMappingsPage: stub('role-mappings') }));
 vi.mock('./pages/ReferenceRatesPage', () => ({ ReferenceRatesPage: stub('reference-rates') }));
-vi.mock('./pages/VendorsPage', () => ({ VendorsPage: stub('vendors') }));
 vi.mock('./pages/TeamShell', async () => {
   const { Outlet } = await import('react-router');
   return { TeamShell: () => <Outlet /> };
@@ -44,14 +43,13 @@ vi.mock('./pages/TeamOverview', () => ({ TeamOverview: stub('team-overview') }))
 vi.mock('./pages/TeamMembersPage', () => ({ TeamMembersPage: stub('team-members') }));
 vi.mock('./pages/settings/GeneralSettings', () => ({ GeneralSettings: stub('settings-general') }));
 vi.mock('./pages/settings/SubgroupsSettings', () => ({ SubgroupsSettings: stub('settings-subgroups') }));
-vi.mock('./pages/PurchasingLayout', () => ({ PurchasingLayout: ({ children }: { children: ReactNode }) => children }));
+vi.mock('./pages/PurchasingLayout', async () => {
+  const { Outlet } = await import('react-router');
+  return { PurchasingLayout: () => <Outlet /> };
+});
 vi.mock('./pages/PurchasingPage', () => ({ PurchasingPage: stub('purchasing') }));
 vi.mock('./pages/VendorOrdersPage', () => ({ VendorOrdersPage: stub('vendor-orders') }));
 vi.mock('./pages/VendorOrderPage', () => ({ VendorOrderPage: stub('vendor-order') }));
-vi.mock('./pages/ReceivingLayout', async () => {
-  const { Outlet } = await import('react-router');
-  return { ReceivingLayout: () => <Outlet /> };
-});
 vi.mock('./pages/ReceivingPage', () => ({ ReceivingPage: stub('receiving') }));
 vi.mock('./pages/DeliveriesPage', () => ({ DeliveriesPage: stub('deliveries') }));
 vi.mock('./pages/DeliveryNewPage', () => ({ DeliveryNewPage: stub('delivery-new') }));
@@ -117,14 +115,15 @@ describe('routes', () => {
     ['/batches', 'batches {} /batches'],
     ['/batches/42', 'batch {"id":"42"} /batches/42'],
     ['/purchasing', 'purchasing {} /purchasing'],
-    ['/purchasing/vendors', 'vendors {} /admin/vendors'],
+    ['/purchasing/vendors', 'companies {} /companies'],
+    ['/admin/vendors', 'companies {} /companies'],
     ['/vendor-orders', 'vendor-orders {} /vendor-orders'],
     ['/vendor-orders/7', 'vendor-order {"id":"7"} /vendor-orders/7'],
     ['/receiving', 'receiving {} /receiving'],
     ['/deliveries', 'deliveries {} /deliveries'],
     ['/deliveries/new', 'delivery-new {} /deliveries/new'],
     ['/deliveries/d1', 'delivery {"id":"d1"} /deliveries/d1'],
-    ['/admin', 'vendors {} /admin/vendors'],
+    ['/admin', 'reference-rates {} /admin/reference-rates'],
     ['/admin/reference-rates', 'reference-rates {} /admin/reference-rates'],
     ['/admin/role-mappings', 'role-mappings {} /admin/role-mappings'],
     ['/teams/robotics', 'team-overview {"slug":"robotics"} /teams/robotics'],

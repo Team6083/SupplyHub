@@ -1,11 +1,10 @@
 import {
-  createVendor,
   getListReferenceRatesQueryOptions,
   getListVendorsQueryOptions,
+  importVendorFromPartbook,
   deleteReferenceRate,
   putReferenceRate,
   replaceVendor,
-  syncVendorsFromPartbook,
   useListPartbookNameConflicts,
   useListReferenceRates,
   useListVendors,
@@ -23,8 +22,8 @@ export type VendorBody = VendorRequest;
 const items = <T,>(page: { items: T[] }) => page.items;
 
 /** GET /vendors; the list is open to every signed-in user. */
-export function useVendors(includeInactive = false) {
-  return useListVendors({ includeInactive: includeInactive || undefined }, { query: { select: items } });
+export function useVendors(includeInactive = false, enabled = true) {
+  return useListVendors({ includeInactive: includeInactive || undefined }, { query: { select: items, enabled } });
 }
 
 /**
@@ -40,16 +39,10 @@ export function useReloadVendor(id: string) {
       .catch(() => undefined);
 }
 
-export function useCreateVendor() {
-  return useHubMutation<VendorBody, Vendor>({
-    mutationFn: (body) => createVendor(body),
-  });
-}
-
-/** POST /vendors/sync-partbook: schedules the partbook vendor sync to run now (202, no body). */
-export function useSyncPartbook() {
-  return useHubMutation<void, void>({
-    mutationFn: () => syncVendorsFromPartbook(),
+/** POST /vendors/import-from-partbook: makes a vendor, linked, from a supplier company. */
+export function useImportVendor() {
+  return useHubMutation<string, Vendor>({
+    mutationFn: (partbookCompanyId) => importVendorFromPartbook({ partbookCompanyId }),
   });
 }
 

@@ -23,7 +23,7 @@ import { StatusBadge } from '../components/StatusBadge';
 /** The filters in the URL. Voided boxes are hidden until asked for (`voided=all` for both); that default is not a filter the user set. */
 type Filter = 'q' | 'voided' | 'from' | 'to';
 
-/** /deliveries: every registered box, newest first; the second tab of the Receiving page (ReceivingLayout). Search, filters and page live in the URL. */
+/** /deliveries: every registered box, newest first, under the Receiving tab of Purchasing. Search, filters and page live in the URL. */
 export function DeliveriesPage() {
   const { t } = useTranslation('receiving');
   const [search, setSearch] = useSearchParams();
@@ -75,6 +75,7 @@ export function DeliveriesPage() {
 
   return (
     <Stack gap="4">
+      <RouteAnchor to={paths.receiving} alignSelf="flex-start">{t('list.back')}</RouteAnchor>
       <FilterBar
         mb="0" search={{ value: text, onChange: setText, placeholder: t('list.search') }} activeCount={activeCount}
         onClear={() => update({ voided: '', from: '', to: '' })}

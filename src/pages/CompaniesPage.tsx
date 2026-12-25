@@ -7,6 +7,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { PAGE_SIZE, readCursors, withCursors } from '../api/cursorPager';
 import { useListCompanies } from '../api/partbook/generated/endpoints';
 import type { Company, ListCompaniesParams } from '../api/partbook/generated/model';
+import { BackendSection } from '../auth/BackendSection';
 import { isNoAccess, useCanWrite } from '../auth/useAccess';
 import { NoCatalogAccess } from '../features/catalog/NoCatalogAccess';
 import { AliasList } from '../components/AliasList';
@@ -21,6 +22,7 @@ import { CompanyDialog } from '../features/companies/CompanyForm';
 import { CompanyRoles } from '../features/companies/CompanyRoles';
 import { SiteLink } from '../features/catalog/display';
 import { ManagedBadge } from '../features/catalog/ManagedBadge';
+import { UnlinkedVendors } from '../features/vendors/UnlinkedVendors';
 
 type CompanyType = '' | 'manufacturer' | 'supplier';
 
@@ -109,6 +111,9 @@ export function CompaniesPage({ creating = false }: { creating?: boolean }) {
         onPrevious={() => setSearch(withCursors(search, cursors.slice(0, -1)))}
         onNext={() => nextCursor && setSearch(withCursors(search, [...cursors, nextCursor]))}
       />
+      <BackendSection service="procurementHub">
+        <UnlinkedVendors />
+      </BackendSection>
     </Stack>
   );
 }

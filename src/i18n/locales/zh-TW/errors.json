@@ -56,7 +56,7 @@
     "line_not_matchable": "這筆明細不能對應到貨：廠商訂單尚未下單或這筆明細已結案。請先撤銷結案或改選其他明細。",
     "lookup_not_found": "找不到符合此 SKU 或網址的產品，請手動填寫。",
     "lookup_disabled": "未啟用產品查詢。",
-    "partbook_disabled": "未啟用公司資料同步。",
+    "partbook_disabled": "採購功能未串接公司資料。",
     "upstream_unavailable": "外部服務暫時無法使用，請稍後再試。",
     "upstream_timeout": "外部服務回應逾時，請稍後再試。",
     "partbook_company_not_found": "找不到這間公司。",

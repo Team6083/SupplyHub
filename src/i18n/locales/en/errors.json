@@ -56,7 +56,7 @@
     "line_not_matchable": "That vendor order line cannot take deliveries: its order is not placed or the line is closed. Reopen the line or choose another one.",
     "lookup_not_found": "No product was found for that SKU or URL. You can fill in the item by hand.",
     "lookup_disabled": "Product lookup is not enabled.",
-    "partbook_disabled": "Syncing with the company list is not enabled.",
+    "partbook_disabled": "Purchasing is not connected to the company list.",
     "upstream_unavailable": "An external service is unavailable. Try again later.",
     "upstream_timeout": "An external service took too long to answer. Try again later.",
     "partbook_company_not_found": "There is no company with that id.",

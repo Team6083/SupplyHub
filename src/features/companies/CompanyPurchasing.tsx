@@ -1,26 +1,23 @@
-import { Badge, Button, Card, HStack, Stack, Text } from '@chakra-ui/react';
-import { DataTable, EmptyState, FactList, TitleBar, type DataColumn } from '@team6083/ui';
-import { useState } from 'react';
+import { Badge, Button, HStack, Stack, Text } from '@chakra-ui/react';
+import { DataTable, EmptyState, TitleBar, type DataColumn } from '@team6083/ui';
 import { useTranslation } from 'react-i18next';
-import { LuPencil, LuShoppingCart } from 'react-icons/lu';
+import { LuShoppingCart } from 'react-icons/lu';
 import { PAGE_SIZE, useCursorStack } from '../../api/cursorPager';
 import { useListVendorOrders } from '../../api/procurementHub/generated/endpoints';
-import { useBaseCurrency } from '../../api/procurementHub/meta';
+import { useBaseCurrency, useMeta } from '../../api/procurementHub/meta';
 import type { Vendor, VendorOrderSummary } from '../../api/procurementHub/types';
-import { useVendors } from '../../api/procurementHub/vendors';
+import { useImportVendor, useVendors } from '../../api/procurementHub/vendors';
 import type { Company } from '../../api/partbook/generated/model';
 import { usePurchasingRoles } from '../../auth/usePurchasingRoles';
 import { CursorPager } from '../../components/CursorPager';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { ListSkeleton } from '../../components/PageStates';
 import { RouteAnchor } from '../../components/RouteLinks';
-import { StatusBadge } from '../../components/StatusBadge';
 import { paths } from '../../paths';
 import { shortDate } from '../dates';
 import { orderLabel } from '../labels';
 import { formatMoney } from '../money';
 import { OrderProgressBadges, OrderStatusBadge, ProvisionalTip } from '../orders/StatusBadges';
-import { VendorModal } from '../vendors/VendorModal';
 
 function LoadFailed({ error, retry }: { error: unknown; retry: () => void }) {
   const { t } = useTranslation();
@@ -69,52 +66,33 @@ function CompanyVendorOrders({ vendorId }: { vendorId: string }) {
   );
 }
 
+/** For a supplier company without a vendor: makes one from it. */
+function UseForPurchasing({ companyId }: { companyId: string }) {
+  const { t } = useTranslation('companies');
+  const add = useImportVendor();
+  return (
+    <Stack gap="2" align="start">
+      <Text textStyle="sm" color="fg.muted">{t('noVendor')}</Text>
+      <Button size="sm" variant="outline" loading={add.isPending} onClick={() => add.mutate(companyId)}><LuShoppingCart />{t('useForPurchasing')}</Button>
+      <ErrorAlert error={add.error} />
+    </Stack>
+  );
+}
+
 /**
- * What purchasing keeps about a company: the settings of the vendor linked to it and the orders placed with that
- * vendor. A supplier without a vendor gets one line for those who may edit vendors, and nothing for everyone else.
+ * The orders placed with the vendor linked to a company. A supplier without a vendor gets a button for those who may
+ * edit vendors to make one, and nothing for everyone else. The vendor's settings are facts of the company's card
+ * (useVendorFacts).
  */
 export function CompanyPurchasing({ company }: { company: Company }) {
-  const { t } = useTranslation('companies');
   const { canEditVendors } = usePurchasingRoles();
+  const partbookEnabled = useMeta().data?.partbookEnabled ?? false;
   // Inactive vendors stay linked to their company, so they count.
   const vendors = useVendors(true);
-  // The row the dialog was opened with: its version is the one sent.
-  const [editing, setEditing] = useState<Vendor | null>(null);
   const vendor = (vendors.data as Vendor[] | undefined)?.find((v) => v.partbookCompanyId === company.id);
 
   if (vendors.isPending) return <ListSkeleton rows={2} />;
   if (!vendors.data) return <LoadFailed error={vendors.error} retry={() => void vendors.refetch()} />;
-  return (
-    <>
-      {vendor && (
-        <>
-          <Stack gap="3">
-            <TitleBar
-              level={2} title={t('purchasingSettings')}
-              end={canEditVendors && <Button size="sm" variant="outline" onClick={() => setEditing(vendor)}><LuPencil />{t('common:actions.edit')}</Button>}
-            />
-            <Card.Root>
-              <Card.Body>
-                <FactList
-                  items={[
-                    { label: t('vendorStatus'), value: vendor.active ? <StatusBadge tone="done">{t('vendorActive')}</StatusBadge> : <StatusBadge tone="neutral">{t('common:status.inactive')}</StatusBadge> },
-                    { label: t('vendorCurrency'), value: vendor.defaultCurrency || '—' },
-                    { label: t('vendorNotes'), value: vendor.notes ? <Text whiteSpace="pre-wrap">{vendor.notes}</Text> : '—' },
-                  ]}
-                />
-              </Card.Body>
-            </Card.Root>
-          </Stack>
-          <CompanyVendorOrders vendorId={vendor.id} />
-        </>
-      )}
-      {!vendor && company.isSupplier && canEditVendors && (
-        <Text textStyle="sm" color="fg.muted">
-          {t('noVendor')} <RouteAnchor to={paths.adminVendors}>{t('manageVendors')}</RouteAnchor>
-        </Text>
-      )}
-      {/* Outside the branches above, so it stays open when a refetch no longer finds the vendor (unlinked meanwhile). */}
-      <VendorModal open={editing !== null} vendor={editing} onClose={() => setEditing(null)} />
-    </>
-  );
+  if (vendor) return <CompanyVendorOrders vendorId={vendor.id} />;
+  return company.isSupplier && canEditVendors && partbookEnabled ? <UseForPurchasing key={company.id} companyId={company.id} /> : null;
 }

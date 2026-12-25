@@ -32,8 +32,9 @@ describe('MyTasksCard', () => {
     expect(draft.getAttribute('href')).toBe('/vendor-orders?status=draft');
     expect(screen.getByRole('link', { name: 'Delivery problems to resolve' }).getAttribute('href')).toBe('/receiving');
     expect(screen.getByRole('link', { name: 'Delivery lines waiting for a match' }).getAttribute('href')).toBe('/receiving');
-    // A zero count shows no group, and the empty state stays away.
-    expect(screen.queryByText('Lines to close')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Draft vendor orders' }).closest('li')!.textContent).toContain('Draft vendor orders2');
+    // A zero count shows no row, and the empty state stays away.
+    expect(screen.queryByText('Lines that arrived short')).toBeNull();
     expect(screen.queryByText('Nothing needs your attention.')).toBeNull();
   });
   it('marks how many of a purchaser\'s counts are in orders they own', async () => {
@@ -42,5 +43,9 @@ describe('MyTasksCard', () => {
     });
     expect(await screen.findByText('1 yours')).toBeTruthy();
     expect(screen.queryByText('0 yours')).toBeNull();
+  });
+  it('leads short lines to receiving, where they are closed', async () => {
+    renderWithHub(<MemoryRouter><MyTasksCard /></MemoryRouter>, { 'GET /me/tasks': { ...empty, linesToClose: { count: 2 } } });
+    expect((await screen.findByRole('link', { name: 'Lines that arrived short' })).getAttribute('href')).toBe('/receiving');
   });
 });

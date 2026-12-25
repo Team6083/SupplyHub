@@ -50,7 +50,7 @@ describe('VendorModal', () => {
     const info = vi.spyOn(toaster, 'info');
     const onClose = vi.fn();
     let gone = false;
-    renderWithHub(<VendorModal open vendor={vendor} onClose={onClose} />, {
+    renderWithHub(<VendorModal vendor={vendor} onClose={onClose} />, {
       'GET /meta': meta,
       'GET /vendors': () => ({ items: gone ? [] : [vendor] }),
       'PUT /vendors/v1': () => { gone = true; return apiError(412, 'version_conflict'); },

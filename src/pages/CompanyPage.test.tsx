@@ -30,10 +30,9 @@ function typeCurrency(input: HTMLElement, text: string) {
 }
 
 describe('CompanyPage', () => {
-  it('shows the company with the purchasing sync note, and no edit button for a plain user', async () => {
+  it('shows the company, with no edit button for a plain user', async () => {
     page({ 'GET /companies/c1': company() }, meAnswer());
     expect(await screen.findByRole('heading', { name: 'Acme', level: 1 })).toBeTruthy();
-    expect(screen.getByText(/Purchasing copies supplier companies/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
   });
 

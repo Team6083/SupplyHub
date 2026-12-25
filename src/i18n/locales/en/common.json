@@ -5,11 +5,8 @@
   "nav": {
     "parts": "Parts",
     "companies": "Companies",
-    "batches": "Batches",
     "admin": "Admin",
     "purchasing": "Purchasing",
-    "receiving": "Receiving",
-    "vendors": "Vendors",
     "rates": "Reference rates",
     "roleMappings": "Role mappings"
   },

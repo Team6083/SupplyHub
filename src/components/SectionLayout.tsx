@@ -17,7 +17,7 @@ export interface SectionTab {
 const ActionsSlot = createContext<HTMLElement | null>(null);
 
 /**
- * A page's own actions (New vendor, New delivery), shown on the right of the section's heading. Pages inside a
+ * A page's own actions (New batch, Register a box), shown on the right of the section's heading. Pages inside a
  * SectionLayout render their buttons in this instead of a heading of their own.
  */
 export function SectionActions({ children }: { children: ReactNode }) {
@@ -46,8 +46,10 @@ export function SectionLayout({ title, badge, tabs, keepTitle = false, children 
   const { pathname } = useLocation();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   // The most specific tab wins (a team's /settings/members over /settings).
-  const active = tabs.reduce<SectionTab | undefined>((best, tab) => (matchLength(tab, pathname) > (best ? matchLength(best, pathname) : -1) ? tab : best), undefined) ?? tabs[0];
+  const matched = tabs.reduce<SectionTab | undefined>((best, tab) => (matchLength(tab, pathname) > (best ? matchLength(best, pathname) : -1) ? tab : best), undefined);
   const single = tabs.length <= 1;
+  // A path no tab opens (a page the user's role does not) marks none, so every tab can still be chosen.
+  const active = matched ?? (single ? tabs[0] : undefined);
   return (
     <Stack gap="4">
       <TitleBar level={1} title={single && active && !keepTitle ? active.label : title} after={badge} description={active?.description} end={<HStack ref={setSlot} gap="2" wrap="wrap" />} />
@@ -55,7 +57,7 @@ export function SectionLayout({ title, badge, tabs, keepTitle = false, children 
         <Tabs.Root value={active?.to ?? ''} onValueChange={(e) => void navigate(e.value)}>
           <Box overflowX="auto">
             <Tabs.List>
-              {tabs.map((tab) => <Tabs.Trigger key={tab.to} value={tab.to}>{tab.label}</Tabs.Trigger>)}
+              {tabs.map((tab) => <Tabs.Trigger key={tab.to} value={tab.to} flexShrink={0} whiteSpace="nowrap">{tab.label}</Tabs.Trigger>)}
             </Tabs.List>
           </Box>
         </Tabs.Root>

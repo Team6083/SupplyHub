@@ -18,12 +18,8 @@ beforeAll(() => i18n.changeLanguage('en'));
 // The admin and home pages are fetched when first shown, which can take longer than the default wait.
 const slow = { timeout: 5000 };
 
-const vendor = {
-  id: 'v1', name: 'Acme', aliases: [], defaultCurrency: 'TWD', website: '', notes: '', active: true, partbookCompanyId: 'c1', version: 1,
-};
 const base: Routes = {
   'GET /meta': { build: { version: null, commit: null, builtAt: null }, baseCurrency: 'TWD', supportedCurrencies: ['TWD'], lookupEnabled: false, emailEnabled: false },
-  'GET /vendors': { items: [vendor], nextCursor: null },
   'GET /reference-rates': { items: [], nextCursor: null },
   'GET /admin/role-mappings': { items: [], nextCursor: null },
   'GET /me/tasks': {},
@@ -37,38 +33,79 @@ function open(path: string, extra: Routes) {
 const tabs = () => screen.queryAllByRole('tab').map((t) => t.textContent);
 
 describe('the admin section by role', () => {
-  it('gives a purchaser the vendors and rates, with linked vendors leading to their company', async () => {
-    open('/admin/vendors', { 'GET /me': me({ isPurchaser: true }) });
-    const link = await screen.findByRole('link', { name: 'Acme' }, slow);
-    expect(link.getAttribute('href')).toBe('/companies/c1');
-    expect(tabs()).toEqual(['Vendors', 'Reference rates']);
-  });
-
-  it('gives a system admin every tab', async () => {
-    open('/admin/vendors', { 'GET /me': me({ isSystemAdmin: true }) });
-    expect(await screen.findByRole('link', { name: 'Acme' }, slow)).toBeTruthy();
-    expect(tabs()).toEqual(['Vendors', 'Reference rates', 'Role mappings']);
+  it('gives a system admin the rates and role mappings', async () => {
+    const { router } = open('/admin', { 'GET /me': me({ isSystemAdmin: true }) });
+    expect(await screen.findByRole('heading', { name: 'Admin' }, slow)).toBeTruthy();
+    expect(tabs()).toEqual(['Reference rates', 'Role mappings']);
+    expect(router.state.location.pathname).toBe('/admin/reference-rates');
   });
 
   it.each([
-    ['a purchaser', '/admin/role-mappings', { isPurchaser: true }],
-    ['a member', '/admin/vendors', {}],
-  ])('refuses %s at %s without asking for its data', async (_who, path, roles) => {
-    const { calls } = open(path, { 'GET /me': me(roles) });
+    ['a purchaser', { isPurchaser: true }],
+    ['a member', {}],
+  ])('refuses %s at the role mappings without asking for them', async (_who, roles) => {
+    const { calls } = open('/admin/role-mappings', { 'GET /me': me(roles) });
     expect(await screen.findByText('Your roles do not open this page.', {}, slow)).toBeTruthy();
-    expect(calls.some((c) => c.path === '/vendors' || c.path === '/admin/role-mappings')).toBe(false);
+    expect(calls.some((c) => c.path === '/admin/role-mappings')).toBe(false);
   });
 
-  it('lets anyone with purchasing read the rates, alone', async () => {
-    open('/admin/reference-rates', { 'GET /me': me() });
+  it.each([['a purchaser', { isPurchaser: true }], ['a member', {}]])('lets %s read the rates, alone', async (_who, roles) => {
+    open('/admin/reference-rates', { 'GET /me': me(roles) });
     expect(await screen.findByRole('heading', { name: 'Reference rates' }, slow)).toBeTruthy();
     expect(tabs()).toEqual([]);
   });
+});
 
-  it('leads the old vendors address to the one vendor screen', async () => {
-    const { router } = open('/purchasing/vendors', { 'GET /me': me({ isPurchaser: true }) });
-    expect(await screen.findByRole('link', { name: 'Acme' }, slow)).toBeTruthy();
-    expect(router.state.location.pathname).toBe('/admin/vendors');
+describe('the Purchasing section by role', { timeout: 20_000 }, () => {
+  const lists: Routes = {
+    'GET /batches': { items: [], nextCursor: null }, 'GET /vendor-orders': { items: [], nextCursor: null },
+    'GET /deliveries': { items: [], nextCursor: null }, 'GET /delivery-lines': { items: [], nextCursor: null },
+    'GET /purchase-queue': { items: [], nextCursor: null }, 'GET /problems': { items: [], nextCursor: null },
+  };
+  const at = (path: string, roles: Parameters<typeof me>[0]) => open(path, { ...lists, 'GET /me': me(roles) });
+  const heading = () => screen.findByRole('heading', { name: 'Purchasing', level: 1 }, slow);
+  const selected = () => screen.queryAllByRole('tab', { selected: true }).map((t) => t.textContent);
+
+  it.each([
+    ['a member', {}, ['Batches', 'Vendor orders']],
+    ['a receiver', { isReceiver: true }, ['Batches', 'Vendor orders', 'Receiving']],
+    ['a system admin', { isSystemAdmin: true }, ['Batches', 'Vendor orders', 'Receiving']],
+    ['a purchaser', { isPurchaser: true }, ['Batches', 'To purchase', 'Vendor orders', 'Receiving']],
+  ])('gives %s these tabs', async (_who, roles, expected) => {
+    at('/batches', roles);
+    await heading();
+    expect(tabs()).toEqual(expected);
+    expect(selected()).toEqual(['Batches']);
+  });
+
+  it('keeps Receiving open on the deliveries, with registering a box on both', async () => {
+    // Loaded beforehand: the two pages of the tab are fetched when first shown.
+    await Promise.all([import('./ReceivingPage'), import('./DeliveriesPage')]);
+    const { router } = at('/receiving', { isReceiver: true });
+    await heading();
+    // By text: role queries take seconds on a page this large once the earlier tests' styles have piled up.
+    const link = async (text: string) => (await screen.findByText(text, {}, slow)).closest('a')!;
+    expect((await link('Register a box')).getAttribute('href')).toBe('/deliveries/new');
+    await act(async () => void fireEvent.click(await link('All deliveries')));
+    expect((await link('Back to receiving')).getAttribute('href')).toBe('/receiving');
+    expect(router.state.location.pathname).toBe('/deliveries');
+    expect(selected()).toEqual(['Receiving']);
+    expect((await link('Register a box')).getAttribute('href')).toBe('/deliveries/new');
+  });
+
+  it.each(['/receiving', '/deliveries', '/purchasing'])('refuses a member at %s, with every tab still to choose', async (path) => {
+    const { calls } = at(path, {});
+    await heading();
+    expect(await screen.findByRole('heading', { name: 'No access' }, slow)).toBeTruthy();
+    expect(selected()).toEqual([]);
+    expect(calls.some((c) => ['/deliveries', '/delivery-lines', '/purchase-queue'].includes(c.path))).toBe(false);
+  });
+
+  it.each([['a purchaser', { isPurchaser: true }, true], ['a member', {}, false]])('links %s from the vendor orders to the rates: %#', async (_who, roles, linked) => {
+    at('/vendor-orders', roles);
+    await heading();
+    await screen.findByText('No vendor orders yet', {}, slow);
+    expect(screen.queryByRole('link', { name: 'Reference rates' })?.getAttribute('href') ?? null).toBe(linked ? '/admin/reference-rates' : null);
   });
 });
 

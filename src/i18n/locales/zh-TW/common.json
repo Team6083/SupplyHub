@@ -5,11 +5,8 @@
   "nav": {
     "parts": "零件",
     "companies": "公司",
-    "batches": "採購申請",
     "admin": "管理",
     "purchasing": "採購",
-    "receiving": "點收",
-    "vendors": "廠商",
     "rates": "參考匯率",
     "roleMappings": "角色對應"
   },

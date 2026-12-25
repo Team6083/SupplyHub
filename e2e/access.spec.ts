@@ -61,7 +61,7 @@ test('a user with only catalog access has no purchasing pages, and nothing but /
   await page.goto('/');
   await expect(page).toHaveURL('/parts');
   await expect(navLinks(page)).toHaveText(['Parts', 'Companies']);
-  for (const path of ['/batches', '/receiving', '/deliveries/new', '/admin/vendors']) {
+  for (const path of ['/batches', '/receiving', '/deliveries/new', '/admin/reference-rates']) {
     await page.goto(path);
     await expect(page.getByRole('heading', { name: 'No access to purchasing' })).toBeVisible();
   }
@@ -69,21 +69,24 @@ test('a user with only catalog access has no purchasing pages, and nothing but /
   await context.close();
 });
 
-test('a user with only purchasing access has the home page and batches, and no catalog pages', async ({ browser }) => {
+test('a user with only purchasing access has the home page and purchasing, and no catalog pages', async ({ browser }) => {
   const { context, page } = await openAs(browser, 'alice');
   await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible();
-  await expect(navLinks(page)).toHaveText(['Batches']);
+  await expect(navLinks(page)).toHaveText(['Purchasing']);
   await page.goto('/parts');
   await expect(page.getByRole('heading', { name: 'No access to the part catalog' })).toBeVisible();
   await page.goto('/batches');
-  await expect(page.getByRole('heading', { name: 'Batches', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Purchasing', level: 1 })).toBeVisible();
+  await expect(page.getByRole('tab')).toHaveText(['Batches', 'Vendor orders']);
   await context.close();
 });
 
-test('a purchaser who also uses the catalog has six flat navigation entries', async ({ browser }) => {
+test('a purchaser who also uses the catalog has three flat navigation entries', async ({ browser }) => {
   const { context, page } = await openAs(browser, 'pat');
   await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible();
-  await expect(navLinks(page)).toHaveText(['Parts', 'Companies', 'Batches', 'Purchasing', 'Receiving', 'Admin']);
+  await expect(navLinks(page)).toHaveText(['Parts', 'Companies', 'Purchasing']);
+  await navLinks(page).getByText('Purchasing').click();
+  await expect(page.getByRole('tab')).toHaveText(['Batches', 'To purchase', 'Vendor orders', 'Receiving']);
   await context.close();
 });
 
@@ -98,7 +101,7 @@ test('a user without a purchasing role keeps the app, gets no user record there 
 
   await expect(page.getByRole('heading', { name: 'No access to purchasing' })).toBeVisible();
   await expect(page.getByRole('banner')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Batches', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Purchasing', level: 1, exact: true })).toHaveCount(0);
 
   // A system admin cannot find her in the user search.
   const admin = await openAs(browser, 'sysadmin');

@@ -120,7 +120,10 @@ test('a team admin creates a draft batch and adds an item on a phone', async ({ 
   await expect(page).toHaveURL(`/teams/${slug}`);
 
   await page.getByRole('button', { name: 'Open menu' }).click();
-  await page.getByRole('dialog').getByRole('link', { name: 'Batches' }).click();
+  await page.getByRole('dialog').getByRole('link', { name: 'Purchasing' }).click();
+  await expect(page.getByRole('tab', { name: 'Batches', selected: true })).toBeVisible();
+  // The section's tabs scroll by themselves; the page does not.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await page.getByRole('button', { name: 'New batch' }).click();
   const dialog = page.getByRole('dialog', { name: 'New batch' });
   await dialog.getByLabel('Team').selectOption({ label: teamName });
