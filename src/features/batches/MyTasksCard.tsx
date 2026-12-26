@@ -9,10 +9,8 @@ import { ErrorAlert } from '../../components/ErrorAlert';
 import { ListSkeleton } from '../../components/PageStates';
 import { RouteAnchor } from '../../components/RouteLinks';
 import { paths } from '../../paths';
+import { batchLabel } from '../labels';
 import { StatusBadge } from '../../components/StatusBadge';
-
-/** `#<number> <title>`, or just the title for a proposal draft, which has no number yet. */
-const batchLabel = (b: Batch) => (b.number === null ? b.title : `#${b.number} ${b.title}`);
 
 interface Task {
   key: string;

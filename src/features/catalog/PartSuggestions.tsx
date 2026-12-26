@@ -36,6 +36,9 @@ function SearchStatus({ loading, error, none }: { loading: boolean; error: boole
   return <Text role="status" textStyle="sm" color={error ? 'fg.warning' : 'fg.muted'}>{text}</Text>;
 }
 
+/** What tells parts with alike names apart: who makes it under which number, else its description. */
+export const partDetail = (p: PartListItem) => (p.manufacturerParts ?? []).map((m) => `${m.mpn} (${m.company.name})`).join(', ') || p.description;
+
 const join = (...values: (string | null | undefined | false)[]) => values.filter(Boolean).join(' · ');
 
 /** Parts matching `query`; then, for a part with several supplier parts, those to choose from. */
@@ -47,10 +50,9 @@ export function PartSuggestions({ query, pick }: { query: string; pick: ReturnTy
     const pack = packSize(o.supplierPart, unit);
     return join(o.supplierPart.sku ?? t('partSearch.noSku'), pack && t('partSearch.pack', { size: pack }));
   };
-  const detail = (p: PartListItem) => (p.manufacturerParts ?? []).map((m) => `${m.mpn} (${m.company.name})`).join(', ') || p.description;
   return (
     <Stack gap="1">
-      <OptionList label={t('partSearch.parts')} options={parts.map((p) => ({ key: p.id, title: p.name, detail: detail(p), onSelect: () => void pick.choose(p, term) }))} />
+      <OptionList label={t('partSearch.parts')} options={parts.map((p) => ({ key: p.id, title: p.name, detail: partDetail(p), onSelect: () => void pick.choose(p, term) }))} />
       <SearchStatus loading={loading || choice.status === 'loading'} error={error || choice.status === 'error'} none={none} />
       {choice.status === 'choose' && (
         <>

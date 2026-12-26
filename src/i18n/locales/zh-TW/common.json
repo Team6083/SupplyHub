@@ -10,6 +10,11 @@
     "rates": "參考匯率",
     "roleMappings": "角色對應"
   },
+  "search": {
+    "title": "搜尋",
+    "box": "搜尋全部",
+    "showAll": "顯示全部"
+  },
   "language": {
     "en": "English",
     "zh-TW": "繁體中文"

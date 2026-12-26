@@ -10,6 +10,11 @@
     "rates": "Reference rates",
     "roleMappings": "Role mappings"
   },
+  "search": {
+    "title": "Search",
+    "box": "Search everything",
+    "showAll": "Show all"
+  },
   "language": {
     "en": "English",
     "zh-TW": "繁體中文"

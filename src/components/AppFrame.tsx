@@ -1,7 +1,8 @@
+import { IconButton } from '@chakra-ui/react';
 import { AccountMenu, AppCommitProvider, AppShell, BuildInfo, LanguageMenu, SignOutMenuItem, useFrontendOutdated, type NavItem, type NavLink } from '@team6083/ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LuBuilding, LuPackage, LuShieldCheck, LuShoppingCart } from 'react-icons/lu';
+import { LuBuilding, LuPackage, LuSearch, LuShieldCheck, LuShoppingCart } from 'react-icons/lu';
 import { Link, useLocation } from 'react-router';
 import { useSession } from '../auth/AuthGate';
 import { useBackendBuilds } from '../api/builds';
@@ -9,6 +10,9 @@ import { useRuntimeConfig, withBase } from '../config';
 import { useAllBackendAccess, type NavService } from '../auth/useAccess';
 import { usePurchasingRoles, type PurchasingRoles } from '../auth/usePurchasingRoles';
 import { SUPPORTED_LANGUAGES, type Language } from '../i18n';
+import { PageSearchContext } from '../features/search/pageSearch';
+import { SearchDialog } from '../features/search/SearchDialog';
+import { useSearchLauncher } from '../features/search/useSearchLauncher';
 import { useChangeLanguage } from '../i18n/useLanguage';
 import { paths } from '../paths';
 
@@ -64,6 +68,9 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const roles = usePurchasingRoles();
   const { change } = useChangeLanguage();
   const { pathname } = useLocation();
+  // Someone every backend denies has nothing to search.
+  const searchable = access.partbook.status !== 'denied' || access.procurementHub.status !== 'denied';
+  const search = useSearchLauncher(searchable);
   const commit = __APP_COMMIT__ === 'unknown' ? null : __APP_COMMIT__;
   // A newer deployment of this front end only; never compared with a backend and never blocks writes.
   const frontendOutdated = useFrontendOutdated({ buildCommit: __APP_COMMIT__, url: withBase('/version.json') });
@@ -88,6 +95,11 @@ export function AppFrame({ children }: { children: ReactNode }) {
         orgName={orgName}
         nav={nav}
         renderLink={renderLink}
+        actions={searchable && (
+          <IconButton size="sm" variant="ghost" aria-label={t('search.title')} onClick={search.launch}>
+            <LuSearch />
+          </IconButton>
+        )}
         account={
           <AccountMenu name={name} image={user.profile.picture} detail={user.profile.email}>
             <LanguageMenu languages={languages} value={i18n.resolvedLanguage ?? 'en'} onChange={(lang) => change(lang as Language)} />
@@ -96,8 +108,9 @@ export function AppFrame({ children }: { children: ReactNode }) {
         }
         buildInfo={<BuildInfo name={t('app.name')} commit={commit} builtAt={__APP_BUILT_AT__} components={components} />}
       >
-        {children}
+        <PageSearchContext.Provider value={search.pageBox}>{children}</PageSearchContext.Provider>
       </AppShell>
+      <SearchDialog open={search.open} onClose={search.close} />
     </AppCommitProvider>
   );
 }

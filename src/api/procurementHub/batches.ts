@@ -30,10 +30,11 @@ export interface BatchFilters {
 
 
 /** One page of GET /batches: the one after `cursor`, the first without it. */
-export function useBatchPage(filters: BatchFilters, cursor: string | undefined) {
+export function useBatchPage(filters: BatchFilters, cursor: string | undefined, enabled = true) {
   const api = useHubApi();
   return useQuery({
     queryKey: keys.batches({ ...filters, page: cursor ?? '' }),
+    enabled,
     queryFn: ({ signal }) =>
       api.get<Page<Batch>>('/batches', {
         query: { teamId: filters.teamId || undefined, status: filters.status || undefined, q: filters.q?.trim() || undefined, cursor, limit: PAGE_SIZE },

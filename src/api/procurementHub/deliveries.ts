@@ -18,10 +18,11 @@ export interface DeliveryFilters {
 }
 
 /** One page of GET /deliveries, newest first. */
-export function useDeliveryList(filters: DeliveryFilters, cursor?: string) {
+export function useDeliveryList(filters: DeliveryFilters, cursor?: string, enabled = true) {
   const api = useHubApi();
   return useQuery({
     queryKey: keys.deliveries({ ...filters, cursor }),
+    enabled,
     queryFn: ({ signal }) =>
       api.get<Page<DeliverySummary>>('/deliveries', {
         query: { voided: filters.voided, from: filters.from || undefined, to: filters.to || undefined, q: filters.q?.trim() || undefined, cursor, limit: PAGE_SIZE },
