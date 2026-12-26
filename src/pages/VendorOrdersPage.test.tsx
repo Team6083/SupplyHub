@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { RouterProvider, createMemoryRouter } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import i18n from '../i18n';
@@ -31,5 +31,51 @@ describe('vendor order list pages', () => {
     fireEvent.change(screen.getByPlaceholderText(/Search by VO number/), { target: { value: 'x' } });
     await waitFor(() => expect(router.state.location.search).toBe('?status=draft&q=x'));
     await waitFor(() => expect(calls.filter((c) => c.path === '/vendor-orders').at(-1)!.query.get('cursor')).toBeNull());
+  });
+});
+
+const vendor = (id: string, name: string, defaultCurrency: string) => ({ id, name, defaultCurrency, active: true, version: 1 });
+
+function open(isPurchaser: boolean) {
+  const router = createMemoryRouter(
+    [{ path: '/vendor-orders', element: <VendorOrdersPage /> }, { path: '/vendor-orders/:id', element: <p>opened order</p> }],
+    { initialEntries: ['/vendor-orders'] },
+  );
+  const r = renderWithHub(<RouterProvider router={router} />, {
+    'GET /meta': { baseCurrency: 'TWD', supportedCurrencies: ['TWD', 'USD'] },
+    'GET /me': me({ isPurchaser }),
+    'GET /teams': { items: [], nextCursor: null },
+    'GET /vendors': { items: [vendor('v1', 'Acme', 'TWD'), vendor('v2', 'Beta', 'USD')], nextCursor: null },
+    'GET /vendor-orders': { items: [order(1)], nextCursor: null },
+    'POST /vendor-orders': order(9),
+  });
+  return { router, ...r };
+}
+
+describe('creating a vendor order', () => {
+  it('is not offered to those who are not purchasers', async () => {
+    open(false);
+    await screen.findByRole('link', { name: 'VO-1' });
+    expect(screen.queryByRole('button', { name: 'New order' })).toBeNull();
+  });
+
+  it.each([
+    ['', { vendorId: 'v1' }],
+    ['USD', { vendorId: 'v1', currency: 'USD' }],
+  ])('sends the vendor and the currency "%s", then opens the order', async (currency, body) => {
+    const { router, calls } = open(true);
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'New order' })); });
+    const dialog = await screen.findByRole('dialog');
+    const create = within(dialog).getByRole('button', { name: 'Create order' }) as HTMLButtonElement;
+    expect(create.disabled).toBe(true);
+    await within(dialog).findByRole('option', { name: 'Acme' });
+    await within(dialog).findByRole('option', { name: 'USD' });
+    fireEvent.change(within(dialog).getByLabelText(/^Vendor/), { target: { value: 'v1' } });
+    if (currency) fireEvent.change(within(dialog).getByLabelText('Currency'), { target: { value: currency } });
+    await act(async () => { fireEvent.click(create); });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/vendor-orders/o9'));
+    const post = calls.find((c) => c.method === 'POST')!;
+    expect(post.body).toEqual(body);
+    expect(post.headers['if-match']).toBeUndefined();
   });
 });

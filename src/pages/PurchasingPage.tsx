@@ -1,4 +1,4 @@
-import { Badge, Button, Dialog, HStack, Link, Stack, Text } from '@chakra-ui/react';
+import { Button, Dialog, Stack, Text } from '@chakra-ui/react';
 import { DataTable, EmptyState, SelectionBar, toaster, type DataColumn, type RowAction } from '@team6083/ui';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,22 +10,15 @@ import { itemKey } from '../api/procurementHub/recordKeys';
 import { useLoadLatest, useUnlockOnLeave } from '../api/useLoadLatest';
 import { isVersionConflict, unlockConflict } from '../api/versioned';
 import { ErrorAlert } from '../components/ErrorAlert';
-import { ProductLinkIcon } from '../components/ProductLinkIcon';
 import { ListSkeleton } from '../components/PageStates';
 import { ReasonModal } from '../components/ReasonModal';
 import { RouteAnchor } from '../components/RouteLinks';
 import { AppDialog } from '../components/ui/dialog';
-import { formatMoney } from '../features/money';
+import { QueueEstimate, QueueGroupLabel, QueueItemName } from '../features/orders/QueueCells';
 import { SendToOrderModal } from '../features/orders/SendToOrderModal';
 import { VendorOrderView } from '../features/orders/VendorOrderView';
-import { lineTotal } from '../features/batches/estimates';
-import { safeHttpUrl } from '../features/batches/itemForm';
-import { PriorityBadge } from '../features/batches/PriorityBadge';
-import { NeededBy } from '../features/batches/NeededBy';
-import { byNeededDate, neededState } from '../features/batches/neededDate';
-import { format } from '../features/batches/decimal';
+import { byNeededDate } from '../features/batches/neededDate';
 import { paths } from '../paths';
-import { StatusBadge } from '../components/StatusBadge';
 
 /** Whether skipping the item stops buying what is left (something is already planned or ordered) rather than marking it unpurchasable. */
 const skipsRemaining = (i: QueueItem) => i.orderedQuantity > 0 || i.plannedQuantity > 0;
@@ -36,7 +29,7 @@ const groupKey = (i: QueueItem) => i.vendorId ?? '';
  * create or extend a draft order, then fill the unit prices and place it in the dialog that opens, without leaving the page.
  */
 export function PurchasingPage() {
-  const { t, i18n } = useTranslation('purchasing');
+  const { t } = useTranslation('purchasing');
   // The route lets only purchasers in (RoleGuard), so the queue request never ends in a 403.
   const queue = useQueue();
   const [picked, setPicked] = useState<string[]>([]);
@@ -85,25 +78,7 @@ export function PurchasingPage() {
   const selectedGroup = oneVendor ? groupOf([...keys][0] ?? '') : undefined;
 
   const columns: DataColumn<QueueItem>[] = [
-    {
-      key: 'name', header: t('queue.item'), priority: 'primary',
-      cell: (i) => (
-        <Stack gap="0">
-          <HStack as="span" gap="1.5">
-            {safeHttpUrl(i.productUrl)
-              ? <Link href={safeHttpUrl(i.productUrl)} target="_blank" rel="noopener noreferrer" color="fg" textUnderlineOffset="3px">{`#${i.seqNo} ${i.name}`}</Link>
-              : `#${i.seqNo} ${i.name}`}
-            <ProductLinkIcon url={i.productUrl} />
-            <PriorityBadge priority={i.priority} label={t(`teams:priority.default.${i.priority}`)} />
-          </HStack>
-          {i.sku && <Text textStyle="xs" color="fg.muted">{i.sku}</Text>}
-          {/* Everything in the queue still has something to buy, so a date is never moot here. */}
-          {i.neededBy && <NeededBy date={i.neededBy} state={neededState(i.neededBy)} />}
-          {/* Items grouped under "other" keep the vendor their requester typed. */}
-          {!i.vendorId && i.vendorName && <Text textStyle="xs" color="fg.muted">{i.vendorName}</Text>}
-        </Stack>
-      ),
-    },
+    { key: 'name', header: t('queue.item'), priority: 'primary', cell: (i) => <QueueItemName item={i} /> },
     { key: 'approver', header: t('queue.approver'), priority: 'secondary', cell: (i) => i.approver?.displayName ?? null },
     { key: 'team', header: t('line.team'), priority: 'secondary', cell: (i) => i.teamName },
     { key: 'batch', header: t('queue.batch'), priority: 'secondary', cell: (i) => <RouteAnchor to={paths.batch(i.batchId)}>{`#${i.batchNumber} ${i.batchTitle}`}</RouteAnchor> },
@@ -113,10 +88,7 @@ export function PurchasingPage() {
       key: 'planned', header: t('queue.inOrders'), numeric: true,
       cell: (i) => (i.plannedQuantity > 0 ? t('queue.inOrdersValue', { draft: i.draftQuantity, placed: i.orderedQuantity }) : null),
     },
-    {
-      key: 'estimate', header: t('queue.estimate'), numeric: true,
-      cell: (i) => formatMoney(format(lineTotal({ quantity: i.toPurchaseQuantity, estimatedUnitPrice: i.estimatedUnitPrice })), i.estimatedUnitPrice.currency, i18n.language),
-    },
+    { key: 'estimate', header: t('queue.estimate'), numeric: true, cell: (i) => <QueueEstimate item={i} /> },
   ];
   const rowActions = (i: QueueItem): RowAction[] => {
     const out: RowAction[] = [{
@@ -141,14 +113,7 @@ export function PurchasingPage() {
           groupBy={groupKey}
           groupLabel={(key) => {
             const g = groupOf(key);
-            return (
-              <HStack gap="2" wrap="wrap">
-                <Text fontWeight="semibold">{g?.vendorName || t('queue.other')}</Text>
-                {g?.inactive && <Badge variant="outline">{t('queue.vendorInactive')}</Badge>}
-                <Badge variant="subtle">{t('queue.itemCount', { count: g?.items.length ?? 0 })}</Badge>
-                {(g?.teamIds.length ?? 0) > 1 && <StatusBadge tone="attention">{t('queue.mergeBadge', { count: g?.teamIds.length })}</StatusBadge>}
-              </HStack>
-            );
+            return <QueueGroupLabel group={g} count={g?.items.length ?? 0} />;
           }}
           selection={{ selected: picked, onChange: setPicked }}
           rowActions={rowActions}

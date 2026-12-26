@@ -4,7 +4,7 @@ import { Alert, Badge, Button, Card, CloseButton, HStack, SimpleGrid, Stack, Tex
 import { FactList, TitleBar } from '@team6083/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LuBan, LuCircleCheck, LuPlus, LuUndo2 } from 'react-icons/lu';
+import { LuBan, LuCircleCheck, LuPlus, LuShoppingCart, LuUndo2 } from 'react-icons/lu';
 import { useDeliveriesOfOrder } from '../../api/procurementHub/deliveries';
 import { useMe } from '../../api/procurementHub/me';
 import { usePurchasingRoles } from '../../auth/usePurchasingRoles';
@@ -19,6 +19,7 @@ import { useVendors } from '../../api/procurementHub/vendors';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { ReasonModal } from '../../components/ReasonModal';
 import { shortDate, shortDay } from '../dates';
+import { AddItemsModal } from './AddItemsModal';
 import { Breakdown } from './Breakdown';
 import { CostEntriesTable } from './CostEntriesTable';
 import { CloseLineModal } from './CloseLineModal';
@@ -52,6 +53,7 @@ export function VendorOrderView({ id, embedded = false }: { id: string; embedded
   const del = useDeleteLine(id);
   const reopen = useReopenLine(id);
   const [lineForm, setLineForm] = useState<VendorOrderLine | 'new' | null>(null);
+  const [addingItems, setAddingItems] = useState(false);
   // What the dialogs act on, each with the order version the user saw when asking (Load latest replaces it).
   const [closing, setClosing] = useState<{ line: VendorOrderLine; version: number } | null>(null);
   const [reopening, setReopening] = useState<{ line: VendorOrderLine; version: number } | null>(null);
@@ -170,7 +172,12 @@ export function VendorOrderView({ id, embedded = false }: { id: string; embedded
       </Stack>
 
       <Stack gap="2">
-        <TitleBar level={h === 'h3' ? 4 : 2} title={t('line.title')} after={<Badge>{order.lines.length}</Badge>} end={canWrite && draft && <Button size="sm" variant="outline" onClick={() => setLineForm('new')}><LuPlus />{t('line.add')}</Button>} />
+        <TitleBar level={h === 'h3' ? 4 : 2} title={t('line.title')} after={<Badge>{order.lines.length}</Badge>} end={canWrite && draft && (
+          <HStack wrap="wrap" justify="flex-end" gap="2">
+            <Button size="sm" variant="outline" onClick={() => setAddingItems(true)}><LuShoppingCart />{t('addItems.title')}</Button>
+            <Button size="sm" variant="outline" onClick={() => setLineForm('new')}><LuPlus />{t('line.add')}</Button>
+          </HStack>
+        )} />
         <LinesTable
           order={order} baseCurrency={baseCurrency} teamName={teamName} canWrite={canWrite} prices={prices}
           onEdit={setLineForm} onRemove={(l) => { del.reset(); setRemoving({ line: l, version: order.version }); }} onClose={(l) => setClosing({ line: l, version: order.version })} onReopen={(l) => { reopen.reset(); setReopening({ line: l, version: order.version }); }}
@@ -197,6 +204,7 @@ export function VendorOrderView({ id, embedded = false }: { id: string; embedded
       </Stack>
 
       <LineFormModal order={order} teams={teams} line={lineForm && lineForm !== 'new' ? lineForm : null} open={lineForm !== null} onClose={() => setLineForm(null)} />
+      <AddItemsModal order={order} open={addingItems} onClose={() => setAddingItems(false)} />
       <CloseLineModal orderId={order.id} version={closing?.version ?? order.version} line={closing?.line ?? null} baseDigits={baseDigits} onClose={() => setClosing(null)} />
       <ReasonModal reasonLabel={t('common:undo.reason')}
         open={!!reopening} title={t('close.reopen')} body={t('close.reopenHelp')} confirmLabel={t('close.reopen')}

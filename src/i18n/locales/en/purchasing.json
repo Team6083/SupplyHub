@@ -205,7 +205,8 @@
     "empty": "No vendor orders yet",
     "owners": "Owners",
     "owner": "Owner",
-    "ownerMine": "Mine"
+    "ownerMine": "Mine",
+    "new": "New order"
   },
   "queue": {
     "gone": "This item is no longer waiting to be bought.",
@@ -374,5 +375,17 @@
       "provisional": "Amounts provisional",
       "final": "Amounts final"
     }
+  },
+  "create": {
+    "title": "New vendor order"
+  },
+  "addItems": {
+    "title": "Add items to purchase",
+    "search": "Search name, SKU, vendor, team or batch",
+    "noMatch": "No items match the search",
+    "otherVendor": "Some selected items are listed under another vendor. They will be added to this order for {{vendor}}.",
+    "notDraft": "This order is no longer a draft, so items cannot be added.",
+    "submit_one": "Add {{count}} item",
+    "submit_other": "Add {{count}} items"
   }
 }

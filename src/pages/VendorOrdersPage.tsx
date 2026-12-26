@@ -1,11 +1,11 @@
 import { orderLabel } from '../features/labels';
-import { Badge, HStack, Stack, Switch } from '@chakra-ui/react';
+import { Badge, Button, HStack, Stack, Switch } from '@chakra-ui/react';
 import { PersonAvatar } from '../components/PersonAvatar';
 import { DataTable, EmptyState, FilterBar, type DataColumn } from '@team6083/ui';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { LuShoppingCart } from 'react-icons/lu';
+import { LuPlus, LuShoppingCart } from 'react-icons/lu';
 import { useTeams } from '../api/procurementHub/teams';
 import type { VendorOrderSummary } from '../api/procurementHub/types';
 import { useVendorOrderPage, type OrderFilters } from '../api/procurementHub/vendorOrders';
@@ -18,6 +18,7 @@ import { RouteAnchor } from '../components/RouteLinks';
 import { useBaseCurrency } from '../api/procurementHub/meta';
 import { shortDate } from '../features/dates';
 import { formatMoney } from '../features/money';
+import { CreateOrderModal } from '../features/orders/CreateOrderModal';
 import { isEndedOrder } from '../features/orders/ended';
 import { OrderProgressBadges, OrderStatusBadge, ProvisionalTip } from '../features/orders/StatusBadges';
 import { paths } from '../paths';
@@ -35,6 +36,7 @@ export function VendorOrdersPage() {
   // Purchasers have no Admin entry: this is their way to the rates their orders are converted with.
   const { isPurchaser } = usePurchasingRoles();
   const [search, setSearch] = useSearchParams();
+  const [creating, setCreating] = useState(false);
   const filters: OrderFilters = Object.fromEntries(FILTERS.map((k) => [k, search.get(k) || undefined]));
   const q = search.get('q') ?? '';
   const showEnded = search.get('ended') === '1';
@@ -89,7 +91,12 @@ export function VendorOrdersPage() {
 
   return (
     <Stack gap="4">
-      {isPurchaser && <RouteAnchor to={paths.referenceRates} alignSelf="flex-end" textStyle="sm">{t('common:nav.rates')}</RouteAnchor>}
+      {isPurchaser && (
+        <HStack justify="flex-end" wrap="wrap" gap="4">
+          <RouteAnchor to={paths.referenceRates} textStyle="sm">{t('common:nav.rates')}</RouteAnchor>
+          <Button size="sm" onClick={() => setCreating(true)}><LuPlus />{t('list.new')}</Button>
+        </HStack>
+      )}
       <FilterBar
         mb="0" search={{ value: text, onChange: setText, placeholder: t('list.search') }} activeCount={activeCount}
         onClear={() => update({ ...Object.fromEntries(FILTERS.map((k) => [k, ''])), ended: '' })}
@@ -120,6 +127,7 @@ export function VendorOrdersPage() {
         onPrevious={() => setSearch(withCursors(search, cursors.slice(0, -1)))}
         onNext={() => nextCursor && setSearch(withCursors(search, [...cursors, nextCursor]))}
       />
+      <CreateOrderModal open={creating} onClose={() => setCreating(false)} />
     </Stack>
   );
 }

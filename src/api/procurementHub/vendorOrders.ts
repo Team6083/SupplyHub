@@ -193,10 +193,10 @@ export const useReopenLine = (orderId: string) =>
     api.post<VendorOrder>(`/vendor-order-lines/${line.id}/reopen`, { reason }, { headers }),
   );
 
-/** POST /vendor-orders: a draft for a vendor, with one line per item. */
+/** POST /vendor-orders: a draft for a vendor, with one line per item given. */
 export function useCreateOrder() {
   const api = useHubApi();
-  return useHubMutation<{ vendorId: string; currency?: string; itemIds: string[]; ownerIds?: string[] }, VendorOrder>({
+  return useHubMutation<{ vendorId: string; currency?: string; itemIds?: string[]; ownerIds?: string[] }, VendorOrder>({
     mutationFn: (body) => api.post<VendorOrder>('/vendor-orders', body),
   });
 }
