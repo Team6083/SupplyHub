@@ -15,6 +15,7 @@ import { FilterSelect } from '../components/FilterSelect';
 import { ErrorAlert } from '../components/ErrorAlert';
 import { ListSkeleton } from '../components/PageStates';
 import { RouteAnchor } from '../components/RouteLinks';
+import { SectionActions } from '../components/SectionLayout';
 import { useBaseCurrency } from '../api/procurementHub/meta';
 import { shortDate } from '../features/dates';
 import { formatMoney } from '../features/money';
@@ -92,10 +93,10 @@ export function VendorOrdersPage() {
   return (
     <Stack gap="4">
       {isPurchaser && (
-        <HStack justify="flex-end" wrap="wrap" gap="4">
-          <RouteAnchor to={paths.referenceRates} textStyle="sm">{t('common:nav.rates')}</RouteAnchor>
+        <SectionActions>
+          <RouteAnchor to={paths.referenceRates} textStyle="sm" me="2">{t('common:nav.rates')}</RouteAnchor>
           <Button size="sm" onClick={() => setCreating(true)}><LuPlus />{t('list.new')}</Button>
-        </HStack>
+        </SectionActions>
       )}
       <FilterBar
         mb="0" search={{ value: text, onChange: setText, placeholder: t('list.search') }} activeCount={activeCount}

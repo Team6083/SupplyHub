@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { RouterProvider, createMemoryRouter } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { SectionLayout } from '../components/SectionLayout';
 import i18n from '../i18n';
 import { me, renderWithHub } from '../test/fakeApi';
 import { VendorOrdersPage } from './VendorOrdersPage';
@@ -38,7 +39,7 @@ const vendor = (id: string, name: string, defaultCurrency: string) => ({ id, nam
 
 function open(isPurchaser: boolean) {
   const router = createMemoryRouter(
-    [{ path: '/vendor-orders', element: <VendorOrdersPage /> }, { path: '/vendor-orders/:id', element: <p>opened order</p> }],
+    [{ path: '/vendor-orders', element: <SectionLayout title="Purchasing" tabs={[]}><VendorOrdersPage /></SectionLayout> }, { path: '/vendor-orders/:id', element: <p>opened order</p> }],
     { initialEntries: ['/vendor-orders'] },
   );
   const r = renderWithHub(<RouterProvider router={router} />, {
