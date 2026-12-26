@@ -83,7 +83,8 @@ describe('the search elsewhere', { timeout: 20_000 }, () => {
     expect(calls.some((c) => c.service === 'procurementHub')).toBe(false);
     await act(async () => void fireEvent.click(part));
     expect(router.state.location.pathname).toBe('/parts/p1');
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Search' })).toBeNull());
+    // jsdom never ends the closing animation, so the closed dialog stays in the DOM.
+    await waitFor(() => expect(dialog.getAttribute('data-state')).toBe('closed'));
   });
 
   it('opens with Ctrl+K, but not from / in an input or over another dialog', async () => {
