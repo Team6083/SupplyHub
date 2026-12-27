@@ -18,9 +18,9 @@ export function useItemFilters(batch: Batch, caller: Caller, items: Item[]) {
   const [search, setSearch] = useState('');
   const [chosen, setChosen] = useState<{ key: string; value: string[] } | null>(null);
 
-  // The status filter starts where this caller works (pending for approvers (with items returned to them), approved-and-still-to-purchase for purchasers); once
+  // The status filter starts where this caller works (pending for approvers, approved-and-still-to-purchase for purchasers); once
   // chosen it sticks until the batch changes status, then the default for the new status applies again.
-  const defaultStatus = canReview(batch, caller) ? ['pending', 'returned'] : caller.isPurchaser && inPurchasing(batch) ? [TO_PURCHASE] : [];
+  const defaultStatus = canReview(batch, caller) ? ['pending'] : caller.isPurchaser && inPurchasing(batch) ? [TO_PURCHASE] : [];
   const chosenKey = `${batch.status}:${defaultStatus.join(',')}`;
   const availableStatuses = [
     ...(items.some((i) => i.status === 'approved' && (i.toPurchaseQuantity ?? 0) > 0) ? [TO_PURCHASE] : []),

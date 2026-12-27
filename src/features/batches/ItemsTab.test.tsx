@@ -91,12 +91,18 @@ const showReview = (c = caller(), routes = {}) =>
   renderWithHub(<ItemsTab batch={reviewing} team={team()} caller={c} items={reviewItems} nameOf={() => 'Alice'} defaultSubgroupId="g1" />, routes);
 
 describe('ItemsTab review workspace', () => {
-  it('defaults a reviewer to pending and returned items and lets single statuses be unchecked', async () => {
+  it('leaves returned items out of the default of a reviewer, and lets them be added', async () => {
     showReview();
-    expect((await statusChecks()).checked()).toEqual(['Pending', 'Returned']);
-    expect(rowWith('Gear')).toBeTruthy();
-    expect(screen.getAllByRole('checkbox', { name: 'Select row' })).toHaveLength(3);
+    expect(screen.getAllByRole('checkbox', { name: 'Select row' })).toHaveLength(2);
+    expect(screen.queryByText('Gear')).toBeNull();
     await (await statusChecks()).toggle('Returned');
+    expect(screen.getAllByRole('checkbox', { name: 'Select row' })).toHaveLength(3);
+    expect(rowWith('Gear')).toBeTruthy();
+  });
+
+  it('shows a reviewer every item when none is pending', async () => {
+    renderWithHub(<ItemsTab batch={reviewing} team={team()} caller={caller()} items={reviewItems.slice(2)} nameOf={() => 'Alice'} defaultSubgroupId="g1" />, {});
+    expect((await statusChecks()).checked()).toEqual([]);
     expect(screen.getAllByRole('checkbox', { name: 'Select row' })).toHaveLength(2);
   });
 
@@ -104,8 +110,8 @@ describe('ItemsTab review workspace', () => {
     showReview();
     // The preset status shows as a set filter, so the list never looks complete.
     expect(screen.getByRole('button', { name: /^Filter\s*1$/ })).toBeTruthy();
-    expect((await statusChecks()).checked()).toEqual(['Pending', 'Returned']);
-    expect(screen.getAllByRole('checkbox', { name: 'Select row' })).toHaveLength(3);
+    expect((await statusChecks()).checked()).toEqual(['Pending']);
+    expect(screen.getAllByRole('checkbox', { name: 'Select row' })).toHaveLength(2);
     await showAllStatuses();
     expect(screen.getAllByRole('checkbox', { name: 'Select row' })).toHaveLength(4);
   });
