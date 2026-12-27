@@ -1,6 +1,6 @@
 import { Box, Center, HStack, Image } from '@chakra-ui/react';
 import { useState, type ReactNode } from 'react';
-import { LuImageOff } from 'react-icons/lu';
+import { LuImageOff, LuPackage } from 'react-icons/lu';
 import { safeHttpUrl } from '../../lib/safeHttpUrl';
 
 /** A part's images, its own or the effective ones. The older API has none. */
@@ -16,7 +16,7 @@ export function imageSrc(images: Images): string | undefined {
 export const hasImages = (images: readonly Images[]) => images.some((i) => imageSrc(i) !== undefined);
 
 /**
- * A part's image in a square box of a fixed size, uncropped; empty without one. An empty `alt` is for beside the part's
+ * A part's image in a square box of a fixed size, uncropped; a part icon without one. An empty `alt` is for beside the part's
  * name, where the picture is decorative.
  */
 export function PartImage({ images, size, alt = '' }: { images: Images; size: string; alt?: string }) {
@@ -25,7 +25,8 @@ export function PartImage({ images, size, alt = '' }: { images: Images; size: st
   return (
     <Center data-part-image boxSize={size} flexShrink="0" rounded="md" overflow="hidden" bg={src ? 'gray.100' : 'bg.muted'}>
       {/* Keyed: another URL is tried again after one that failed. */}
-      {src && <Picture key={src} src={src} alt={alt} />}
+      {/* An empty box would look like an image still loading. */}
+      {src ? <Picture key={src} src={src} alt={alt} /> : <Box as="span" display="inline-flex" color="fg.subtle" fontSize="xl" aria-hidden><LuPackage /></Box>}
     </Center>
   );
 }
