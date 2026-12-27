@@ -22,7 +22,7 @@ const INPUTS: Partial<Record<keyof LineValues, Field>> = { name: 'name', sku: 's
 
 /**
  * Fills a new line from a supplier part of the parts catalog, by the rule of `catalog/fillRule`: name and SKU from the
- * part, the store's name for it and the unit price from the product lookup, the price only in the order's currency.
+ * part, then what the product lookup finds, the price only in the order's currency.
  */
 export function useLinePartFill(form: UseFormReturn<LineValues>, currency: string) {
   const api = useHubApi();

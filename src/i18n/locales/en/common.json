@@ -119,6 +119,8 @@
     "store": "Store: {{value}}",
     "use": "Use",
     "useLabel": "Use {{value}} for {{field}}",
+    "undo": "Undo",
+    "undoLabel": "Undo {{field}}: {{value}}",
     "fields": {
       "name": "Name",
       "vendor": "Vendor",

@@ -71,7 +71,11 @@ export function useFieldFill<T extends FieldValues>({ form, inputs, read, write,
       touched.current = initial();
       commit({}, {});
     },
-    offer: (field: Field) => offerFor(field, read()[field], state.sources),
+    offer: (field: Field) => {
+      const offer = offerFor(field, read()[field], state.sources);
+      // The catalog's value, where the store's has taken its place.
+      return offer && { ...offer, undo: offer.source === 'catalog' && state.origins[field]?.by === 'store' };
+    },
     storeFields: storeFilled(read(), state.origins),
     has: (source: Source) => Object.values(state.origins).some((o) => o?.by === source),
   };

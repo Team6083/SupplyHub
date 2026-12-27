@@ -86,8 +86,8 @@ describe('LineFormModal parts catalog', () => {
     ? { ...price('TWD'), sku: 'A-100', name: 'Store M3' }
     : { ...price('TWD'), sku: 'A-200' });
 
-  const changeBack = () => screen.queryByRole('button', { name: 'Use M3 screw for Name' });
-  const nameOffer = () => screen.queryByRole('button', { name: /for Name$/ });
+  const changeBack = () => screen.queryByRole('button', { name: 'Undo Name: M3 screw' });
+  const nameOffer = () => screen.queryByRole('button', { name: /for Name$|^Undo Name/ });
   const chooseNext = async () => {
     await search('M4');
     await choose(/M4 screw/);
@@ -128,7 +128,7 @@ describe('LineFormModal parts catalog', () => {
     show({ 'GET /lookup': named });
     await search('M3');
     await choose(/M3 screw/);
-    await screen.findByRole('button', { name: 'Use M3 screw for Name' });
+    await screen.findByRole('button', { name: 'Undo Name: M3 screw' });
     await chooseNext();
     expect(field(/^Name/).value).toBe('M4 screw');
     expect(nameOffer()).toBeNull();
@@ -188,7 +188,7 @@ describe('LineFormModal parts catalog', () => {
     show({ 'GET /lookup': named });
     await search('M3');
     await choose(/M3 screw/);
-    await screen.findByRole('button', { name: 'Use M3 screw for Name' });
+    await screen.findByRole('button', { name: 'Undo Name: M3 screw' });
     await search('M4');
     await choose(/M4 screw/);
     expect(changeBack()).toBeNull();

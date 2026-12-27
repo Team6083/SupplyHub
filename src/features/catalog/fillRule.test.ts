@@ -17,10 +17,24 @@ function run(current: Fields, sources: Sources, { touched = [], origins = {}, fr
 }
 
 describe('planFill', () => {
-  it("fills every untouched field: name and price from the store, the rest from the catalog", () => {
+  it("fills every untouched field from the store before the catalog", () => {
     const { values, origins } = run(blank, { catalog, store });
-    expect(values).toEqual({ ...catalog, name: 'Store M3', price: store.price });
-    expect(by(origins)).toEqual({ name: 'store', vendor: 'catalog', sku: 'catalog', productUrl: 'catalog', price: 'store' });
+    expect(values).toEqual(store);
+    expect(by(origins)).toEqual({ name: 'store', vendor: 'store', sku: 'store', productUrl: 'store', price: 'store' });
+  });
+
+  it("keeps the catalog's vendor over an unlisted one, unless the store is another", () => {
+    const vendorOf = (productUrl: string, over = {}) => run(blank, { catalog: { ...catalog, ...over }, store: { ...store, productUrl } }).values.vendor;
+    expect(vendorOf('https://www.acme.example/x')).toEqual(catalog.vendor);
+    expect(vendorOf('https://other.example/x', { productUrl: undefined })).toEqual(catalog.vendor);
+    expect(vendorOf('https://other.example/x')).toEqual(store.vendor);
+  });
+
+  it("keeps an address that the store has without its query", () => {
+    const productUrl = 'https://acme.example/a100?variant=2';
+    const { values, origins } = run({ ...blank, productUrl }, { catalog: { productUrl }, store: { productUrl: catalog.productUrl } }, { origins: { productUrl: { by: 'catalog', value: productUrl } } });
+    expect(values.productUrl).toBe(productUrl);
+    expect(storeFilled(values, origins)).toEqual([]);
   });
 
   it('takes the only source that has a value', () => {
@@ -31,7 +45,7 @@ describe('planFill', () => {
   it('never changes a touched field, but fills one that is empty', () => {
     const current = { ...blank, name: 'Mine', price: { amount: '3', currency: 'TWD' } };
     const { values } = run(current, { catalog, store }, { touched: ['name', 'price', 'sku'] });
-    expect(values).toMatchObject({ name: 'Mine', price: { amount: '3', currency: 'TWD' }, sku: 'A-100' });
+    expect(values).toMatchObject({ name: 'Mine', price: { amount: '3', currency: 'TWD' }, sku: 'B-200' });
   });
 
   it('treats what was only looked up as untouched', () => {
@@ -46,8 +60,8 @@ describe('planFill', () => {
   it('on another product, replaces or clears what a run had filled and keeps the rest', () => {
     const first = run(blank, { catalog, store });
     const next = run(first.values, { store: { name: 'Washer' } }, { origins: first.origins, touched: ['sku'], fresh: true });
-    expect(next.values).toEqual({ ...blank, name: 'Washer', sku: 'A-100' });
-    expect(by(next.origins)).toEqual({ name: 'store', sku: 'catalog' });
+    expect(next.values).toEqual({ ...blank, name: 'Washer', sku: 'B-200' });
+    expect(by(next.origins)).toEqual({ name: 'store', sku: 'store' });
   });
 
   it('clears nothing that no run filled, nor what is being looked up', () => {
@@ -66,8 +80,8 @@ describe('offerFor', () => {
     const sources = { catalog, store };
     expect(offerFor('name', 'Mine', sources)).toEqual({ field: 'name', source: 'store', value: 'Store M3' });
     expect(offerFor('name', 'Store M3', sources)).toEqual({ field: 'name', source: 'catalog', value: 'M3 screw' });
-    expect(offerFor('sku', 'Mine', sources)).toEqual({ field: 'sku', source: 'catalog', value: 'A-100' });
-    expect(offerFor('sku', 'A-100', sources)).toEqual({ field: 'sku', source: 'store', value: 'B-200' });
+    expect(offerFor('sku', 'Mine', sources)).toEqual({ field: 'sku', source: 'store', value: 'B-200' });
+    expect(offerFor('sku', 'B-200', sources)).toEqual({ field: 'sku', source: 'catalog', value: 'A-100' });
     expect(offerFor('name', 'Mine', {})).toBeNull();
   });
 
@@ -97,9 +111,9 @@ describe('offerFor', () => {
 describe('storeFilled', () => {
   it("counts the fields whose value is the store's, by the store", () => {
     const first = run(blank, { catalog, store });
-    expect(storeFilled(first.values, first.origins)).toEqual(['name', 'price']);
+    expect(storeFilled(first.values, first.origins)).toEqual(['name', 'vendor', 'sku', 'productUrl', 'price']);
     // Changed since, by something that is not an edit of the price: the vendor's currency.
-    expect(storeFilled({ ...first.values, price: { amount: '8', currency: 'USD' } }, first.origins)).toEqual(['name']);
+    expect(storeFilled({ ...first.values, price: { amount: '8', currency: 'USD' } }, first.origins)).toEqual(['name', 'vendor', 'sku', 'productUrl']);
   });
 
   it('does not count what was looked up and came back the same', () => {

@@ -114,7 +114,7 @@ describe('ItemFormModal product lookup', () => {
     await finder();
     enter('w-5');
     await waitFor(() => expect(field('SKU').value).toBe('W-5'));
-    expect(screen.queryByRole('button', { name: /for SKU$/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /for SKU$|^Undo SKU/ })).toBeNull();
   });
 
   it('only offers what differs from the values of an edited item', async () => {
@@ -433,7 +433,7 @@ describe('ItemFormModal parts catalog', () => {
     expect(calls.filter((c) => c.service === 'partbook').map((c) => c.path)).toEqual(['/me']);
   });
 
-  it("takes the price and the store's name from the lookup, leaving the other catalog values, and records only those", async () => {
+  it("takes the price and the store's name from the lookup, leaving the catalog values that are the same, and records only those", async () => {
     const { calls } = open({ 'GET /lookup': price }, true);
     await search('screw', BOTH);
     await choose(/M3 screw/);
@@ -442,7 +442,7 @@ describe('ItemFormModal parts catalog', () => {
     expect(field('SKU').value).toBe('A-100');
     expect(field('Vendor').value).toBe('v1');
     // The store's address is the supplier's, so its name for the vendor is not offered.
-    expect(screen.queryByRole('button', { name: /for (Vendor|SKU|Product URL)$/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /(for (Vendor|SKU|Product URL)$|^Undo (Vendor|SKU|Product URL))/ })).toBeNull();
     expect(calls.filter((c) => c.path === '/lookup').map((c) => c.query.get('q'))).toEqual(['A-100']);
     expect(screen.getByText('Filled from the parts catalog and an online store.')).toBeTruthy();
     const body = await submit(calls);
@@ -451,8 +451,8 @@ describe('ItemFormModal parts catalog', () => {
   });
 
   const useName = () => screen.queryByRole('button', { name: 'Use Store title for Name' });
-  const changeBack = () => screen.queryByRole('button', { name: 'Use M3 screw for Name' });
-  const nameOffer = () => screen.queryByRole('button', { name: /for Name$/ });
+  const changeBack = () => screen.queryByRole('button', { name: 'Undo Name: M3 screw' });
+  const nameOffer = () => screen.queryByRole('button', { name: /for Name$|^Undo Name/ });
   const chooseScrew = async (routes: Record<string, unknown> = { 'GET /lookup': price }) => {
     const rendered = open(routes, true);
     await search('screw', BOTH);
@@ -473,7 +473,7 @@ describe('ItemFormModal parts catalog', () => {
 
   it("changes back to the catalog's name, which the lookup did not fill", async () => {
     const { calls } = await chooseScrew();
-    await screen.findByRole('button', { name: 'Use M3 screw for Name' });
+    await screen.findByRole('button', { name: 'Undo Name: M3 screw' });
     fireEvent.click(changeBack()!);
     expect(field('Name').value).toBe('M3 screw');
     expect(screen.getByText('Store: Store title')).toBeTruthy();
@@ -485,7 +485,7 @@ describe('ItemFormModal parts catalog', () => {
 
   it("switches to the store's name again", async () => {
     const { calls } = await chooseScrew();
-    await screen.findByRole('button', { name: 'Use M3 screw for Name' });
+    await screen.findByRole('button', { name: 'Undo Name: M3 screw' });
     fireEvent.click(changeBack()!);
     fireEvent.click(useName()!);
     expect(field('Name').value).toBe('Store title');
@@ -495,12 +495,12 @@ describe('ItemFormModal parts catalog', () => {
 
   it("offers the store's name once another one is typed, which the server is not told the lookup filled", async () => {
     const { calls } = await chooseScrew();
-    await screen.findByRole('button', { name: 'Use M3 screw for Name' });
+    await screen.findByRole('button', { name: 'Undo Name: M3 screw' });
     fireEvent.change(field('Name'), { target: { value: 'My screw' } });
     expect(useName()).toBeTruthy();
     fireEvent.change(field('Name'), { target: { value: ' Store title ' } });
     expect(useName()).toBeNull();
-    expect(changeBack()).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Use M3 screw for Name' })).toBeTruthy();
     expect(await filledFields(calls)).toEqual(['estimatedUnitPrice']);
   });
 
@@ -537,7 +537,7 @@ describe('ItemFormModal parts catalog', () => {
     await chooseScrew({
       'GET /lookup': (_body: unknown, asked: URL) => (asked.searchParams.get('q') === url ? { ...price, name: 'Page title' } : price),
     });
-    await screen.findByRole('button', { name: 'Use M3 screw for Name' });
+    await screen.findByRole('button', { name: 'Undo Name: M3 screw' });
     fireEvent.click(screen.getByRole('button', { name: 'Look up' }));
     await waitFor(() => expect(field('Name').value).toBe('Page title'));
     expect(changeBack()).toBeTruthy();
@@ -545,20 +545,20 @@ describe('ItemFormModal parts catalog', () => {
     expect(field('Vendor').value).toBe('v1');
   });
 
-  it("keeps the catalog's vendor, SKU and URL, offering the store's to switch to and back", async () => {
+  it("takes the store's vendor, SKU and URL when it is another store, each of which can be undone", async () => {
     const elsewhere = { ...price, sku: 'B-9', url: 'https://other.example/x' };
     const { calls } = await chooseScrew({ 'GET /lookup': elsewhere });
-    await screen.findByRole('button', { name: 'Use B-9 for SKU' });
-    expect(field('Vendor').value).toBe('v1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo SKU: A-100' }));
     expect(field('SKU').value).toBe('A-100');
-    expect(field('Product URL').value).toBe(url);
-    expect(screen.getByRole('button', { name: 'Use Acme Store for Vendor' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Use https://other.example/x for Product URL' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Use B-9 for SKU' }));
-    expect(field('SKU').value).toBe('B-9');
     await waitFor(() => expect(document.activeElement).toBe(field('SKU')));
-    expect(screen.getByRole('button', { name: 'Use A-100 for SKU' })).toBeTruthy();
-    expect(await filledFields(calls)).toEqual(['estimatedUnitPrice', 'name', 'sku']);
+    expect(screen.getByRole('button', { name: 'Use B-9 for SKU' })).toBeTruthy();
+    expect(field('Product URL').value).toBe('https://other.example/x');
+    expect(screen.getByRole('button', { name: `Undo Product URL: ${url}` })).toBeTruthy();
+    expect(field('Vendor name').value).toBe('Acme Store');
+    fireEvent.click(screen.getByRole('button', { name: 'Undo Vendor: Acme' }));
+    expect(field('Vendor').value).toBe('v1');
+    expect(screen.getByRole('button', { name: 'Use Acme Store for Vendor' })).toBeTruthy();
+    expect(await filledFields(calls)).toEqual(['estimatedUnitPrice', 'name', 'productUrl']);
   });
 
   it('tells that it is looking up, then that no price was found', async () => {

@@ -24,10 +24,8 @@ export type Origins = Partial<Record<Field, { by: Source | 'query'; value: Value
 export type Write = { [F in Field]: { field: F; value?: Fields[F] } }[Field];
 export type Offer = { [F in Field]: { field: F; source: Source; value: Fields[F] } }[Field];
 
-/** Which source wins, field by field. */
-const ORDER: Record<Field, Source[]> = {
-  name: ['store', 'catalog'], price: ['store', 'catalog'], vendor: ['catalog', 'store'], sku: ['catalog', 'store'], productUrl: ['catalog', 'store'],
-};
+/** Which source wins. */
+const ORDER: readonly Source[] = ['store', 'catalog'];
 
 export function hostOf(url: string | null | undefined) {
   const safe = safeHttpUrl(url);
@@ -80,10 +78,21 @@ export function compact(values: Found): Found {
   return Object.fromEntries(Object.entries(values).flatMap(([field, value]) => (isEmpty(value) ? [] : [[field, typeof value === 'string' ? value.trim() : value]]))) as Found;
 }
 
+/**
+ * Whether the store's vendor is only another name for the catalog's: without a matched vendor it is often just the
+ * store's host, and unless the two addresses say otherwise the catalog's supplier is that store.
+ */
+function isSupplier({ catalog, store }: Sources): boolean {
+  if (store?.vendor?.id !== 'other' || isEmpty(catalog?.vendor)) return false;
+  const [supplier, found] = [hostOf(catalog?.productUrl), hostOf(store.productUrl)];
+  return !supplier || !found || supplier === found;
+}
+
 function candidates(field: Field, sources: Sources): { source: Source; value: Value }[] {
-  return ORDER[field].flatMap((source) => {
+  return ORDER.flatMap((source) => {
     const value = sources[source]?.[field];
-    return value === undefined || isEmpty(value) ? [] : [{ source, value }];
+    if (value === undefined || isEmpty(value) || (field === 'vendor' && source === 'store' && isSupplier(sources))) return [];
+    return [{ source, value }];
   });
 }
 
@@ -104,7 +113,9 @@ export function planFill({ current, sources, touched, origins, fresh = false, se
     const [best] = found;
     if (best) {
       const by = next[field]?.by;
-      const write = !isWritten(value, best.value);
+      // The store's address for the same page may lack the query that tells a size or colour.
+      const samePage = field === 'productUrl' && best.source === 'store' && isSame(field, value, best.value);
+      const write = !samePage && !isWritten(value, best.value);
       if (write) writes.push({ field, value: best.value } as Write);
       // A value that stays is the other source's once the one it came from no longer has it.
       if (write || (by && by !== 'query' && !found.some((c) => c.source === by && isSame(field, c.value, value)))) next[field] = { by: best.source, value: best.value };
@@ -118,10 +129,7 @@ export function planFill({ current, sources, touched, origins, fresh = false, se
 
 /** What to offer below a field: the first value, in the order of its sources, that differs from the current one. */
 export function offerFor(field: Field, current: Value | undefined, sources: Sources): Offer | null {
-  // Without a matched vendor, a store's name for one is often just its host: the catalog's supplier is that store.
-  const host = hostOf(sources.catalog?.productUrl);
-  const sameStore = field === 'vendor' && !!host && host === hostOf(sources.store?.productUrl);
-  const other = candidates(field, sources).find((c) => !(sameStore && c.source === 'store') && !isSame(field, current, c.value));
+  const other = candidates(field, sources).find((c) => !isSame(field, current, c.value));
   return other ? ({ field, ...other } as Offer) : null;
 }
 
