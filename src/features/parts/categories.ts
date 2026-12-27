@@ -29,6 +29,18 @@ export function categoryForest(categories: readonly Category[]): CategoryBranch[
   return build(null, new Set());
 }
 
+/** The category with its subcategories, in tree order; undefined for an unknown id. */
+export function categoryBranch(categories: readonly Category[], id: string): CategoryBranch | undefined {
+  const find = (branches: CategoryBranch[]): CategoryBranch | undefined => {
+    for (const branch of branches) {
+      const found = branch.category.id === id ? branch : find(branch.children);
+      if (found) return found;
+    }
+    return undefined;
+  };
+  return find(categoryForest(categories));
+}
+
 /** Depth-first tree order: each category followed by its subcategories. */
 export function categoryTree(categories: readonly Category[]): CategoryNode[] {
   const walk = (branches: CategoryBranch[], depth: number): CategoryNode[] =>

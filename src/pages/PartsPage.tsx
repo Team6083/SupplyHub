@@ -21,6 +21,7 @@ import { categoryPath } from '../features/parts/categories';
 import { CategoryBreadcrumb } from '../features/parts/CategoryBreadcrumb';
 import { CategoryDrawer, CategorySidebar } from '../features/parts/CategoryNav';
 import { CategoryRail } from '../features/parts/CategoryRail';
+import { SubcategoryNav } from '../features/parts/SubcategoryNav';
 import { useCategoryPin } from '../features/parts/useCategoryPin';
 import { PartFilterFields, splitFilterErrors, type FilterPatch } from '../features/parts/PartFilterFields';
 import { PartCreateDialog } from '../features/parts/PartCreateDialog';
@@ -152,6 +153,8 @@ export function PartsPage({ creating = false, templatePart = null }: { creating?
             <CategoryDrawer selected={filters.categoryId} to={categoryTo} />
             <CategoryBreadcrumb categories={categories} selected={filters.categoryId} to={categoryTo} />
           </HStack>
+          {/* Keyed, so that another category starts with its row collapsed. */}
+          <SubcategoryNav key={filters.categoryId} categories={categories} selected={filters.categoryId} to={categoryTo} />
           {list.isPending && <ListSkeleton />}
           {list.error && <ErrorAlert error={list.error} issues={rest} />}
           {list.data && (

@@ -273,6 +273,61 @@ describe('PartsPage category navigation', () => {
   });
 });
 
+describe('PartsPage subcategory links', () => {
+  const none = { 'GET /parts': { items: [], nextCursor: null } };
+  const row = (name: string) => screen.findByRole('navigation', { name: `Subcategories of ${name}` });
+  const anyRow = () => screen.queryByRole('navigation', { name: /^Subcategories of/ });
+  const loaded = async () => within(await screen.findByRole('navigation', { name: 'Categories' })).findByRole('link', { name: 'Hardware' });
+
+  it('links the subcategories of the category, keeping the search and filters; none for a leaf', async () => {
+    page(`/parts?q=m3&categoryId=${CAT}&status=all&cursor=c1`, none);
+    const link = within(await row('Hardware')).getByRole('link', { name: 'Screws' });
+    expect(link.getAttribute('href')).toBe(`/parts?q=m3&categoryId=${SUB}&status=all`);
+    fireEvent.click(link);
+    await waitFor(() => expect(where()).toBe(`/parts?q=m3&categoryId=${SUB}&status=all`));
+    expect(anyRow()).toBeNull();
+  });
+
+  it('goes down one level at a time', async () => {
+    const MACHINE = 'dddddddddddddddddddddddd';
+    const machine = category(MACHINE, 'Machine screws', SUB, [CAT, SUB]);
+    page(`/parts?categoryId=${CAT}`, { ...none, 'GET /categories': { items: [...reference['GET /categories'].items, machine] }, [`GET /categories/${MACHINE}/parameters`]: { items: [] } });
+    const first = within(await row('Hardware'));
+    expect(first.queryByRole('link', { name: 'Machine screws' })).toBeNull();
+    fireEvent.click(first.getByRole('link', { name: 'Screws' }));
+    fireEvent.click(within(await row('Screws')).getByRole('link', { name: 'Machine screws' }));
+    await waitFor(() => expect(where()).toBe(`/parts?categoryId=${MACHINE}`));
+    expect(anyRow()).toBeNull();
+  });
+
+  it('shows none without a category', async () => {
+    page('/parts', none);
+    await loaded();
+    expect(anyRow()).toBeNull();
+  });
+
+  it('is there when the list fails', async () => {
+    page(`/parts?categoryId=${CAT}`, { 'GET /parts': apiError(500, 'internal') });
+    expect(within(await row('Hardware')).getByRole('link', { name: 'Screws' })).toBeTruthy();
+  });
+
+  it('collapses again in another category', async () => {
+    const ten = (prefix: string, name: string, parentId: string, ancestorIds: string[]) =>
+      Array.from({ length: 10 }, (_, i) => category(`${prefix.repeat(23)}${i}`, `${name} ${i}`, parentId, ancestorIds));
+    const GROUP = `${'e'.repeat(23)}0`;
+    const items = [category(CAT, 'Hardware', null, []), ...ten('e', 'Group', CAT, [CAT]), ...ten('f', 'Kind', GROUP, [CAT, GROUP])];
+    page(`/parts?categoryId=${CAT}`, { ...none, 'GET /categories': { items }, [`GET /categories/${GROUP}/parameters`]: { items: [] } });
+    const first = within(await row('Hardware'));
+    expect(first.getAllByRole('link')).toHaveLength(8);
+    fireEvent.click(first.getByRole('button', { name: 'Show more' }));
+    expect(first.getAllByRole('link')).toHaveLength(10);
+    fireEvent.click(first.getByRole('link', { name: 'Group 0' }));
+    const second = within(await row('Group 0'));
+    expect(second.getAllByRole('link')).toHaveLength(8);
+    expect(second.getByRole('button', { name: 'Show more' }).getAttribute('aria-expanded')).toBe('false');
+  });
+});
+
 describe('PartsPage category sidebar', () => {
   const none = { 'GET /parts': { items: [], nextCursor: null } };
   const KEY = 'sh.categorySidebar';

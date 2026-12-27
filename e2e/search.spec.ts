@@ -31,7 +31,7 @@ test('searching parts by name and by a number parameter with a unit keeps the fi
   await expect(page.getByRole('link', { name: `M5 x 25 ${id}` })).toBeVisible();
 
   // By a number parameter: choose the category in the tree, then a minimum with a unit (1/2 in is 12.7 mm).
-  await page.getByRole('navigation', { name: 'Categories' }).getByRole('link', { name: catalog.categoryName }).click();
+  await page.getByRole('navigation', { name: 'Categories', exact: true }).getByRole('link', { name: catalog.categoryName }).click();
   await expect(page).toHaveURL(new RegExp(`categoryId=${catalog.categoryId}`));
   await page.getByRole('button', { name: /Filter/ }).click();
   await page.getByLabel(`Length ${id} at least`).fill('1/2 in');
@@ -103,7 +103,7 @@ test('the unpinned category sidebar stays unpinned after a reload, opens over th
   await seed.context.close();
 
   const { context, page } = await openAs(browser, 'peter', '/parts');
-  const tree = page.getByRole('navigation', { name: 'Categories' });
+  const tree = page.getByRole('navigation', { name: 'Categories', exact: true });
   const rail = page.getByRole('button', { name: 'Categories', exact: true });
   const unpin = page.getByRole('button', { name: 'Collapse category sidebar' });
   const pin = page.getByRole('button', { name: 'Pin category sidebar' });
@@ -169,7 +169,7 @@ test('the unpinned category sidebar works by touch', async ({ browser }) => {
   const page = await context.newPage();
   await page.goto('/parts');
   await expectSignedIn(page, 'peter');
-  const tree = page.getByRole('navigation', { name: 'Categories' });
+  const tree = page.getByRole('navigation', { name: 'Categories', exact: true });
   const rail = page.getByRole('button', { name: 'Categories', exact: true });
   await rail.tap();
   await page.waitForTimeout(500);

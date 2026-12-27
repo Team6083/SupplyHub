@@ -135,7 +135,7 @@ for (const viewport of ['desktop', 'phone'] as const) {
 
     // The category tree: beside the list on a desktop, in a drawer on a phone.
     if (viewport === 'phone') await page.getByRole('button', { name: 'Categories', exact: true }).click();
-    const tree = page.getByRole('navigation', { name: 'Categories' });
+    const tree = page.getByRole('navigation', { name: 'Categories', exact: true });
     await tree.getByRole('searchbox').fill('screw');
     await expect(tree.getByRole('link', { name: 'Machine screws' })).toBeVisible();
     await shot(page, viewport === 'phone' ? 'parts-category-drawer' : 'parts-category-search');
@@ -257,7 +257,7 @@ for (const viewport of ['desktop', 'phone'] as const) {
       await page.mouse.move(1200, 700);
       await shot(page, 'parts-sidebar-collapsed');
       await page.getByRole('button', { name: 'Categories', exact: true }).hover();
-      await expect(page.getByRole('navigation', { name: 'Categories' }).getByRole('link', { name: 'Fasteners' })).toBeVisible();
+      await expect(page.getByRole('navigation', { name: 'Categories', exact: true }).getByRole('link', { name: 'Fasteners' })).toBeVisible();
       await shot(page, 'parts-sidebar-panel');
       await page.getByRole('button', { name: 'Pin category sidebar' }).click();
     }
