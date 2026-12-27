@@ -108,6 +108,7 @@
     "error": "The parts catalog could not be searched. You can still fill in the details yourself.",
     "none": "No matching part.",
     "chooseSupplier": "\"{{name}}\" has several suppliers. Choose one.",
+    "back": "Back to the results",
     "noSku": "No SKU",
     "pack": "pack of {{size}}",
     "packHint": "One unit of this SKU is a pack of {{size}}.",

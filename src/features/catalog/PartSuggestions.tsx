@@ -1,5 +1,7 @@
 import { Box, Button, HStack, Spinner, Stack, Text } from '@chakra-ui/react';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LuArrowLeft } from 'react-icons/lu';
 import type { PartListItem, SupplierPartListItem } from '../../api/partbook/generated/model';
 import { packSize, type CatalogOffer } from './partDetails';
 import { useCompanyPartSuggestions, usePartSuggestions, type usePartPick } from './usePartSearch';
@@ -32,15 +34,15 @@ function OptionList({ label, options }: { label: string; options: Option[] }) {
 
 /**
  * How the search is going: `searching` the catalog, or `loading` what was chosen from it. While either runs it looks like
- * the list that replaces it; what it says is inset like the options in every case.
+ * the list that replaces it; what it says is inset like the options in every case. `prompt` asks the user for a choice.
  */
-function SearchStatus({ searching, loading = false, error, none }: { searching: boolean; loading?: boolean; error: boolean; none: boolean }) {
+function SearchStatus({ searching, loading = false, error, none, prompt }: { searching: boolean; loading?: boolean; error: boolean; none: boolean; prompt?: string }) {
   const { t } = useTranslation();
-  const busy = !error && (searching || loading);
-  const text = error ? t('partSearch.error') : searching ? t('partSearch.searching') : loading ? t('loading') : none ? t('partSearch.none') : '';
+  const busy = !prompt && !error && (searching || loading);
+  const text = prompt || (error ? t('partSearch.error') : searching ? t('partSearch.searching') : loading ? t('loading') : none ? t('partSearch.none') : '');
   // Always there, so that what appears in it is announced; out of the layout while it has nothing to say.
   return (
-    <Box role="status" srOnly={!text || undefined} textStyle="sm" color={error ? 'fg.warning' : 'fg.muted'}>
+    <Box role="status" srOnly={!text || undefined} textStyle="sm" color={prompt ? 'fg' : error ? 'fg.warning' : 'fg.muted'}>
       {busy ? (
         <Box borderWidth="1px" rounded="md" p="1">
           {/* The box of an option, its transparent border included. */}
@@ -59,29 +61,53 @@ export const partDetail = (p: PartListItem) => (p.manufacturerParts ?? []).map((
 
 const join = (...values: (string | null | undefined | false)[]) => values.filter(Boolean).join(' · ');
 
-/** Parts matching `query`; then, for a part with several supplier parts, those to choose from. */
-export function PartSuggestions({ query, pick }: { query: string; pick: ReturnType<typeof usePartPick> }) {
+/**
+ * Parts matching `query`; for a part with several supplier parts, those to choose from take their place, and `onBack`
+ * leads back to the parts.
+ */
+export function PartSuggestions({ query, pick, onBack }: { query: string; pick: ReturnType<typeof usePartPick>; onBack: () => void }) {
   const { t } = useTranslation();
   const { term, parts, loading, error, none } = usePartSuggestions(query);
   const { choice } = pick;
+  const choosing = choice.status === 'choose';
+  // One step at a time: the parts make way as soon as one of them is being read.
+  const supplierStep = choosing || choice.status === 'loading';
+  const suppliers = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!choosing) return;
+    // The part that was clicked is gone, and the focus with it. It is not taken from where the user has put it since:
+    // only from nowhere, or from what is around the list (the page, the dialog).
+    const list = suppliers.current;
+    const focused = document.activeElement;
+    if (list && (!focused || focused.contains(list))) list.querySelector('button')?.focus();
+  }, [choosing]);
   const offerDetail = (o: CatalogOffer, unit: string | null) => {
     const pack = packSize(o.supplierPart, unit);
     return join(o.supplierPart.sku ?? t('partSearch.noSku'), pack && t('partSearch.pack', { size: pack }));
   };
   return (
     <Stack gap="1">
-      <OptionList label={t('partSearch.parts')} options={parts.map((p) => ({ key: p.id, title: p.name, detail: partDetail(p), onSelect: () => void pick.choose(p, term) }))} />
-      <SearchStatus searching={loading} loading={choice.status === 'loading'} error={error || choice.status === 'error'} none={none} />
+      <OptionList label={t('partSearch.parts')} options={supplierStep ? [] : parts.map((p) => ({ key: p.id, title: p.name, detail: partDetail(p), onSelect: () => void pick.choose(p, term) }))} />
+      {choosing && (
+        <Button type="button" size="sm" variant="ghost" alignSelf="start" ms="-2" onClick={onBack}>
+          <LuArrowLeft />
+          {t('partSearch.back')}
+        </Button>
+      )}
+      <SearchStatus
+        searching={!supplierStep && loading} loading={choice.status === 'loading'} none={none}
+        error={choice.status === 'error' || (!supplierStep && error)}
+        prompt={choice.status === 'choose' ? t('partSearch.chooseSupplier', { name: choice.name }) : undefined}
+      />
       {choice.status === 'choose' && (
-        <>
-          <Text textStyle="sm">{t('partSearch.chooseSupplier', { name: choice.name })}</Text>
+        <Box ref={suppliers}>
           <OptionList
             label={t('partSearch.suppliers')}
             options={choice.offers.map((o) => ({
               key: o.supplierPart.id, title: o.companyName, detail: offerDetail(o, choice.unit), onSelect: () => pick.take({ name: choice.name, unit: choice.unit, offer: o }),
             }))}
           />
-        </>
+        </Box>
       )}
     </Stack>
   );

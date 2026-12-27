@@ -261,6 +261,69 @@ describe('ItemFormModal parts catalog', () => {
     expect(screen.queryByText(/is a pack of/)).toBeNull();
   });
 
+  const twoSuppliers = { 'partbook GET /parts/p1/supplier-parts': { items: [supplierPart(), supplierPart({ id: 's2', companyId: 'c2', sku: 'O-7' })] } };
+  // As a click does in a browser, unlike fireEvent alone: the button takes the focus first.
+  const press = (el: HTMLElement) => {
+    el.focus();
+    fireEvent.click(el);
+  };
+  const part1 = () => screen.queryByRole('button', { name: /M3 screw/ });
+
+  it('shows the suppliers in place of the results and the store search, and goes back to them', async () => {
+    const { calls } = open({ ...twoSuppliers, 'GET /lookup': price }, true);
+    await search('screw', BOTH);
+    press(await screen.findByRole('button', { name: /M3 screw/ }));
+    const first = await screen.findByRole('button', { name: /^Acme/ });
+    expect(screen.getByRole('button', { name: /^Other Shop/ })).toBeTruthy();
+    // Announced: the text is in a live region.
+    expect(screen.getByText('"M3 screw" has several suppliers. Choose one.').closest('[role="status"]')).toBeTruthy();
+    expect(part1()).toBeNull();
+    expect(searchStores('screw')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(first));
+    const box = screen.getByPlaceholderText(BOTH) as HTMLInputElement;
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(screen.queryByLabelText(/^Name/)).toBeNull();
+    expect(calls.some((c) => c.path === '/lookup' || c.method === 'POST')).toBe(false);
+    press(screen.getByRole('button', { name: 'Back to the results' }));
+    // At once, from what was already read.
+    expect(part1()).toBeTruthy();
+    expect(searchStores('screw')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Other Shop/ })).toBeNull();
+    expect(box.value).toBe('screw');
+    expect(document.activeElement).toBe(box);
+  });
+
+  it('goes back to searching when something is typed during the choice', async () => {
+    open(twoSuppliers);
+    await search('screw');
+    await choose(/M3 screw/);
+    await screen.findByRole('button', { name: /^Other Shop/ });
+    await search('screws');
+    expect(screen.queryByRole('button', { name: /^Other Shop/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Back to the results' })).toBeNull();
+    expect(await screen.findByRole('button', { name: /M3 screw/ })).toBeTruthy();
+  });
+
+  it('leaves the focus where the user has put it while the suppliers were read', async () => {
+    const slow = later();
+    open({ 'partbook GET /parts/p1/supplier-parts': slow.route });
+    await search('screw');
+    press(await screen.findByRole('button', { name: /M3 screw/ }));
+    field('Quantity').focus();
+    await slow.answer({ items: [supplierPart(), supplierPart({ id: 's2', companyId: 'c2', sku: 'O-7' })] });
+    expect(await screen.findByRole('button', { name: /^Other Shop/ })).toBeTruthy();
+    expect(document.activeElement).toBe(field('Quantity'));
+  });
+
+  it('shows the results again when the suppliers cannot be read', async () => {
+    open({ 'partbook GET /parts/p1/supplier-parts': apiError(500, 'internal') }, true);
+    await search('screw', BOTH);
+    await choose(/M3 screw/);
+    expect(await screen.findByText(/could not be searched/)).toBeTruthy();
+    expect(part1()).toBeTruthy();
+    expect(searchStores('screw')).toBeTruthy();
+  });
+
   it('fills only the name of a part without a supplier, and says so', async () => {
     open({ 'partbook GET /parts/p1/supplier-parts': { items: [] } });
     await search('screw');
@@ -454,6 +517,9 @@ describe('ItemFormModal parts catalog', () => {
     });
     await search('M3');
     await choose(/M3 screw/);
+    // The results are gone while the part is read; typing brings them back.
+    expect(screen.queryByRole('button', { name: /M3 washer/ })).toBeNull();
+    await search('M3 ');
     await choose(/M3 washer/);
     await waitFor(() => expect(field('Name').value).toBe('M3 washer'));
     await slow.answer({ items: [supplierPart()] });

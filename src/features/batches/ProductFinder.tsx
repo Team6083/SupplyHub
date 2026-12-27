@@ -1,5 +1,5 @@
 import { Box, Button, Input, Separator, Stack, Text } from '@chakra-ui/react';
-import { useState, type ClipboardEvent } from 'react';
+import { useRef, useState, type ClipboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuGlobe } from 'react-icons/lu';
 import { FormField } from '../../components/ui/field';
@@ -19,6 +19,9 @@ interface Props {
 export function ProductFinder({ fill, lookupEnabled, catalog, onPaste }: Props) {
   const { t } = useTranslation('batches');
   const [query, setQuery] = useState('');
+  const box = useRef<HTMLInputElement>(null);
+  // A part is being read, or one of its suppliers is being chosen: nothing else is searched meanwhile.
+  const supplierStep = fill.pick.choice.status === 'loading' || fill.pick.choice.status === 'choose';
   const texts = !catalog
     ? { label: t('lookup.queryLabel'), help: t('lookup.queryHelp'), placeholder: t('lookup.queryPlaceholder') }
     : lookupEnabled
@@ -31,7 +34,7 @@ export function ProductFinder({ fill, lookupEnabled, catalog, onPaste }: Props) 
   return (
     <Stack gap="1">
       <FormField label={texts.label} helperText={texts.help}>
-        <Input value={query} placeholder={texts.placeholder} autoComplete="off"
+        <Input ref={box} value={query} placeholder={texts.placeholder} autoComplete="off"
           onChange={(e) => { fill.pick.cancel(); setQuery(e.currentTarget.value); }}
           onPaste={onPaste}
           onKeyDown={(e) => {
@@ -39,12 +42,18 @@ export function ProductFinder({ fill, lookupEnabled, catalog, onPaste }: Props) 
             if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
             e.preventDefault();
             // With matches listed or on their way, a typed part name is not taken for a SKU.
-            if (lookupEnabled && (isUrl || (parts.length === 0 && !loading))) void fill.runLookup(query);
+            if (lookupEnabled && !supplierStep && (isUrl || (parts.length === 0 && !loading))) void fill.runLookup(query);
           }} />
       </FormField>
-      {catalog && <PartSuggestions query={query} pick={fill.pick} />}
+      {catalog && (
+        <PartSuggestions query={query} pick={fill.pick} onBack={() => {
+          // The button goes away with the click.
+          box.current?.focus();
+          fill.pick.cancel();
+        }} />
+      )}
       {/* It comes with what the catalog has to say, not before. */}
-      {lookupEnabled && text && !isUrl && !loading && (
+      {lookupEnabled && text && !isUrl && !loading && !supplierStep && (
         <Button type="button" size="sm" variant="outline" h="auto" py="1.5" justifyContent="flex-start" textAlign="start" whiteSpace="normal"
           onClick={() => void fill.runLookup(query)}>
           <LuGlobe />
