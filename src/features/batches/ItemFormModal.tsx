@@ -183,9 +183,9 @@ function Inner({ onClose, batch, team, defaultSubgroupId, item: opened, prefill,
                   </FormField>
                   {offered('productUrl')}
                 </Stack>
-                {/* Vendor, SKU and price share a row (the price keeps a little more room for its currency). */}
-                <SimpleGrid templateColumns={{ base: '1fr', sm: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr)' }} gap="3">
-                  <Stack gap="1" minW="0">
+                {/* In the full-size dialog vendor, SKU and price share a row (the price keeps a little more room for its currency); below, the vendor has its own. */}
+                <SimpleGrid templateColumns={{ base: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))', md: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr)' }} gap="3">
+                  <Stack gap="1" minW="0" gridColumn={{ sm: 'span 2', md: 'auto' }}>
                     <Controller control={form.control} name="vendorId" render={({ field }) => (
                       <SelectField label={t('item.vendor')} placeholder={t('item.noVendor')} name={field.name} value={field.value} onBlur={field.onBlur}
                         // Choosing a listed vendor fills in its default currency (still changeable afterwards).
@@ -230,7 +230,7 @@ function Inner({ onClose, batch, team, defaultSubgroupId, item: opened, prefill,
                     {offered('price')}
                   </Stack>
                   {vendorChoice === 'other' && (
-                    <GridItem colSpan={{ base: 1, sm: 3 }}>
+                    <GridItem colSpan={{ base: 1, sm: 2, md: 3 }}>
                       <FormField label={t('item.vendorOtherName')}>
                         <Input {...form.register('vendorName')} />
                       </FormField>
@@ -246,25 +246,31 @@ function Inner({ onClose, batch, team, defaultSubgroupId, item: opened, prefill,
                 <Alert.Content><Alert.Description>{errorMessage(t, fill.error)}</Alert.Description></Alert.Content>
               </Alert.Root>
             )}
-            <SimpleGrid templateColumns={{ base: '1fr', sm: '7rem 1fr 1fr' }} gap="3">
-              <FormField label={t('item.quantity')} required errorText={fieldError(err.quantity)}>
-                <Input inputMode="numeric" {...form.register('quantity')} />
-              </FormField>
-              {/* Right after the quantity; where the fields share a row, below that row for its width. */}
-              {showProduct && fill.picked?.pack && skuValue === fill.picked.sku && <GridItem order={{ base: 0, sm: 1 }} colSpan={{ base: 1, sm: 3 }} mt="-2"><PackNote picked={fill.picked} sku={skuValue} /></GridItem>}
-              <Controller control={form.control} name="priority" render={({ field }) => (
-                <SelectField label={t('item.priority')} name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} options={offeredPriorities(team?.enabledPriorities, item && String(item.priority)).map((k) => ({ value: k, label: `${k} - ${label(k)}` }))} />
-              )} />
-              <Controller control={form.control} name="subgroupId" render={({ field }) => (
-                <SelectField label={t('item.subgroup')} helperText={inactiveChosen ? t('item.subgroupInactive') : undefined} placeholder={t('item.noSubgroup')} name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} options={subgroups.map((g) => ({ value: g.id, label: named(g.name, g.active) }))} />
-              )} />
-            </SimpleGrid>
-            <FormField label={t('item.neededBy')} w={{ base: 'full', sm: '16rem' }}>
-              <Controller control={form.control} name="neededBy" render={({ field }) => <NeededByInput value={field.value} onChange={field.onChange} onBlur={field.onBlur} />} />
-            </FormField>
             <FormField label={t('item.purpose')} required={!purposeOptional} errorText={fieldError(err.purpose)}>
               <Textarea autoresize rows={2} {...form.register('purpose')} />
             </FormField>
+            {/* Quantity and date share a row at every width (the date needs more of a phone's); priority and subgroup do from `sm` up. */}
+            <SimpleGrid templateColumns={{ base: 'minmax(0, 2fr) minmax(0, 3fr)', sm: 'repeat(2, minmax(0, 1fr))' }} gap="3">
+              <FormField label={t('item.quantity')} required errorText={fieldError(err.quantity)}>
+                <Input inputMode="numeric" {...form.register('quantity')} />
+              </FormField>
+              <FormField label={t('item.neededBy')}>
+                <Controller control={form.control} name="neededBy" render={({ field }) => <NeededByInput value={field.value} onChange={field.onChange} onBlur={field.onBlur} />} />
+              </FormField>
+              {showProduct && fill.picked?.pack && skuValue === fill.picked.sku && (
+                <GridItem colSpan={2} mt="-2"><PackNote picked={fill.picked} sku={skuValue} /></GridItem>
+              )}
+              <GridItem colSpan={{ base: 2, sm: 1 }}>
+                <Controller control={form.control} name="priority" render={({ field }) => (
+                  <SelectField label={t('item.priority')} name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} options={offeredPriorities(team?.enabledPriorities, item && String(item.priority)).map((k) => ({ value: k, label: `${k} - ${label(k)}` }))} />
+                )} />
+              </GridItem>
+              <GridItem colSpan={{ base: 2, sm: 1 }}>
+                <Controller control={form.control} name="subgroupId" render={({ field }) => (
+                  <SelectField label={t('item.subgroup')} helperText={inactiveChosen ? t('item.subgroupInactive') : undefined} placeholder={t('item.noSubgroup')} name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} options={subgroups.map((g) => ({ value: g.id, label: named(g.name, g.active) }))} />
+                )} />
+              </GridItem>
+            </SimpleGrid>
             <FormField label={t('item.notes')}>
               <Textarea autoresize rows={2} {...form.register('notes')} />
             </FormField>
