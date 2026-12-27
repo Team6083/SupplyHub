@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Fieldset, HStack, Input, SimpleGrid, Stack, Switch, Text, Textarea } from '@chakra-ui/react';
+import { Alert, Box, Button, Card, Fieldset, HStack, Input, SimpleGrid, Stack, Switch, Text, Textarea } from '@chakra-ui/react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toaster, TitleBar } from '@team6083/ui';
 import { useState } from 'react';
@@ -90,10 +90,11 @@ function GeneralSettingsForm({ team }: { team: Team }) {
               <TitleBar level={4} title={t('general.priorityLabels')} description={t('general.priorityHelp')} pt="2" />
               <SimpleGrid columns={{ base: 1, sm: 2 }} gap="3">
                 {PRIORITIES.map((k) => (
-                  <HStack key={k} align="end" gap="3">
+                  <Box key={k} position="relative">
                     <Controller control={form.control} name="enabledPriorities" render={({ field }) => (
                       <Switch.Root
-                        size="sm" h="10" disabled={team.archived} checked={field.value.includes(Number(k))}
+                        // Above the field, which is positioned too and would take the click.
+                        size="sm" position="absolute" top="0" right="0" h="5" zIndex="1" disabled={team.archived} checked={field.value.includes(Number(k))}
                         onCheckedChange={(e) => setPriorityUsed(Number(k), e.checked)}
                       >
                         <Switch.HiddenInput onBlur={field.onBlur} />
@@ -104,7 +105,7 @@ function GeneralSettingsForm({ team }: { team: Team }) {
                     <FormField label={t('priority.level', { n: k })} errorText={fieldError(err.priority?.[k])}>
                       <Input placeholder={t(`priority.default.${k}`)} {...form.register(`priority.${k}`)} />
                     </FormField>
-                  </HStack>
+                  </Box>
                 ))}
               </SimpleGrid>
               {err.enabledPriorities && <Text role="alert" textStyle="sm" color="fg.error">{t('validation.priorities')}</Text>}
