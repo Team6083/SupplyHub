@@ -75,6 +75,11 @@
     "next": "下一頁",
     "page": "第 {{page}} 頁"
   },
+  "copy": {
+    "label": "複製 {{value}}",
+    "done": "已複製。",
+    "failed": "無法複製，請選取文字後手動複製。"
+  },
   "managedInGit": "由 git 管理",
   "noMatches": "沒有符合的項目",
   "barcodeValue": "條碼 {{value}}",

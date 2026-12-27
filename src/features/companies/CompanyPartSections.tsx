@@ -8,7 +8,7 @@ import type { ManufacturerPartListItem, SupplierPartListItem } from '../../api/p
 import { CursorPager } from '../../components/CursorPager';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { PageSkeleton } from '../../components/PageStates';
-import { DescriptionTip, PartLink, SiteLink, SkuWithBarcode, StatusBadge } from '../catalog/display';
+import { CopyableCode, DescriptionTip, PartLink, SiteLink, SkuWithBarcode, StatusBadge } from '../catalog/display';
 
 /** The parts a company makes (its manufacturer parts), paged. A server older than `include` sends no `part`. */
 export function CompanyManufacturerParts({ companyId }: { companyId: string }) {
@@ -19,7 +19,7 @@ export function CompanyManufacturerParts({ companyId }: { companyId: string }) {
   const nextCursor = list.data?.nextCursor ?? null;
   const columns: DataColumn<ManufacturerPartListItem>[] = [
     { key: 'part', header: t('part'), priority: 'primary', cell: (m) => <HStack gap="2" wrap="wrap"><PartLink id={m.partId} name={m.part?.name} /><StatusBadge status={m.status} /><DescriptionTip text={m.description} record={m.mpn} /></HStack> },
-    { key: 'mpn', header: t('mpn'), cell: (m) => m.mpn },
+    { key: 'mpn', header: t('mpn'), cell: (m) => (m.mpn ? <CopyableCode value={m.mpn} /> : null) },
     { key: 'url', header: t('url'), cell: (m) => (m.url ? <SiteLink url={m.url} label={t('openUrl')} /> : null) },
   ];
   return (
@@ -44,7 +44,7 @@ export function CompanySupplierParts({ companyId }: { companyId: string }) {
   const nextCursor = list.data?.nextCursor ?? null;
   const columns: DataColumn<SupplierPartListItem>[] = [
     { key: 'part', header: t('part'), priority: 'primary', cell: (s) => <HStack gap="2" wrap="wrap"><PartLink id={s.partId} name={s.part?.name} /><StatusBadge status={s.status} /><DescriptionTip text={s.description} record={s.sku || s.url || s.id} /></HStack> },
-    { key: 'sku', header: t('sku'), cell: (s) => (s.gtin ? <SkuWithBarcode sku={s.sku} gtin={s.gtin} /> : s.sku) },
+    { key: 'sku', header: t('sku'), cell: (s) => (s.gtin ? <SkuWithBarcode sku={s.sku} gtin={s.gtin} /> : s.sku ? <CopyableCode value={s.sku} /> : null) },
     { key: 'pack', header: t('pack'), cell: (s) => `${s.packQuantity}${s.packUnit ? ` ${s.packUnit}` : ''}` },
     { key: 'url', header: t('url'), cell: (s) => (s.url ? <SiteLink url={s.url} label={t('openUrl')} /> : null) },
   ];

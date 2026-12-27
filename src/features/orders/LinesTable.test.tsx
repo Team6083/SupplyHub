@@ -1,7 +1,7 @@
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { MemoryRouter } from 'react-router';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import i18n from '../../i18n';
 import { renderWithHub } from '../../test/fakeApi';
 import type { VendorOrder, VendorOrderLine } from '../../api/procurementHub/types';
@@ -41,5 +41,15 @@ describe('LinesTable', () => {
     expect(hints).toEqual(['12.5', '1500 JPY', '']);
     // An empty price never shows the estimate as if it were filled in.
     expect(previews).toEqual(['Not set', 'Not set', 'Not set']);
+  });
+
+  it('copies the SKU of a line, and has no button on one without', () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const order = { id: 'vo1', status: 'draft', currency: 'USD', totals: { provisional: false, sharedBase: null, separateBase: null, netBase: null }, lines: [line(1, { sku: 'S-1' }), line(2, {})] } as unknown as VendorOrder;
+    renderWithHub(<MemoryRouter><Table order={order} baseCurrency="USD" teamName={() => 'Team'} canWrite={false} onEdit={() => {}} onRemove={() => {}} onClose={() => {}} onReopen={() => {}} /></MemoryRouter>, {});
+    expect(screen.getAllByRole('button', { name: /^Copy / })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy S-1' }));
+    expect(writeText.mock.calls).toEqual([['S-1']]);
   });
 });

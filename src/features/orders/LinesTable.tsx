@@ -11,6 +11,7 @@ import { LuInfo, LuPackage, LuPencil, LuTrash2, LuTriangleAlert, LuUndo2, LuX } 
 import type { VendorOrder, VendorOrderLine } from '../../api/procurementHub/types';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { safeHttpUrl } from '../batches/itemForm';
+import { CopyableCode } from '../catalog/display';
 import { shortDay } from '../dates';
 import { RouteAnchor } from '../../components/RouteLinks';
 import { paths } from '../../paths';
@@ -110,7 +111,8 @@ export function LinesTable({ order, baseCurrency, teamName, canWrite, prices, on
       key: 'name', header: t('line.name'), priority: 'primary',
       cell: (l) => (
         <Stack gap="0" minW="48">
-          <Flex as="span" align="flex-start" gap="1.5">
+          {/* Above the copy button of the SKU below, whose hit area reaches into this line. */}
+          <Flex as="span" align="flex-start" gap="1.5" position="relative" zIndex="1" w="fit-content" maxW="full">
             {/* The reasons and cost splits name lines by number, and the # column is not on a phone. */}
             <Text as="span" hideFrom="lg" color="fg.muted" fontWeight="normal">#{l.lineNo}</Text>
             {safeHttpUrl(l.productUrl)
@@ -118,7 +120,7 @@ export function LinesTable({ order, baseCurrency, teamName, canWrite, prices, on
               : <ClampedText text={l.name} minW="0" />}
             <ProductLinkIcon url={l.productUrl} />
           </Flex>
-          {l.sku && <Text textStyle="xs" color="fg.muted">{l.sku}</Text>}
+          {l.sku && <Text textStyle="xs" color="fg.muted"><CopyableCode value={l.sku} /></Text>}
           {l.neededBy && <Text textStyle="xs" color="fg.muted">{t('line.neededBy', { date: shortDay(l.neededBy) })}</Text>}
         </Stack>
       ),

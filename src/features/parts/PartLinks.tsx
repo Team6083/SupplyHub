@@ -12,7 +12,7 @@ import { useCanWrite } from '../../auth/useAccess';
 import { ShowInactiveSwitch } from '../catalog/ShowInactiveSwitch';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { ListSkeleton } from '../../components/PageStates';
-import { CompanyLink, DescriptionTip, SiteLink, SkuWithBarcode, StatusBadge } from '../catalog/display';
+import { CompanyLink, CopyableCode, DescriptionTip, SiteLink, SkuWithBarcode, StatusBadge } from '../catalog/display';
 import { isManaged, ManagedBadge } from '../catalog/ManagedBadge';
 import { useCompanyLookup } from '../catalog/reference';
 import { lazyForm, SuggestDialog } from '../catalog/SuggestDialog';
@@ -50,7 +50,7 @@ export function ManufacturerPartsSection({ part }: { part: Part }) {
 
   const columns: DataColumn<ManufacturerPart>[] = [
     { key: 'company', header: t('manufacturer'), priority: 'primary', cell: (m) => <HStack gap="2" wrap="wrap"><CompanyLink id={m.companyId} /><StatusBadge status={m.status} /><ManagedBadge record={m} link /><DescriptionTip text={m.description} record={m.mpn} /></HStack> },
-    { key: 'mpn', header: t('mpn'), cell: (m) => m.mpn },
+    { key: 'mpn', header: t('mpn'), cell: (m) => (m.mpn ? <CopyableCode value={m.mpn} /> : null) },
     { key: 'url', header: t('url'), cell: (m) => (m.url ? <SiteLink url={m.url} label={t('openUrl')} /> : null) },
   ];
   // A managed row is changed at its source; adding a supplier part for it creates a record of ours.
@@ -115,11 +115,16 @@ export function SupplierPartsSection({ part }: { part: Part }) {
   const editing = dialog?.id ? (all.find((s) => s.id === dialog.id) ?? null) : null;
   const [suggesting, setSuggesting] = useState<{ row: SupplierPart; target: SuggestTarget } | null>(null);
   const suggestTarget = useSuggestTargets(all.map((s) => s.managedBy));
-  const mpn = (id: string | null) => (id ? (mparts.data?.items.find((m) => m.id === id)?.mpn ?? id) : null);
+  // Only a part number that was found can be copied: the id shown without one is of no use in a shop.
+  const mpn = (id: string | null) => {
+    if (!id) return null;
+    const found = mparts.data?.items.find((m) => m.id === id)?.mpn;
+    return found ? <CopyableCode value={found} /> : id;
+  };
 
   const columns: DataColumn<SupplierPart>[] = [
     { key: 'company', header: t('supplier'), priority: 'primary', cell: (s) => <HStack gap="2" wrap="wrap"><CompanyLink id={s.companyId} /><StatusBadge status={s.status} /><ManagedBadge record={s} link /><DescriptionTip text={s.description} record={s.sku || s.url || s.id} /></HStack> },
-    { key: 'sku', header: t('sku'), cell: (s) => (s.gtin ? <SkuWithBarcode sku={s.sku} gtin={s.gtin} /> : s.sku) },
+    { key: 'sku', header: t('sku'), cell: (s) => (s.gtin ? <SkuWithBarcode sku={s.sku} gtin={s.gtin} /> : s.sku ? <CopyableCode value={s.sku} /> : null) },
     { key: 'pack', header: t('pack'), cell: (s) => `${s.packQuantity} ${s.packUnit ?? part.unit ?? t('pieces')}` },
     { key: 'mpn', header: t('manufacturerPart'), priority: 'secondary', cell: (s) => mpn(s.manufacturerPartId) },
     { key: 'url', header: t('url'), cell: (s) => (s.url ? <SiteLink url={s.url} label={t('openUrl')} /> : null) },

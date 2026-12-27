@@ -1,8 +1,8 @@
 import { Badge, HStack, IconButton, Link as ChakraLink, Stack, Text } from '@chakra-ui/react';
-import { ToggleTip } from '@team6083/ui';
+import { toaster, ToggleTip } from '@team6083/ui';
 import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LuExternalLink, LuStickyNote } from 'react-icons/lu';
+import { LuCopy, LuExternalLink, LuStickyNote } from 'react-icons/lu';
 import type { Part, PartStatus } from '../../api/partbook/generated/model';
 import { ClampedText } from '../../components/ClampedText';
 import { RouteAnchor } from '../../components/RouteLinks';
@@ -38,12 +38,34 @@ export function DescriptionTip({ text, record }: { text: string; record: string 
   );
 }
 
+/** A SKU or part number with a button that copies exactly it, to paste into a shop's search; nothing without one. */
+export function CopyableCode({ value }: { value: string | null }) {
+  const { t } = useTranslation();
+  if (!value) return null;
+  // Without a secure origin there is no `navigator.clipboard`: that throws here too.
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      toaster.success({ title: t('copy.done') });
+    } catch {
+      toaster.error({ title: t('copy.failed') });
+    }
+  };
+  return (
+    <HStack as="span" display="inline-flex" gap="0" minW="0" maxW="full">
+      <Text as="span" minW="0" overflowWrap={{ base: 'anywhere', md: 'normal' }}>{value}</Text>
+      {/* The margins take the button's height down to the smallest text's line, and put its icon at the edge of a phone's card. */}
+      <IconButton variant="ghost" size="sm" my="-2.5" me={{ base: '-2.5', md: '0' }} color="fg.muted" aria-label={t('copy.label', { value })} onClick={() => void copy()}><LuCopy /></IconButton>
+    </HStack>
+  );
+}
+
 /** A supplier part's SKU, if any, with its product barcode on a muted line below. */
 export function SkuWithBarcode({ sku, gtin }: { sku: string | null; gtin: string }) {
   const { t } = useTranslation();
   return (
     <Stack as="span" display="inline-flex" gap="0" align={{ base: 'flex-end', md: 'flex-start' }}>
-      {sku && <span>{sku}</span>}
+      <CopyableCode value={sku} />
       <Text as="span" textStyle="xs" color="fg.muted" whiteSpace="nowrap">{t('barcodeValue', { value: gtin })}</Text>
     </Stack>
   );

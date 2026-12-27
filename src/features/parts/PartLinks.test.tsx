@@ -1,6 +1,7 @@
+import { toaster } from '@team6083/ui';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getGetManufacturerPartQueryKey, getGetSupplierPartQueryKey } from '../../api/partbook/generated/endpoints';
 import type { Part } from '../../api/partbook/generated/model';
 import i18n from '../../i18n';
@@ -231,5 +232,60 @@ describe('the description of a manufacturer or supplier part', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Description: X-1' }));
     const tip = await screen.findByRole('dialog', { name: 'Description: X-1' });
     expect(tip.textContent).toBe('Old stock\nAsk first');
+  });
+});
+
+describe('copying a SKU or part number', () => {
+  const link = { version: 1, partId: 'p1', companyId: 'c1', url: null, description: '', status: 'active' };
+  const supplier = { ...link, manufacturerPartId: null, packQuantity: '1', packUnit: null };
+  const writeText = vi.fn();
+  beforeEach(() => {
+    writeText.mockReset().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const show = () => renderWithApi(
+    <MemoryRouter><ManufacturerPartsSection part={part} /><SupplierPartsSection part={part} /></MemoryRouter>,
+    {
+      'GET /me': meAnswer(),
+      'GET /companies/c1': both,
+      'GET /parts/p1/manufacturer-parts': { items: [{ ...link, id: 'm1', mpn: 'X-1' }] },
+      'GET /parts/p1/supplier-parts': { items: [
+        { ...supplier, id: 's1', sku: 'S-1', gtin: '4006381333931', manufacturerPartId: 'm1' },
+        { ...supplier, id: 's2', sku: null, manufacturerPartId: 'gone' },
+      ] },
+    },
+  );
+
+  it('copies exactly the SKU, not the barcode under it, and the part number', async () => {
+    const success = vi.spyOn(toaster, 'success');
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy S-1' }));
+    await waitFor(() => expect(success).toHaveBeenCalledWith({ title: 'Copied.' }));
+    expect(writeText.mock.calls).toEqual([['S-1']]);
+    // The manufacturer part's own row and the supplier part that names it.
+    const mpn = await screen.findAllByRole('button', { name: 'Copy X-1' });
+    expect(mpn).toHaveLength(2);
+    fireEvent.click(mpn[1]!);
+    expect(writeText).toHaveBeenLastCalledWith('X-1');
+  });
+
+  it('has no button for a missing SKU or for the id shown in place of a part number', async () => {
+    show();
+    await screen.findByText('gone');
+    await screen.findByRole('button', { name: 'Copy S-1' });
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /^Copy / }).map((b) => b.getAttribute('aria-label')).sort()).toEqual(['Copy S-1', 'Copy X-1', 'Copy X-1']));
+  });
+
+  it.each([
+    ['refuses', () => writeText.mockRejectedValue(new Error('denied'))],
+    ['is missing', () => Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })],
+  ])('asks to copy by hand when the clipboard %s', async (_, broken) => {
+    broken();
+    const error = vi.spyOn(toaster, 'error');
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy S-1' }));
+    await waitFor(() => expect(error).toHaveBeenCalledWith({ title: 'Could not copy. Select the text and copy it by hand.' }));
   });
 });

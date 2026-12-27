@@ -37,7 +37,7 @@ const QUEUE = {
   items: [
     group('v2', 'Beta', [queued(3, 'v2')]),
     group(null, '', [queued(4, null, { vendorName: 'Typed Shop' })]),
-    group('v1', 'Acme', [queued(2, 'v1', { neededBy: '2030-05-01' }), queued(1, 'v1', { neededBy: '2030-04-01' }), queued(9, 'v1')]),
+    group('v1', 'Acme', [queued(2, 'v1', { neededBy: '2030-05-01' }), queued(1, 'v1', { neededBy: '2030-04-01', sku: 'Q-1' }), queued(9, 'v1')]),
     group('v3', 'Gamma', [queued(5, 'v3')]),
   ],
 };
@@ -95,6 +95,16 @@ describe('adding queue items from a draft order', () => {
     const { dialog } = await open();
     expect(listed(dialog)).toEqual(['1', '2', '4', '3', '5']);
     expect(within(dialog).getByText('Typed Shop')).toBeTruthy();
+  });
+
+  it('copies a queue item\'s SKU without picking the item', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const { dialog } = await open();
+    await click(button(dialog, 'Copy Q-1'));
+    expect(writeText.mock.calls).toEqual([['Q-1']]);
+    expect(within(dialog).queryAllByRole('checkbox', { checked: true })).toHaveLength(0);
+    expect(button(dialog, 'Add 0 items').disabled).toBe(true);
   });
 
   it('keeps what the search hides selected, and sends it with chained versions', async () => {
