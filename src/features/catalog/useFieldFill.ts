@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useWatch, type FieldValues, type UseFormReturn } from 'react-hook-form';
-import { offerFor, planFill, storeFilled, type Field, type Fields, type Offer, type Origins, type Source, type Sources, type Write } from './fillRule';
+import { isSame, offerFor, planFill, storeFilled, type Field, type Fields, type Offer, type Origins, type Source, type Sources, type Write } from './fillRule';
 
 interface Options<T extends FieldValues> {
   form: UseFormReturn<T>;
@@ -72,9 +72,11 @@ export function useFieldFill<T extends FieldValues>({ form, inputs, read, write,
       commit({}, {});
     },
     offer: (field: Field) => {
-      const offer = offerFor(field, read()[field], state.sources);
-      // The catalog's value, where the store's has taken its place.
-      return offer && { ...offer, undo: offer.source === 'catalog' && state.origins[field]?.by === 'store' };
+      const current = read()[field];
+      const offer = offerFor(field, current, state.sources);
+      // The catalog's value, where the store's has taken its place: not one kept from an earlier choice.
+      const replaced = state.origins[field]?.by === 'store' && isSame(field, current, state.sources.store?.[field]);
+      return offer && { ...offer, undo: offer.source === 'catalog' && replaced };
     },
     storeFields: storeFilled(read(), state.origins),
     has: (source: Source) => Object.values(state.origins).some((o) => o?.by === source),
