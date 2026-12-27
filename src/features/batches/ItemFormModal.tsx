@@ -20,6 +20,7 @@ import { AppDialog, DialogFooter } from '../../components/ui/dialog';
 import { FormField } from '../../components/ui/field';
 import { useFieldError } from '../../components/ui/form';
 import { SelectField } from '../../components/ui/select';
+import { FillStatus } from '../catalog/FillStatus';
 import { OverwritePrompt } from '../catalog/OverwritePrompt';
 import { PickNotes } from '../catalog/PickNotes';
 import { closestPriority, offeredPriorities, priorityLabel } from '../teams/priority';
@@ -104,14 +105,18 @@ function Inner({ onClose, batch, team, defaultSubgroupId, item: opened, prefill,
   const lookupEnabled = meta.data?.lookupEnabled === true;
   const catalog = useBackendAccess('partbook').status === 'granted';
   const fill = useProductFill({ form, currencies, vendors: vendors.data ?? [], lookupEnabled, catalog });
-  const { mark } = fill;
   const skuValue = useWatch({ control: form.control, name: 'sku' });
+  const priceValue = useWatch({ control: form.control, name: 'unitPrice' });
   // Find first: a new item starts with just a search box; product fields stay in form state while hidden.
   const findFirst = (lookupEnabled || catalog) && !item && !prefill;
   const showProduct = !findFirst || fill.expanded;
   const onUrlPaste = (e: ClipboardEvent<HTMLInputElement>) => {
     const text = e.clipboardData.getData('text').trim();
-    if (lookupEnabled && safeHttpUrl(text)) void fill.runLookup(text);
+    if (!lookupEnabled || !safeHttpUrl(text)) return;
+    // The lookup writes the URL into an empty URL field itself: pasting it too would double it there, or put it into
+    // whatever has the focus once the search box is gone.
+    if (!form.getValues('productUrl').trim()) e.preventDefault();
+    void fill.runLookup(text);
   };
   const submitWith = (andResubmit: boolean) => form.handleSubmit((v) => {
     const body = { ...toItemRequest(v), ...(!item && relatedTo ? { relatedItemId: relatedTo.id } : {}), ...(!item && fill.lookupFields.length > 0 ? { autoFilledFields: fill.lookupFields, lookupProvider: LOOKUP_PROVIDER } : {}) };
@@ -140,16 +145,17 @@ function Inner({ onClose, batch, team, defaultSubgroupId, item: opened, prefill,
         <form id="item-form" onSubmit={submit} noValidate>
           <Stack gap="3">
             {findFirst && !fill.expanded && <ProductFinder fill={fill} lookupEnabled={lookupEnabled} catalog={catalog} onPaste={onUrlPaste} />}
+            <FillStatus state={fill.status} priceMissing={!priceValue.trim()} />
             {showProduct && (
               <>
-                <FormField label={t('item.name')} required helperText={mark('name')} errorText={fieldError(err.name)}>
+                <FormField label={t('item.name')} required errorText={fieldError(err.name)}>
                   <Input {...form.register('name')} />
                 </FormField>
-                <FormField label={t('item.productUrl')} helperText={mark('productUrl') ?? (lookupEnabled ? t('lookup.help') : undefined)} errorText={fieldError(err.productUrl)}>
+                <FormField label={t('item.productUrl')} helperText={lookupEnabled ? t('lookup.help') : undefined} errorText={fieldError(err.productUrl)}>
                   {lookupEnabled ? (
                     <Group attached w="full">
                       <Input flex="1" type="url" placeholder="https://" onPaste={onUrlPaste} {...form.register('productUrl')} />
-                      <Button type="button" size="sm" h="auto" alignSelf="stretch" variant="outline" loading={fill.busy}
+                      <Button type="button" size="sm" h="auto" alignSelf="stretch" variant="outline" disabled={fill.busy}
                         onClick={() => void fill.runLookup(form.getValues('productUrl') || form.getValues('sku'))}>
                         {t('lookup.action')}
                       </Button>
@@ -161,7 +167,7 @@ function Inner({ onClose, batch, team, defaultSubgroupId, item: opened, prefill,
                 {/* Vendor, SKU and price share a row (the price keeps a little more room for its currency). */}
                 <SimpleGrid templateColumns={{ base: '1fr', sm: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr)' }} gap="3">
                   <Controller control={form.control} name="vendorId" render={({ field }) => (
-                    <SelectField label={t('item.vendor')} helperText={mark('vendorId')} placeholder={t('item.noVendor')} name={field.name} value={field.value} onBlur={field.onBlur}
+                    <SelectField label={t('item.vendor')} placeholder={t('item.noVendor')} name={field.name} value={field.value} onBlur={field.onBlur}
                       // Choosing a listed vendor fills in its default currency (still changeable afterwards).
                       onChange={(id) => {
                         field.onChange(id);
@@ -170,11 +176,11 @@ function Inner({ onClose, batch, team, defaultSubgroupId, item: opened, prefill,
                       }}
                       options={[...offeredVendors.map((v) => ({ value: v.id, label: named(v.name, v.active) })), { value: 'other', label: t('item.vendorOther') }]} />
                   )} />
-                  <FormField label={t('item.sku')} helperText={mark('sku')}>
+                  <FormField label={t('item.sku')}>
                     <Input {...form.register('sku')} />
                   </FormField>
                   {/* Price and currency read as one input: the currency is the price's end addon. */}
-                  <FormField label={t('item.unitPrice')} required helperText={mark('estimatedUnitPrice')} errorText={fieldError(err.unitPrice) ?? fieldError(err.currency)}>
+                  <FormField label={t('item.unitPrice')} required errorText={fieldError(err.unitPrice) ?? fieldError(err.currency)}>
                     <Group attached w="full">
                       <Input flex="1" inputMode="decimal" {...form.register('unitPrice')} />
                       <Controller control={form.control} name="currency" render={({ field }) => (

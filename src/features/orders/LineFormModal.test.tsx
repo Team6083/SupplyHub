@@ -39,17 +39,32 @@ describe('LineFormModal parts catalog', () => {
     await choose(/M3 screw/);
     expect(field(/^Name/).value).toBe('M3 screw');
     expect(field(/^SKU/).value).toBe('A-100');
-    // The answer is for a SKU asked by address, so it counts.
+    // The answer to the SKU names no SKU, so the address is asked too.
     await waitFor(() => expect(field(/^Unit price/).value).toBe('8'));
+    expect(calls.filter((c) => c.path === '/lookup').map((c) => c.query.get('q'))).toEqual(['A-100', 'https://acme.example/A-100']);
+    expect(screen.getByText('Filled from the parts catalog and the product lookup.')).toBeTruthy();
   });
 
-  it('leaves the price empty when it is in another currency', async () => {
-    const { calls } = show({ 'GET /lookup': price('USD') });
+  it('leaves the price empty when it is in another currency, and says so', async () => {
+    show({ 'GET /lookup': price('USD') });
+    await search('A-200');
+    await choose(/M4 screw/);
+    expect(await screen.findByText("The price found, 8 USD, is not in the order's currency, so it was not filled in.")).toBeTruthy();
+    expect(field(/^Unit price/).value).toBe('');
+  });
+
+  it('tells that it is looking up, then that no price was found', async () => {
+    let answer: (v: unknown) => void = () => undefined;
+    const { calls } = show({ 'GET /lookup': () => new Promise((r) => { answer = r; }) });
     await search('A-200');
     await choose(/M4 screw/);
     await waitFor(() => expect(calls.some((c) => c.path === '/lookup')).toBe(true));
-    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
-    expect(field(/^Unit price/).value).toBe('');
+    expect(screen.getByText('Looking up product details…')).toBeTruthy();
+    await act(async () => { answer({ ...price('TWD'), sku: 'A-200', unitPrice: null }); });
+    expect(await screen.findByText('No price was found; enter it yourself.')).toBeTruthy();
+    expect(screen.getByText('Filled from the parts catalog.')).toBeTruthy();
+    fireEvent.change(field(/^Unit price/), { target: { value: '5' } });
+    expect(screen.queryByText('No price was found; enter it yourself.')).toBeNull();
   });
 
   it('asks before replacing a typed name', async () => {

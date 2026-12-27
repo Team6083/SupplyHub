@@ -7,6 +7,7 @@ import { useMeta } from '../../api/procurementHub/meta';
 import { useHubApi } from '../../api/procurementHub/useHubApi';
 import { FormField } from '../../components/ui/field';
 import { lookupSupplierPart } from '../batches/productLookup';
+import { FillStatus, type FillState } from '../catalog/FillStatus';
 import { OverwritePrompt } from '../catalog/OverwritePrompt';
 import { packSize } from '../catalog/partDetails';
 import { PickNotes, type Picked } from '../catalog/PickNotes';
@@ -38,7 +39,9 @@ export function LinePartSearch({ companyId, currency, form }: Props) {
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<Picked | null>(null);
   const [conflicts, setConflicts] = useState<{ name?: string; sku?: string }>({});
+  const [status, setStatus] = useState<FillState | null>(null);
   const sku = useWatch({ control: form.control, name: 'sku' });
+  const price = useWatch({ control: form.control, name: 'price' });
   // What the last choice put in the form: the next one may replace that without asking.
   const filled = useRef<{ name?: string; sku?: string; price?: string }>({});
   const seq = useRef(0);
@@ -62,10 +65,19 @@ export function LinePartSearch({ companyId, currency, form }: Props) {
     }
     setConflicts(asked);
     setPicked({ sku: next.sku, pack: packSize(s, null), noSupplier: false });
-    if (!lookupEnabled) return;
+    const done = { looking: false, catalog: (['name', 'sku'] as const).some((f) => next[f] && asked[f] === undefined), lookup: false };
+    if (!lookupEnabled) {
+      setStatus({ ...done, searched: false });
+      return;
+    }
+    setStatus({ ...done, looking: true, searched: true });
     const r = await lookupSupplierPart(api, s);
-    if (mine !== seq.current || r?.unitPrice?.currency !== currency || form.getValues('price').trim()) return;
-    set('price', r.unitPrice.amount);
+    if (mine !== seq.current) return;
+    const found = r?.unitPrice ?? undefined;
+    const usable = found?.currency === currency;
+    const fill = usable && !form.getValues('price').trim();
+    if (fill && found) set('price', found.amount);
+    setStatus({ ...done, lookup: fill, searched: true, otherPrice: usable ? undefined : found });
   };
   const fields = (['name', 'sku'] as const).filter((f) => conflicts[f] !== undefined);
 
@@ -76,12 +88,14 @@ export function LinePartSearch({ companyId, currency, form }: Props) {
           onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} />
       </FormField>
       <CompanyPartSuggestions companyId={companyId} query={query} onPick={(s) => void choose(s)} />
+      <FillStatus state={status} priceMissing={!price.trim()} />
       {fields.length > 0 && (
         <OverwritePrompt
           message={t('line.overwritePrompt', { fields: fields.map((f) => t(`line.${f}`)).join(', ') })}
           overwrite={t('batches:lookup.overwrite')} keep={t('batches:lookup.keep')}
           onOverwrite={() => {
             for (const f of fields) set(f, conflicts[f]!);
+            setStatus((cur) => cur && { ...cur, catalog: true });
             setConflicts({});
           }}
           onKeep={() => setConflicts({})}

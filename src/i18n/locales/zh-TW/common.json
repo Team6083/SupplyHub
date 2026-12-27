@@ -110,7 +110,15 @@
     "noSku": "沒有 SKU",
     "pack": "每包 {{size}}",
     "packHint": "這個 SKU 的 1 個單位是 {{size}} 一包。",
-    "noSupplier": "零件庫裡沒有這個零件的廠商資料，只帶入了名稱。",
-    "filled": "由零件庫帶入"
+    "noSupplier": "零件庫裡沒有這個零件的廠商資料，只帶入了名稱。"
+  },
+  "fillStatus": {
+    "looking": "正在查詢產品資料…",
+    "fromCatalog": "已從零件庫帶入。",
+    "fromLookup": "已從產品查詢帶入。",
+    "fromBoth": "已從零件庫和產品查詢帶入。",
+    "noPrice": "查不到單價，請自行填寫。",
+    "enterPrice": "請自行填寫單價。",
+    "otherCurrency": "查到的單價 {{amount}} {{currency}} 與訂單幣別不同，因此沒有帶入。"
   }
 }

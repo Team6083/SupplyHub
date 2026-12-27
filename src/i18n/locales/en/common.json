@@ -110,7 +110,15 @@
     "noSku": "No SKU",
     "pack": "pack of {{size}}",
     "packHint": "One unit of this SKU is a pack of {{size}}.",
-    "noSupplier": "The parts catalog has no supplier for this part, so only the name was filled in.",
-    "filled": "Filled from the parts catalog"
+    "noSupplier": "The parts catalog has no supplier for this part, so only the name was filled in."
+  },
+  "fillStatus": {
+    "looking": "Looking up product details…",
+    "fromCatalog": "Filled from the parts catalog.",
+    "fromLookup": "Filled from the product lookup.",
+    "fromBoth": "Filled from the parts catalog and the product lookup.",
+    "noPrice": "No price was found; enter it yourself.",
+    "enterPrice": "Enter the unit price yourself.",
+    "otherCurrency": "The price found, {{amount}} {{currency}}, is not in the order's currency, so it was not filled in."
   }
 }

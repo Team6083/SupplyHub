@@ -1,6 +1,8 @@
+import { ApiError } from '@team6083/ui';
 import type { SupplierPart } from '../../api/partbook/generated/model';
 import type { components } from '../../api/procurementHub/schema';
 import type { useHubApi } from '../../api/procurementHub/useHubApi';
+import { safeHttpUrl } from '../../lib/safeHttpUrl';
 import type { ItemForm } from './itemForm';
 
 export type LookupResult = components['schemas']['LookupResult'];
@@ -52,16 +54,35 @@ export function planLookupFill(form: ItemForm, r: LookupResult, currencies: stri
   return { fills, conflicts };
 }
 
+const hostOf = (url: string | null | undefined) => {
+  const safe = safeHttpUrl(url);
+  return safe && new URL(safe).hostname.replace(/^www\./, '');
+};
+
+/** Whether the answer to a SKU is the supplier part's product: the same SKU, and not from another store that uses it too. */
+function isSameProduct(r: LookupResult, sku: string, url: string | null | undefined): boolean {
+  const [asked, answered] = [hostOf(url), hostOf(r.url)];
+  return r.sku.trim().toLowerCase() === sku.toLowerCase() && (!asked || !answered || asked === answered);
+}
+
 /**
- * Looks up a supplier part chosen from the catalog, for its price: by its address, else by its SKU. Null when there is
- * nothing to ask with, the lookup fails, or the answer to a SKU is for another one.
+ * Looks up a supplier part chosen from the catalog, for its price: by its SKU, else (no SKU, nothing found, or another
+ * product) by its address. Null when there is nothing to ask with or the lookup finds nothing or fails.
  */
 export async function lookupSupplierPart(api: ReturnType<typeof useHubApi>, { url, sku }: Pick<SupplierPart, 'url' | 'sku'>): Promise<LookupResult | null> {
-  const q = url || sku;
-  if (!q) return null;
+  const ask = (q: string) => api.get<LookupResult>('/lookup', { query: { q } });
+  const code = sku?.trim();
   try {
-    const r = await api.get<LookupResult>('/lookup', { query: { q } });
-    return url || r.sku.trim().toLowerCase() === q.toLowerCase() ? r : null;
+    if (code) {
+      try {
+        const r = await ask(code);
+        if (isSameProduct(r, code, url)) return r;
+      } catch (e) {
+        // A busy or unreachable lookup is not asked a second time.
+        if (!(e instanceof ApiError && e.code === 'lookup_not_found')) throw e;
+      }
+    }
+    return url ? await ask(url) : null;
   } catch {
     return null;
   }

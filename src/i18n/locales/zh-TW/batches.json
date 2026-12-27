@@ -356,12 +356,12 @@
   },
   "lookup": {
     "queryLabel": "產品網址或 SKU",
-    "queryHelp": "貼上產品網址或輸入 SKU 後查詢，自動填入產品資料。",
+    "queryHelp": "貼上產品網址，或輸入 SKU。",
     "queryPlaceholder": "https://… 或 SKU",
     "manual": "手動填寫",
     "action": "查詢",
+    "asSku": "用「{{text}}」當作 SKU 查詢",
     "help": "貼上產品網址，或輸入 SKU 後按「查詢」，自動填入空白欄位。",
-    "autoFilled": "由查詢自動帶入",
     "inStock": "商店標示此產品有庫存。",
     "outOfStock": "商店標示此產品無庫存。",
     "overwritePrompt": "查詢結果與你已填寫的欄位不同：{{fields}}。要覆寫嗎？",
@@ -394,10 +394,10 @@
   },
   "find": {
     "label": "查找零件",
-    "help": "輸入名稱、製造商料號、SKU 或條碼，再選擇零件帶入資料。",
+    "help": "輸入名稱、製造商料號、SKU 或條碼，再選擇零件。",
     "placeholder": "名稱、製造商料號、SKU 或條碼",
     "bothLabel": "零件、SKU 或產品網址",
-    "bothHelp": "從清單選擇零件，或貼上產品網址、輸入 SKU 後按「查詢」，自動填入產品資料。",
+    "bothHelp": "選擇零件、貼上產品網址，或輸入 SKU。",
     "bothPlaceholder": "名稱、SKU、條碼或 https://…"
   }
 }
