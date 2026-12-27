@@ -314,7 +314,8 @@ describe('ItemFormModal parts catalog', () => {
     expect(field('Name').value).toBe('M3 screw');
     fireEvent.click(useName()!);
     expect(field('Name').value).toBe('Store title');
-    expect(document.activeElement).toBe(field('Name'));
+    // The form moves the focus a moment later.
+    await waitFor(() => expect(document.activeElement).toBe(field('Name')));
     expect(useName()).toBeNull();
     const body = await submit(calls);
     expect(body.name).toBe('Store title');

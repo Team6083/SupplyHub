@@ -92,7 +92,8 @@ describe('LineFormModal parts catalog', () => {
     expect(field(/^Name/).value).toBe('M3 screw');
     fireEvent.click(useName()!);
     expect(field(/^Name/).value).toBe('Store M3');
-    expect(document.activeElement).toBe(field(/^Name/));
+    // The form moves the focus a moment later.
+    await waitFor(() => expect(document.activeElement).toBe(field(/^Name/)));
     expect(useName()).toBeNull();
     await search('M4');
     await choose(/M4 screw/);
