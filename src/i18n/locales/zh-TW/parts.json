@@ -147,6 +147,17 @@
   "variantParametersNote": "這些參數由範本零件的各個變體分別填寫。皆為選填，也可以之後在變體的頁面填寫。",
   "addSupplierPartFrom": "以此新增供應商零件",
   "alsoAddSupplierPart": "同時新增為供應商零件",
+  "storeLookup": {
+    "label": "查詢商品",
+    "help": "輸入 SKU、條碼或商品連結，自動填入你沒改過的欄位。",
+    "placeholder": "SKU、條碼或 https://…",
+    "action": "查詢",
+    "notFound": "找不到這個 SKU、條碼或連結的商品，請手動填寫。",
+    "chooseCompany": "在「{{store}}」找到，請選擇供應商公司。",
+    "supplierNote": "{{product}}，詳細欄位在表單最下方。",
+    "existing": "零件庫已經有這個 SKU：",
+    "linkFailed": "零件已建立，但供應商零件沒有新增成功。請修正後再按「儲存」，或直接關閉前往零件頁面。"
+  },
   "supplierPart": "供應商零件",
   "unitValue": "單位：{{unit}}",
   "home": {

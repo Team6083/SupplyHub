@@ -10,7 +10,7 @@ export type Source = 'catalog' | 'store';
 export interface FillVendor { id: string; name: string }
 export interface FillPrice { amount: string; currency: string }
 
-export type Fields = { name: string; vendor: FillVendor; sku: string; productUrl: string; price: FillPrice };
+export type Fields = { name: string; vendor: FillVendor; sku: string; productUrl: string; price: FillPrice; gtin: string };
 export type Field = keyof Fields;
 type Value = Fields[Field];
 

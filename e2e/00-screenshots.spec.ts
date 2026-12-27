@@ -3,7 +3,7 @@ import { expectSignedIn } from './support/app';
 import { openWithToken, partbookAs } from './support/api';
 import { seedPurchasing } from './support/screenshotData';
 import { serveScanTally, type StubJob } from './support/scantally';
-import { storageStatePath, type UserKey } from './support/env';
+import { API_URL, storageStatePath, type UserKey } from './support/env';
 import { applySource, serveSourceFiles, SOURCE_COMPANY_NAME, SOURCE_PART_NAME } from './support/source';
 
 /*
@@ -550,6 +550,37 @@ for (const viewport of ['desktop', 'phone'] as const) {
     await rita.page.getByRole('button', { name: 'Match', exact: true }).click();
     await dialogShot(rita.page, /^Match line/, 'delivery-match');
     await rita.context.close();
+
+    // A new part filled from a store lookup (nothing is saved). There is no lookup provider here: the browser is told
+    // there is one, and its answer is given here.
+    const olga = await open('olga', '/parts');
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, x-request-id', 'access-control-allow-methods': 'GET' };
+    await olga.context.route(`${API_URL}/api/v1/meta`, async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...(await response.json() as object), lookupEnabled: true } });
+    });
+    await olga.context.route(`${API_URL}/api/v1/lookup?**`, (route) => route.request().method() === 'OPTIONS'
+      ? route.fulfill({ status: 204, headers: cors })
+      : route.fulfill({
+        headers: cors,
+        json: {
+          name: 'Flanged bearing 8 mm', vendorId: null, vendorName: 'Acme Fasteners', sku: 'AF-BRG-8F',
+          unitPrice: { amount: '1.80', currency: 'USD' }, url: 'https://acme.example.org/bearings/fb-8', inStock: true, fetchedAt: null, stale: false,
+        },
+      }));
+    await olga.page.goto('/parts/new');
+    const creating = olga.page.getByRole('dialog', { name: 'New part' });
+    await creating.getByRole('textbox', { name: 'Look up a product' }).fill('4006381333931');
+    await creating.getByRole('button', { name: 'Look up' }).click();
+    const supplierPart = creating.getByRole('group', { name: 'Supplier part' });
+    await expect(supplierPart.getByLabel('SKU')).toHaveValue('AF-BRG-8F');
+    await expect(supplierPart.getByRole('combobox', { name: /^Supplier/ })).toHaveValue('Acme Fasteners');
+    await shot(olga.page, 'part-new-lookup');
+    // The dialog's body scrolls: the top and the end.
+    await supplierPart.getByLabel('Description').scrollIntoViewIfNeeded();
+    await shot(olga.page, 'part-new-lookup-end');
+    await olga.context.close();
 
     const outsider = await open('peter', '/batches');
     await expect(outsider.page.getByRole('heading', { name: 'No access to purchasing' })).toBeVisible();

@@ -127,8 +127,9 @@ function Inner({ onClose, batch, team, defaultSubgroupId, item: opened, prefill,
     <FillOffer offer={fill.offer(field)} onUse={(o) => {
       fill.take(o);
       // To the field the click has changed: the button may be gone.
-      if (o.field !== 'vendor') form.setFocus(FOCUS[o.field]);
-      else if (o.value.id === 'other') form.setFocus('vendorName');
+      if (o.field === 'vendor') {
+        if (o.value.id === 'other') form.setFocus('vendorName');
+      } else if (o.field !== 'gtin') form.setFocus(FOCUS[o.field]);
     }} />
   );
   const submitWith = (andResubmit: boolean) => form.handleSubmit((v) => {

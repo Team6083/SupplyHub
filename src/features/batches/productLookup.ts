@@ -10,7 +10,7 @@ export type LookupResult = components['schemas']['LookupResult'];
 export type LookupField = 'name' | 'vendorId' | 'sku' | 'estimatedUnitPrice' | 'productUrl';
 
 /** The request's name of each filled field. */
-export const LOOKUP_FIELD: Record<Field, LookupField> = { name: 'name', vendor: 'vendorId', sku: 'sku', price: 'estimatedUnitPrice', productUrl: 'productUrl' };
+export const LOOKUP_FIELD: Record<Exclude<Field, 'gtin'>, LookupField> = { name: 'name', vendor: 'vendorId', sku: 'sku', price: 'estimatedUnitPrice', productUrl: 'productUrl' };
 
 /** The only provider today; /meta does not say which one is configured. */
 export const LOOKUP_PROVIDER = 'partfinder';

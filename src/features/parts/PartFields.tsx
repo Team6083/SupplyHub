@@ -28,6 +28,8 @@ interface Props {
   variant?: boolean;
   /** Without the image fields: part files have no images. */
   noImage?: boolean;
+  /** Shown below the name. */
+  nameNote?: ReactNode;
   /** Shown right after the category. */
   children?: ReactNode;
 }
@@ -35,7 +37,7 @@ interface Props {
 const FLAGS = ['isTemplate', 'isVirtual', 'isPurchaseable', 'isAssembly'] as const;
 
 /** The fields of a part itself (not its parameters), shared by creating and editing. */
-export function PartFields({ form, categoryLocked = false, categoryHelp, categories: offered, categoryNote, variant = false, noImage = false, children }: Props) {
+export function PartFields({ form, categoryLocked = false, categoryHelp, categories: offered, categoryNote, variant = false, noImage = false, nameNote, children }: Props) {
   const { t } = useTranslation('parts');
   const all = useCategories();
   const categories = offered ?? all.categories;
@@ -47,7 +49,10 @@ export function PartFields({ form, categoryLocked = false, categoryHelp, categor
   const previewUrl = useDebouncedValue(imageUrl, 500);
   return (
     <Stack gap="3">
-      <FormField label={t('name')} required errorText={fieldError(err.name)}><Input maxLength={200} {...form.register('name')} /></FormField>
+      <Stack gap="1">
+        <FormField label={t('name')} required errorText={fieldError(err.name)}><Input maxLength={200} {...form.register('name')} /></FormField>
+        {nameNote}
+      </Stack>
       <Controller control={form.control as Control<PartValues>} name="categoryId" render={({ field }) => (
         <CategoryPicker
           label={t('category')} required categories={categories} value={field.value} onChange={field.onChange} onBlur={field.onBlur}

@@ -28,7 +28,7 @@ export function PartPage() {
 
   return (
     <Stack gap="6">
-      <PartSummary part={part} reload={reload} parameterEditorOpen={parameterEditorOpen} />
+      <PartSummary key={part.id} part={part} reload={reload} parameterEditorOpen={parameterEditorOpen} />
       <BackendSection service="partbook">
         <PartParameters part={part} reload={reload} onEditingChange={setParameterEditorOpen} />
         {part.isTemplate && <PartVariants part={part} />}

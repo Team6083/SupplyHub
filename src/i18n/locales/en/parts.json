@@ -150,6 +150,17 @@
   "variantParametersNote": "Each variant of the template part fills these in. They are optional and can also be filled in later on the variant's page.",
   "addSupplierPartFrom": "Add supplier part from this",
   "alsoAddSupplierPart": "Also add it as a supplier part",
+  "storeLookup": {
+    "label": "Look up a product",
+    "help": "Enter an SKU, a barcode or a product link to fill in the fields you have not changed.",
+    "placeholder": "SKU, barcode or https://…",
+    "action": "Look up",
+    "notFound": "No product was found for that SKU, barcode or link. You can fill in the part by hand.",
+    "chooseCompany": "Found at {{store}}. Choose the supplier company.",
+    "supplierNote": "{{product}}. Its details are at the end of the form.",
+    "existing": "Already in the catalog with this SKU:",
+    "linkFailed": "The part was created, but its supplier part was not. Fix it and save again, or close to go to the part."
+  },
   "supplierPart": "Supplier part",
   "unitValue": "Unit: {{unit}}",
   "home": {

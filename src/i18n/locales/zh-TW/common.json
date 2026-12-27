@@ -131,7 +131,8 @@
       "vendor": "廠商",
       "sku": "SKU",
       "productUrl": "產品網址",
-      "price": "單價"
+      "price": "單價",
+      "gtin": "商品條碼"
     }
   },
   "fillStatus": {

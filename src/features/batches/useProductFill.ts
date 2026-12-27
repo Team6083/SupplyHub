@@ -80,6 +80,9 @@ export function useProductFill({ form, currencies, baseCurrency, vendors, lookup
         set('unitPrice', change.value?.amount ?? '');
         set('currency', change.value?.currency ?? vendorCurrency(form.getValues('vendorId')) ?? baseCurrency);
         break;
+      case 'gtin':
+        // An item has no barcode.
+        break;
       default:
         set(change.field, change.value ?? '');
     }
@@ -197,7 +200,7 @@ export function useProductFill({ form, currencies, baseCurrency, vendors, lookup
   return {
     busy: run?.looking === true, status: run && { ...run, catalog: fill.has('catalog'), lookup: fill.has('store'), inStock }, error, picked, pick, expanded, runLookup,
     /** The fields that the external lookup filled: the server records them as its provenance. */
-    lookupFields: fill.storeFields.map((f) => LOOKUP_FIELD[f]),
+    lookupFields: fill.storeFields.flatMap((f) => (f === 'gtin' ? [] : [LOOKUP_FIELD[f]])),
     offer: fill.offer,
     take: fill.take,
     /** Forgets every run, for a form that is filled anew. */

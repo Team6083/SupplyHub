@@ -131,7 +131,8 @@
       "vendor": "Vendor",
       "sku": "SKU",
       "productUrl": "Product URL",
-      "price": "Unit price"
+      "price": "Unit price",
+      "gtin": "Barcode"
     }
   },
   "fillStatus": {

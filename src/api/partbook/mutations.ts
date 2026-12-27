@@ -217,6 +217,15 @@ export function useCreateSupplierPart(partId: string) {
   });
 }
 
+/** The same for a part that was just created, whose id is not known when the form is shown. */
+export function useCreateSupplierPartOf() {
+  const qc = useQueryClient();
+  return useGuardedMutation<{ partId: string; body: SupplierPartCreate }, SupplierPart>({
+    mutationFn: ({ partId, body }) => createSupplierPart(partId, body),
+    onSuccess: (s) => afterSupplierPartWrite(qc, s),
+  });
+}
+
 /** PATCH, deactivate or activate of one supplier part; `row` is the part as listed (its version is sent). */
 export function useSupplierPartWrite() {
   const qc = useQueryClient();
