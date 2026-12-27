@@ -35,6 +35,8 @@ test('variants are listed under their template part, and one by one when asked',
   await expect(match).toBeVisible();
   await expect(templateLink).toBeVisible();
   await page.keyboard.press('Escape');
+  // The closing panel gives the focus back a moment later: it must not take it from the link below.
+  await expect(page.getByRole('button', { name: /Filter/ })).toBeFocused();
   const grouped = page.url();
 
   // By keyboard: the link opens the variants, not the template part's page.
