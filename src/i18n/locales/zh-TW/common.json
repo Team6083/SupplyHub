@@ -113,6 +113,10 @@
     "packHint": "這個 SKU 的 1 個單位是 {{size}} 一包。",
     "noSupplier": "零件庫裡沒有這個零件的廠商資料，只帶入了名稱。"
   },
+  "storeName": {
+    "label": "商店名稱：{{name}}",
+    "use": "改用這個名稱"
+  },
   "fillStatus": {
     "looking": "正在網路商店查詢產品資料…",
     "fromCatalog": "已從零件庫帶入。",

@@ -304,6 +304,57 @@ describe('ItemFormModal parts catalog', () => {
     expect(body).toMatchObject({ autoFilledFields: ['estimatedUnitPrice'], lookupProvider: 'partfinder' });
   });
 
+  const useName = () => screen.queryByRole('button', { name: 'Use this name' });
+
+  it("offers the store's name, keeping the catalog's until it is taken", async () => {
+    const { calls } = open({ 'GET /lookup': price }, true);
+    await search('screw', BOTH);
+    await choose(/M3 screw/);
+    expect(await screen.findByText("Store's name: Store title")).toBeTruthy();
+    expect(field('Name').value).toBe('M3 screw');
+    fireEvent.click(useName()!);
+    expect(field('Name').value).toBe('Store title');
+    expect(document.activeElement).toBe(field('Name'));
+    expect(useName()).toBeNull();
+    const body = await submit(calls);
+    expect(body.name).toBe('Store title');
+    expect((body.autoFilledFields as string[]).sort()).toEqual(['estimatedUnitPrice', 'name']);
+  });
+
+  it('offers the name again after another one is typed, which the server is not told the lookup filled', async () => {
+    const { calls } = open({ 'GET /lookup': price }, true);
+    await search('screw', BOTH);
+    await choose(/M3 screw/);
+    await screen.findByRole('button', { name: 'Use this name' });
+    fireEvent.click(useName()!);
+    fireEvent.change(field('Name'), { target: { value: 'My screw' } });
+    expect(useName()).toBeTruthy();
+    fireEvent.change(field('Name'), { target: { value: ' Store title ' } });
+    expect(useName()).toBeNull();
+    const body = await submit(calls);
+    expect(body.autoFilledFields).toEqual(['estimatedUnitPrice']);
+  });
+
+  it.each([['the same name', ' M3 screw '], ['no name', '']])('offers nothing when the store gives %s', async (_case, name) => {
+    open({ 'GET /lookup': { ...price, name } }, true);
+    await search('screw', BOTH);
+    await choose(/M3 screw/);
+    await waitFor(() => expect(field('Unit price').value).toBe('12.5'));
+    expect(useName()).toBeNull();
+  });
+
+  it('drops the offer on a new lookup', async () => {
+    open({ 'GET /lookup': price }, true);
+    await search('screw', BOTH);
+    await choose(/M3 screw/);
+    await screen.findByRole('button', { name: 'Use this name' });
+    fireEvent.click(screen.getByRole('button', { name: 'Look up' }));
+    expect(useName()).toBeNull();
+    // A direct lookup asks about the name instead.
+    expect(await screen.findByText(/different values.*Name/)).toBeTruthy();
+    expect(useName()).toBeNull();
+  });
+
   it('tells that it is looking up, then that no price was found', async () => {
     const lookup = later();
     const { calls } = open({ 'GET /lookup': lookup.route }, true);

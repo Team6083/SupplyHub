@@ -37,6 +37,8 @@ export function useProductFill({ form, currencies, vendors, lookupEnabled, catal
   const [pending, setPending] = useState<{ patches: LookupPatch[]; source: Source } | null>(null);
   const [filled, setFilled] = useState<Partial<Record<LookupField, Source>>>({});
   const [picked, setPicked] = useState<Picked | null>(null);
+  // What a store calls the part chosen from the catalog, whose name is kept unless the user takes this one.
+  const [storeName, setStoreName] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const lookupSeq = useRef(0);
 
@@ -77,6 +79,7 @@ export function useProductFill({ form, currencies, vendors, lookupEnabled, catal
     setInStock(null);
     setPending(null);
     setPicked(null);
+    setStoreName(null);
   };
 
   const planCatalog = (part: PartPick) => planLookupFill(form.getValues(), { ...catalogProduct(part.name, part.offer, vendors), unitPrice: null, inStock: null }, currencies);
@@ -96,14 +99,16 @@ export function useProductFill({ form, currencies, vendors, lookupEnabled, catal
       setRun({ looking: false, searched: false });
       return;
     }
-    // The catalog has no prices: the lookup fills what is still empty, and never asks to replace anything.
+    // The catalog has no prices: the lookup fills what is still empty, and never asks to replace anything. The name is
+    // only offered.
     const seq = ++lookupSeq.current;
     setRun({ looking: true, searched: true });
     const r = await lookupSupplierPart(api, part.offer.supplierPart);
     if (seq !== lookupSeq.current) return;
     setRun({ looking: false, searched: true });
     if (!r) return;
-    apply(planLookupFill(form.getValues(), r, currencies).fills, 'lookup');
+    apply(planLookupFill(form.getValues(), r, currencies).fills.filter((p) => p.field !== 'name'), 'lookup');
+    setStoreName(r.name.trim() || null);
     setInStock(r.inStock);
   };
   const pick = usePartPick(reset, (part) => void fillFromPart(part));
@@ -150,6 +155,11 @@ export function useProductFill({ form, currencies, vendors, lookupEnabled, catal
   return {
     busy: run?.looking === true, status: run && { ...run, ...sources }, error, inStock, picked, pick, expanded, runLookup, lookupFields,
     pendingFields: pending?.patches.map((p) => p.field) ?? [],
+    // Not while the overwrite prompt is asking about the name.
+    storeName: pending?.patches.some((p) => p.field === 'name') ? null : storeName,
+    takeStoreName: () => {
+      if (storeName) apply([{ field: 'name', values: { name: storeName } }], 'lookup');
+    },
     overwrite: () => {
       if (pending) apply(pending.patches, pending.source);
       setPending(null);

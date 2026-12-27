@@ -23,6 +23,7 @@ import { SelectField } from '../../components/ui/select';
 import { FillStatus } from '../catalog/FillStatus';
 import { OverwritePrompt } from '../catalog/OverwritePrompt';
 import { PickNotes } from '../catalog/PickNotes';
+import { StoreName } from '../catalog/StoreName';
 import { closestPriority, offeredPriorities, priorityLabel } from '../teams/priority';
 import { isEditedSinceReturn } from './rules';
 import { NeededByInput } from './NeededByInput';
@@ -105,6 +106,7 @@ function Inner({ onClose, batch, team, defaultSubgroupId, item: opened, prefill,
   const lookupEnabled = meta.data?.lookupEnabled === true;
   const catalog = useBackendAccess('partbook').status === 'granted';
   const fill = useProductFill({ form, currencies, vendors: vendors.data ?? [], lookupEnabled, catalog });
+  const nameValue = useWatch({ control: form.control, name: 'name' });
   const skuValue = useWatch({ control: form.control, name: 'sku' });
   const priceValue = useWatch({ control: form.control, name: 'unitPrice' });
   // Find first: a new item starts with just a search box; product fields stay in form state while hidden.
@@ -148,9 +150,16 @@ function Inner({ onClose, batch, team, defaultSubgroupId, item: opened, prefill,
             <FillStatus state={fill.status} priceMissing={!priceValue.trim()} />
             {showProduct && (
               <>
-                <FormField label={t('item.name')} required errorText={fieldError(err.name)}>
-                  <Input {...form.register('name')} />
-                </FormField>
+                <Stack gap="1">
+                  <FormField label={t('item.name')} required errorText={fieldError(err.name)}>
+                    <Input {...form.register('name')} />
+                  </FormField>
+                  <StoreName name={fill.storeName} current={nameValue} onUse={() => {
+                    fill.takeStoreName();
+                    // The button goes away with the click.
+                    form.setFocus('name');
+                  }} />
+                </Stack>
                 <FormField label={t('item.productUrl')} helperText={lookupEnabled ? t('lookup.help') : undefined} errorText={fieldError(err.productUrl)}>
                   {lookupEnabled ? (
                     <Group attached w="full">

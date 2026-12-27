@@ -78,6 +78,74 @@ describe('LineFormModal parts catalog', () => {
     expect(field(/^Name/).value).toBe('M3 screw');
   });
 
+  const useName = () => screen.queryByRole('button', { name: 'Use this name' });
+  // The store knows the M3 screw by another name, and the M4 screw by none.
+  const named = (_body: unknown, url: URL) => (url.searchParams.get('q') === 'A-100'
+    ? { ...price('TWD'), sku: 'A-100', name: 'Store M3' }
+    : { ...price('TWD'), sku: 'A-200' });
+
+  it("offers the store's name, and lets the next choice replace it once taken", async () => {
+    show({ 'GET /lookup': named });
+    await search('M3');
+    await choose(/M3 screw/);
+    expect(await screen.findByText("Store's name: Store M3")).toBeTruthy();
+    expect(field(/^Name/).value).toBe('M3 screw');
+    fireEvent.click(useName()!);
+    expect(field(/^Name/).value).toBe('Store M3');
+    expect(document.activeElement).toBe(field(/^Name/));
+    expect(useName()).toBeNull();
+    await search('M4');
+    await choose(/M4 screw/);
+    expect(field(/^Name/).value).toBe('M4 screw');
+    expect(screen.queryByRole('button', { name: 'Overwrite' })).toBeNull();
+  });
+
+  it('drops the offer on a new choice', async () => {
+    show({ 'GET /lookup': named });
+    await search('M3');
+    await choose(/M3 screw/);
+    await screen.findByRole('button', { name: 'Use this name' });
+    await search('M4');
+    await choose(/M4 screw/);
+    expect(useName()).toBeNull();
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(useName()).toBeNull();
+  });
+
+  it('makes no offer from the late answer for an earlier choice', async () => {
+    let answer: (v: unknown) => void = () => undefined;
+    const { calls } = show({
+      'GET /lookup': (_body: unknown, url: URL) => (url.searchParams.get('q') === 'A-100'
+        ? new Promise((r) => { answer = r; })
+        : { ...price('TWD'), sku: 'A-200' }),
+    });
+    await search('M3');
+    await choose(/M3 screw/);
+    await waitFor(() => expect(calls.some((c) => c.path === '/lookup')).toBe(true));
+    await search('M4');
+    await choose(/M4 screw/);
+    await act(async () => {
+      answer({ ...price('TWD'), sku: 'A-100', name: 'Store M3' });
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(useName()).toBeNull();
+  });
+
+  it('offers the name only after the question about a typed one is answered, whatever the price', async () => {
+    const { calls } = show({ 'GET /lookup': { ...price('USD'), sku: 'A-100', name: 'Store M3' } });
+    await screen.findByLabelText(/^Find a part/);
+    fireEvent.change(field(/^Name/), { target: { value: 'My screw' } });
+    await search('M3');
+    await choose(/M3 screw/);
+    // The SKU's answer is in another currency, which is said once it has come.
+    expect(await screen.findByText(/is not in the order's currency/)).toBeTruthy();
+    expect(calls.some((c) => c.path === '/lookup')).toBe(true);
+    expect(useName()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep mine' }));
+    expect(field(/^Name/).value).toBe('My screw');
+    expect(useName()).toBeTruthy();
+  });
+
   it('has no search for a vendor that is not linked to a company', async () => {
     const { calls } = show({}, null);
     await waitFor(() => expect(calls.some((c) => c.path === '/vendors')).toBe(true));

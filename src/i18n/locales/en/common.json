@@ -113,6 +113,10 @@
     "packHint": "One unit of this SKU is a pack of {{size}}.",
     "noSupplier": "The parts catalog has no supplier for this part, so only the name was filled in."
   },
+  "storeName": {
+    "label": "Store's name: {{name}}",
+    "use": "Use this name"
+  },
   "fillStatus": {
     "looking": "Looking up product details in online stores…",
     "fromCatalog": "Filled from the parts catalog.",

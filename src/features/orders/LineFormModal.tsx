@@ -1,7 +1,7 @@
 import { Button, Dialog, Input, SimpleGrid, Stack } from '@chakra-ui/react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState, type RefObject } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { useAddLine, usePutLine } from '../../api/procurementHub/vendorOrders';
@@ -13,8 +13,10 @@ import { AppDialog, DialogFooter } from '../../components/ui/dialog';
 import { FormField } from '../../components/ui/field';
 import { amountText, positiveInt, requiredText, useFieldError } from '../../components/ui/form';
 import { SelectField } from '../../components/ui/select';
+import { StoreName } from '../catalog/StoreName';
 import { currencyFractionDigits } from '../money';
 import { LinePartSearch } from './LinePartSearch';
+import { useLinePartFill } from './useLinePartFill';
 import { useOrderLock, useReleaseOnClose, useReportError } from './useOrderLock';
 
 interface Props {
@@ -56,6 +58,8 @@ function Form({ order: opened, teams, line: openedLine, onClose, errorRef }: Omi
     resolver: zodResolver(lineSchema(order.currency, placed)),
     defaultValues: toForm(line),
   });
+  const partFill = useLinePartFill(form, order.currency);
+  const nameValue = useWatch({ control: form.control, name: 'name' });
   // Editing: the line's current values replace the input. A new line has none to take, so what was typed stays.
   const lock = useOrderLock(order.id, (latest) => {
     const now = line && latest.lines.find((l) => l.id === line.id);
@@ -77,7 +81,7 @@ function Form({ order: opened, teams, line: openedLine, onClose, errorRef }: Omi
       <Dialog.Body>
         <form id="line-form" onSubmit={submit} noValidate>
           <Stack gap="3">
-            {!openedLine && catalog && companyId && <LinePartSearch companyId={companyId} currency={order.currency} form={form} />}
+            {!openedLine && catalog && companyId && <LinePartSearch companyId={companyId} fill={partFill} form={form} />}
             <Controller control={form.control} name="teamId" render={({ field }) => (
               <SelectField
                 label={t('line.team')} required name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur}
@@ -85,7 +89,14 @@ function Form({ order: opened, teams, line: openedLine, onClose, errorRef }: Omi
                 options={teams.map((x) => ({ value: x.id, label: x.name }))}
               />
             )} />
-            <FormField label={t('line.name')} required errorText={fieldError(err.name)}><Input {...form.register('name')} /></FormField>
+            <Stack gap="1">
+              <FormField label={t('line.name')} required errorText={fieldError(err.name)}><Input {...form.register('name')} /></FormField>
+              <StoreName name={partFill.storeName} current={nameValue} onUse={() => {
+                partFill.takeStoreName();
+                // The button goes away with the click.
+                form.setFocus('name');
+              }} />
+            </Stack>
             <FormField label={t('line.sku')}><Input {...form.register('sku')} /></FormField>
             <SimpleGrid columns={2} gap="3">
               <FormField label={t('line.quantity')} required errorText={fieldError(err.quantity)} disabled={placed}>
