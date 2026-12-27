@@ -2,29 +2,35 @@ import { Box, Button, HStack, Spinner, Stack, Text } from '@chakra-ui/react';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuArrowLeft } from 'react-icons/lu';
-import type { PartListItem, SupplierPartListItem } from '../../api/partbook/generated/model';
+import type { PartEffectiveImage, PartListItem, SupplierPartListItem } from '../../api/partbook/generated/model';
 import { packSize, type CatalogOffer } from './partDetails';
+import { hasImages, WithThumbnail } from './PartImage';
 import { useCompanyPartSuggestions, usePartSuggestions, type usePartPick } from './usePartSearch';
 
 interface Option {
   key: string;
   title: string;
   detail: string;
+  /** A part's images, for its thumbnail. */
+  images?: PartEffectiveImage[];
   onSelect: () => void;
 }
 
 /** Listed in the flow of the page, not portalled: a modal dialog would hide a portalled list from assistive technology. */
 function OptionList({ label, options }: { label: string; options: Option[] }) {
   if (options.length === 0) return null;
+  const thumbnails = hasImages(options.map((o) => o.images));
   return (
     <Box as="ul" aria-label={label} listStyleType="none" borderWidth="1px" rounded="md" maxH="16rem" overflowY="auto" p="1">
       {options.map((o) => (
         <li key={o.key}>
           <Button type="button" size="sm" variant="ghost" w="full" h="auto" py="1.5" justifyContent="flex-start" textAlign="start" whiteSpace="normal" onClick={o.onSelect}>
-            <Box minW="0" overflowWrap="anywhere">
-              <Text>{o.title}</Text>
-              {o.detail && <Text textStyle="xs" color="fg.muted" fontWeight="normal">{o.detail}</Text>}
-            </Box>
+            <WithThumbnail images={o.images} slot={thumbnails} align="center">
+              <Box minW="0" overflowWrap="anywhere">
+                <Text>{o.title}</Text>
+                {o.detail && <Text textStyle="xs" color="fg.muted" fontWeight="normal">{o.detail}</Text>}
+              </Box>
+            </WithThumbnail>
           </Button>
         </li>
       ))}
@@ -87,7 +93,7 @@ export function PartSuggestions({ query, pick, onBack }: { query: string; pick: 
   };
   return (
     <Stack gap="1">
-      <OptionList label={t('partSearch.parts')} options={supplierStep ? [] : parts.map((p) => ({ key: p.id, title: p.name, detail: partDetail(p), onSelect: () => void pick.choose(p, term) }))} />
+      <OptionList label={t('partSearch.parts')} options={supplierStep ? [] : parts.map((p) => ({ key: p.id, title: p.name, detail: partDetail(p), images: p.effectiveImages, onSelect: () => void pick.choose(p, term) }))} />
       {choosing && (
         <Button type="button" size="sm" variant="ghost" alignSelf="start" ms="-3.5" onClick={onBack}>
           <LuArrowLeft />

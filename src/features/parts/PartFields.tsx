@@ -1,11 +1,14 @@
 import { CheckboxCard, Fieldset, Input, SimpleGrid, Stack, Textarea } from '@chakra-ui/react';
 import type { Control, UseFormReturn } from 'react-hook-form';
-import { Controller } from 'react-hook-form';
+import { Controller, useWatch } from 'react-hook-form';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormField } from '../../components/ui/field';
 import { useFieldError } from '../../components/ui/form';
 import { SelectField } from '../../components/ui/select';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { isImageLink } from '../../lib/safeHttpUrl';
+import { PartImage } from '../catalog/PartImage';
 import type { Category } from '../../api/partbook/generated/model';
 import { CategoryPicker } from './CategoryPicker';
 import { TRACKING_MODES, type PartValues } from './partForm';
@@ -21,6 +24,10 @@ interface Props {
   categories?: readonly Category[];
   /** Helper text of the category field while it can be changed. */
   categoryNote?: string;
+  /** A variant: without an image of its own it shows its template part's. */
+  variant?: boolean;
+  /** Without the image fields: part files have no images. */
+  noImage?: boolean;
   /** Shown right after the category. */
   children?: ReactNode;
 }
@@ -28,13 +35,16 @@ interface Props {
 const FLAGS = ['isTemplate', 'isVirtual', 'isPurchaseable', 'isAssembly'] as const;
 
 /** The fields of a part itself (not its parameters), shared by creating and editing. */
-export function PartFields({ form, categoryLocked = false, categoryHelp, categories: offered, categoryNote, children }: Props) {
+export function PartFields({ form, categoryLocked = false, categoryHelp, categories: offered, categoryNote, variant = false, noImage = false, children }: Props) {
   const { t } = useTranslation('parts');
   const all = useCategories();
   const categories = offered ?? all.categories;
   const { units } = useUnits();
   const fieldError = useFieldError();
   const err = form.formState.errors;
+  const imageUrl = useWatch({ control: form.control as Control<PartValues>, name: 'imageUrl' }).trim();
+  // Not while typing: every partial address would be asked for.
+  const previewUrl = useDebouncedValue(imageUrl, 500);
   return (
     <Stack gap="3">
       <FormField label={t('name')} required errorText={fieldError(err.name)}><Input maxLength={200} {...form.register('name')} /></FormField>
@@ -65,6 +75,17 @@ export function PartFields({ form, categoryLocked = false, categoryHelp, categor
       <FormField label={t('description')} errorText={fieldError(err.description)}>
         <Textarea autoresize rows={3} maxLength={2000} {...form.register('description')} />
       </FormField>
+      {!noImage && (
+        <>
+          <FormField label={t('image.url')} helperText={t(variant ? 'image.urlHelpVariant' : 'image.urlHelp')} errorText={fieldError(err.imageUrl)}>
+            <Input inputMode="url" {...form.register('imageUrl')} />
+          </FormField>
+          {imageUrl && isImageLink(previewUrl) && <PartImage images={[{ url: previewUrl }]} size="20" alt={t('image.preview')} />}
+          {imageUrl && (
+            <FormField label={t('image.alt')} errorText={fieldError(err.imageAlt)}><Input maxLength={200} {...form.register('imageAlt')} /></FormField>
+          )}
+        </>
+      )}
       <Fieldset.Root>
         <Fieldset.Legend textStyle="sm" fontWeight="medium">{t('flagsLegend')}</Fieldset.Legend>
         <SimpleGrid columns={{ base: 1, md: 2 }} gap="3">

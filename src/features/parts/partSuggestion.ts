@@ -35,6 +35,9 @@ export const fileValues = (file: FilePart): PartValues => ({
   isVirtual: file.isVirtual,
   isPurchaseable: file.isPurchaseable,
   isAssembly: file.isAssembly,
+  // Files have no images: the form does not show these, and they are never written.
+  imageUrl: '',
+  imageAlt: '',
 });
 
 /** The parameter inputs for a file, by template key. */

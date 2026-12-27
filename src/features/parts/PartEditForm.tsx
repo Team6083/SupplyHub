@@ -74,7 +74,7 @@ function PartEditForm({ part, onDone, reload }: Props) {
     <form onSubmit={submit} noValidate>
       <Dialog.Body>
         <Stack gap="3">
-          <PartFields form={form} categoryLocked={part.variantOfId !== null} />
+          <PartFields form={form} categoryLocked={part.variantOfId !== null} variant={part.variantOfId !== null} />
           <ErrorAlert error={update.error} locked={locked} issues={rest.filter((issue) => issue !== listIssue)} onLoadLatest={() => void loadLatest()} loadingLatest={loading} />
         </Stack>
       </Dialog.Body>

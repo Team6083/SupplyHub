@@ -26,6 +26,16 @@
   "newVariantOf": "New variant of {{name}}",
   "editPart": "Edit part",
   "description": "Description",
+  "image": {
+    "url": "Image link",
+    "alt": "Image description",
+    "urlHelp": "A public https link to an image.",
+    "urlHelpVariant": "A public https link to an image. Left empty, the template part's image is shown.",
+    "urlInvalid": "Enter an https link without spaces.",
+    "preview": "Image preview",
+    "open": "Open the full image in a new tab: {{name}}",
+    "fromTemplate": "Image of the template part"
+  },
   "trackingMode": "Tracking",
   "tracking": {
     "quantity": "Quantity",

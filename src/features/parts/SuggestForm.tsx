@@ -77,7 +77,7 @@ function Editor({ part, target, current, text }: Props & { current: FilePart; te
       target={target} text={text} form={form} stale={stale}
       edit={(values) => editPartFile(text, suggestedPart(current, values, inputs, byTemplateKey))}
     >
-      <PartFields form={form} categories={ours} categoryLocked={current.variantOf !== null} categoryNote={t('suggest.categoryNote')} />
+      <PartFields form={form} categories={ours} categoryLocked={current.variantOf !== null} categoryNote={t('suggest.categoryNote')} noImage />
       {keys.length > 0 && (
         <Stack gap="3" role="group" aria-label={t('parameters')}>
           <Stack gap="1">

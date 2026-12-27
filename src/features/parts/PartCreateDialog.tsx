@@ -70,7 +70,7 @@ function PartCreateForm({ templatePart, onCreated }: Pick<Props, 'templatePart' 
     <form onSubmit={submit} noValidate>
       <Dialog.Body>
         <Stack gap="3">
-          <PartFields form={form} categoryLocked={!!templatePart} categoryHelp={t('categoryLockedNew')}>
+          <PartFields form={form} categoryLocked={!!templatePart} categoryHelp={t('categoryLockedNew')} variant={!!templatePart}>
             {/* Near the top: at the end they would be out of sight. */}
             {asked.length > 0 && (
               <Stack gap="3" role="group" aria-label={t('parameters')}>

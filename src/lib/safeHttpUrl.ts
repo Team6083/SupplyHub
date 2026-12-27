@@ -8,3 +8,6 @@ export function safeHttpUrl(url: string | undefined | null): string | undefined 
     return undefined;
   }
 }
+
+/** Whether a typed value can be a part's image: an https link with a host and no whitespace or control characters. */
+export const isImageLink = (url: string) => /^https:\/\//i.test(url) && !/[\s\p{Cc}]/u.test(url) && safeHttpUrl(url) !== undefined;

@@ -94,3 +94,51 @@ describe('partSchema', () => {
     expect(r.success).toBe(false);
   });
 });
+
+describe('part images', () => {
+  const url = 'https://images.example.org/screw.png';
+  const own = { ...part, images: [{ url, alt: 'Pan head' }] } as Part;
+  const fresh = { ...partValues(null), name: 'Bolt', categoryId: 'c1' };
+
+  it('sends an image on create only when there is a link, with a null alt when none is typed', () => {
+    expect(createBody(fresh)).not.toHaveProperty('images');
+    expect(createBody({ ...fresh, imageAlt: 'left over' })).not.toHaveProperty('images');
+    expect(createBody({ ...fresh, imageUrl: ` ${url} ` }).images).toEqual([{ url, alt: null }]);
+    expect(createBody({ ...fresh, imageUrl: url, imageAlt: ' Pan head ' }).images).toEqual([{ url, alt: 'Pan head' }]);
+  });
+
+  it('sends nothing when the image is unchanged, also from a server without the field', () => {
+    expect(patchBody(own, partValues(own))).toEqual({});
+    expect(patchBody(part, partValues(part))).toEqual({});
+  });
+
+  it('replaces the list on a change and empties it when the link is cleared, alt and all', () => {
+    expect(patchBody(own, { ...partValues(own), imageAlt: '' })).toEqual({ images: [{ url, alt: null }] });
+    expect(patchBody(own, { ...partValues(own), imageUrl: `${url}?2` })).toEqual({ images: [{ url: `${url}?2`, alt: 'Pan head' }] });
+    expect(patchBody(own, { ...partValues(own), imageUrl: '' })).toEqual({ images: [] });
+  });
+
+  it('never writes an inherited image as the variant\'s own', () => {
+    const variant = { ...part, variantOfId: 't1', images: [], effectiveImages: [{ url, alt: null, source: 'template' }] } as Part;
+    expect(partValues(variant)).toMatchObject({ imageUrl: '', imageAlt: '' });
+    expect(patchBody(variant, partValues(variant))).toEqual({});
+  });
+
+  it.each(['', '  ', url, ` ${url} `])('accepts the link %j', (imageUrl) => {
+    expect(partSchema.safeParse({ ...fresh, imageUrl }).success).toBe(true);
+  });
+
+  it.each([
+    'http://images.example.org/a.png', 'images.example.org/a.png', 'https:a.png', 'javascript:alert(1)',
+    'https://images.example.org/a b.png', `https://images.example.org/${'a'.repeat(2048)}`,
+  ])('refuses the link %s', (imageUrl) => {
+    expect(partSchema.safeParse({ ...fresh, imageUrl }).success).toBe(false);
+  });
+
+  it('maps server paths to the image fields', () => {
+    expect(partField('images')).toBe('imageUrl');
+    expect(partField('images[0]')).toBe('imageUrl');
+    expect(partField('images[0].url')).toBe('imageUrl');
+    expect(partField('images[0].alt')).toBe('imageAlt');
+  });
+});

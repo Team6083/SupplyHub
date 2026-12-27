@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { ParameterTemplate, Part, PartCreate, PartPatch } from '../../api/partbook/generated/model';
 import { requiredText } from '../../components/ui/form';
+import { isImageLink } from '../../lib/safeHttpUrl';
 
 export const TRACKING_MODES = ['quantity', 'serialized', 'packaged'] as const;
 
@@ -15,6 +16,10 @@ export const partSchema = z.object({
   isVirtual: z.boolean(),
   isPurchaseable: z.boolean(),
   isAssembly: z.boolean(),
+  /** '' is no image of its own. */
+  imageUrl: z.string().trim().max(2048, 'common:validation.tooLong').refine((v) => !v || isImageLink(v), 'parts:image.urlInvalid'),
+  /** Goes with the link: without one it is not sent. */
+  imageAlt: z.string().trim(),
 });
 
 export type PartValues = z.infer<typeof partSchema>;
@@ -31,6 +36,9 @@ export function partValues(p: Part | null, defaults: Partial<PartValues> = {}): 
     isVirtual: p?.isVirtual ?? false,
     isPurchaseable: p?.isPurchaseable ?? true,
     isAssembly: p?.isAssembly ?? false,
+    // Its own image only: one inherited from the template part is not written as its own.
+    imageUrl: p?.images?.[0]?.url ?? '',
+    imageAlt: p?.images?.[0]?.alt ?? '',
     ...defaults,
   };
 }
@@ -47,6 +55,9 @@ export function paramBody(template: ParameterTemplate, input: ParamInput): { val
   if (!value) return null;
   return { value, ...(template.type === 'number' && template.unit ? { unit: input.unit || template.unit } : {}) };
 }
+
+/** The part's own images as typed. */
+const images = (v: PartValues) => (v.imageUrl.trim() ? [{ url: v.imageUrl.trim(), alt: v.imageAlt.trim() || null }] : []);
 
 /** The body of POST /parts. Empty optional fields and parameters are left out. */
 export function createBody(
@@ -69,6 +80,7 @@ export function createBody(
     isPurchaseable: v.isPurchaseable,
     isAssembly: v.isAssembly,
     ...(variantOfId ? { variantOfId } : {}),
+    ...(v.imageUrl.trim() ? { images: images(v) } : {}),
     ...(parameters.length ? { parameters } : {}),
   };
 }
@@ -101,11 +113,16 @@ export function patchBody(part: Part, v: PartValues): PartPatch {
   if (v.isVirtual !== part.isVirtual) patch.isVirtual = v.isVirtual;
   if (v.isPurchaseable !== part.isPurchaseable) patch.isPurchaseable = v.isPurchaseable;
   if (v.isAssembly !== part.isAssembly) patch.isAssembly = v.isAssembly;
+  const [image] = images(v);
+  const own = part.images?.[0];
+  if (image?.url !== own?.url || (image?.alt ?? null) !== (own?.alt?.trim() || null)) patch.images = images(v);
   return patch;
 }
 
 /** The form field a server field error (a JSON path of PartCreate/PartPatch) belongs to. */
 export function partField(field: string): keyof PartValues | undefined {
+  const image = /^images(?:\[0\](?:\.(url|alt))?)?$/.exec(field);
+  if (image) return image[1] === 'alt' ? 'imageAlt' : 'imageUrl';
   const base = field.replace(/\[\d+\]$/, '');
   return base in partSchema.shape ? (base as keyof PartValues) : undefined;
 }

@@ -18,6 +18,16 @@
   "newVariantOf": "{{name}} 的新變體",
   "editPart": "編輯零件",
   "description": "說明",
+  "image": {
+    "url": "圖片連結",
+    "alt": "圖片說明",
+    "urlHelp": "可公開存取的 https 圖片連結。",
+    "urlHelpVariant": "可公開存取的 https 圖片連結。留空則顯示範本零件的圖片。",
+    "urlInvalid": "請輸入不含空白的 https 連結。",
+    "preview": "圖片預覽",
+    "open": "在新分頁開啟完整圖片：{{name}}",
+    "fromTemplate": "圖片來自範本零件"
+  },
   "trackingMode": "追蹤方式",
   "tracking": {
     "quantity": "數量",

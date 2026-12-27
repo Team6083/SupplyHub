@@ -60,6 +60,18 @@ describe('PartsPage', () => {
     expect((await row('Screw template')).queryByRole('img', { name: /missing/ })).toBeNull();
   });
 
+  it.each([
+    ['keeps a slot in every row once one has an image', [{ url: 'https://images.example.org/a.png', alt: 'A', source: 'own' }], 2, 1],
+    ['has no slot when no row has an image', [], 0, 0],
+  ])('%s', async (_, effectiveImages, slots, images) => {
+    page('/parts', { 'GET /parts': { items: [{ ...part('p1', 'M3 screw'), effectiveImages }, part('p2', 'M4 screw')], nextCursor: null } });
+    await screen.findByRole('link', { name: 'M3 screw' });
+    const table = screen.getByRole('table');
+    expect(table.querySelectorAll('[data-part-image]')).toHaveLength(slots);
+    // Decorative beside the name.
+    expect([...table.querySelectorAll('img')].map((i) => i.getAttribute('alt'))).toEqual(Array(images).fill(''));
+  });
+
   it('turns the URL into the search request: API names, number filters with units, sort', async () => {
     const { calls } = page(`/parts?q=screw&categoryId=${SUB}&includeSubcategories=false&status=all&param.${TPL}.min=2 mm&param.${TPL}.max=1/2 in&sort=-updatedAt`, {
       'GET /parts': { items: [part('p1', 'M3 screw')], nextCursor: null },

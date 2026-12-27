@@ -58,7 +58,8 @@ export function buildCsp(config) {
     ['style-src', ["'self'", "'unsafe-inline'"]],
     // config.json and version.json ('self'), every backend API, the OIDC discovery/token/userinfo endpoints, source files, CF analytics.
     ['connect-src', unique(["'self'", ...apis, authority, GITHUB_RAW, CF_INSIGHTS_CONNECT])],
-    // A person's picture comes from the OIDC `picture` claim, whose host is up to the identity provider.
+    // A person's picture comes from the OIDC `picture` claim, whose host is up to the identity provider, and a part's
+    // image is a link to wherever it is kept.
     ['img-src', ["'self'", 'https:']],
     ['font-src', ["'self'"]],
     ['frame-ancestors', ["'none'"]],

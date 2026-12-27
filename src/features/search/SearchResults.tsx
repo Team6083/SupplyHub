@@ -1,4 +1,4 @@
-import { Card, HStack, Stack, StackSeparator, Text } from '@chakra-ui/react';
+import { Box, Card, HStack, Stack, StackSeparator, Text } from '@chakra-ui/react';
 import { EmptyState, TitleBar } from '@team6083/ui';
 import { useTranslation } from 'react-i18next';
 import { LuSearch } from 'react-icons/lu';
@@ -7,6 +7,7 @@ import { useBackendAccess, type BackendAccess } from '../../auth/useAccess';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { ListSkeleton } from '../../components/PageStates';
 import { RouteAnchor } from '../../components/RouteLinks';
+import { hasImages, WithThumbnail } from '../catalog/PartImage';
 import { useCatalogSearch, usePurchasingSearch, type SearchSection } from './useGlobalSearch';
 
 /** Everything that matches `q`, from every backend that grants the user, one group per kind of record. */
@@ -47,6 +48,7 @@ function Sections({ catalog, purchasing }: { catalog: SearchSection[]; purchasin
 function Section({ section: { title, to, rows, more, error } }: { section: SearchSection }) {
   const { t } = useTranslation();
   if (rows.length === 0 && !error) return null;
+  const thumbnails = hasImages(rows.map((r) => r.images));
   return (
     <Stack as="section" aria-label={title} gap="2">
       <TitleBar level={2} title={title} end={more && <RouteAnchor to={to} textStyle="sm" aria-label={`${t('search.showAll')}: ${title}`}>{t('search.showAll')}</RouteAnchor>} />
@@ -56,11 +58,15 @@ function Section({ section: { title, to, rows, more, error } }: { section: Searc
           <Card.Body>
             <Stack as="ul" listStyleType="none" gap="2" separator={<StackSeparator />}>
               {rows.map((r) => (
-                <HStack as="li" key={r.id} gap="2" wrap="wrap">
-                  <RouteAnchor to={r.to}>{r.label}</RouteAnchor>
-                  {r.badge}
-                  {r.detail && <Text w="full" textStyle="xs" color="fg.muted" lineClamp={2} overflowWrap="anywhere">{r.detail}</Text>}
-                </HStack>
+                <Box as="li" key={r.id}>
+                  <WithThumbnail images={r.images} slot={thumbnails}>
+                    <HStack gap="2" wrap="wrap">
+                      <RouteAnchor to={r.to}>{r.label}</RouteAnchor>
+                      {r.badge}
+                      {r.detail && <Text w="full" textStyle="xs" color="fg.muted" lineClamp={2} overflowWrap="anywhere">{r.detail}</Text>}
+                    </HStack>
+                  </WithThumbnail>
+                </Box>
               ))}
             </Stack>
           </Card.Body>

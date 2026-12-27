@@ -1,4 +1,4 @@
-import { devices, expect, test, type Browser, type Page } from '@playwright/test';
+import { devices, expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { expectSignedIn } from './support/app';
 import { openWithToken, partbookAs } from './support/api';
 import { seedPurchasing } from './support/screenshotData';
@@ -12,6 +12,16 @@ import { applySource, serveSourceFiles, SOURCE_COMPANY_NAME, SOURCE_PART_NAME } 
  * in visible text: the seeding is idempotent (a name that exists is reused), so it can run against a fresh or a used
  * environment.
  */
+
+/** Part images are links to other hosts: these are answered here, nothing is asked of a real one. */
+const IMAGE_HOST = 'https://images.example.org';
+const image = (name: string, alt: string | null = null) => [{ url: `${IMAGE_HOST}/${name}.svg`, alt }];
+
+async function serveImages(context: BrowserContext): Promise<void> {
+  // Not square, so that the screenshots show nothing is cropped.
+  const body = '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect x="20" y="70" width="60" height="60" fill="#555"/><rect x="80" y="88" width="220" height="24" fill="#888"/></svg>';
+  await context.route(`${IMAGE_HOST}/**`, (route) => route.fulfill({ body, contentType: 'image/svg+xml' }));
+}
 
 type Api = ReturnType<typeof partbookAs>;
 type Rec = { id: string; name?: string; version?: number };
@@ -72,8 +82,16 @@ async function seed(browser: Browser): Promise<Seed> {
     });
   }
   await part('M5 x 25 wood screw', wood, { description: 'Countersunk, for soft wood.' });
-  await part('M4 hex nut', nuts, { description: 'DIN 934, stainless steel.' });
-  await part('10 kΩ resistor, 0603', resistors, { description: 'Thick film, 1 %, 0.1 W.', parameters: [{ templateId: resistance, value: '10000', unit: 'Ω' }] });
+  const nut = await part('M4 hex nut', nuts, { description: 'DIN 934, stainless steel.' });
+  const resistor = await part('10 kΩ resistor, 0603', resistors, { description: 'Thick film, 1 %, 0.1 W.', parameters: [{ templateId: resistance, value: '10000', unit: 'Ω' }] });
+  // Added after creating, so that a part found from an earlier run gets one too. The other parts have none.
+  const pictured = async (id: string, images: ReturnType<typeof image>) => {
+    const found = await api<{ images: unknown[] }>('GET', `/parts/${id}`);
+    if (found.body.images.length === 0) await api('PATCH', `/parts/${id}`, { images }, found.etag);
+  };
+  await pictured(template.id, image('m3-machine-screw', 'Pan head screw, side view'));
+  await pictured(nut.id, image('m4-hex-nut'));
+  await pictured(resistor.id, image('resistor-0603'));
   await part('100 nF ceramic capacitor', capacitors, { description: 'X7R, 50 V.' });
   await part('Breadboard', electronics);
   await part('Hookup wire, 22 AWG', electronics, { description: 'Stranded, cut to length from the workshop spool; no longer ordered from a supplier.', unit: 'm', isPurchaseable: false });
@@ -114,6 +132,7 @@ for (const viewport of ['desktop', 'phone'] as const) {
     const base = viewport === 'phone' ? devices['Pixel 7'] : devices['Desktop Chrome'];
     const open = async (user: UserKey) => {
       const context = await browser.newContext({ ...base, locale: 'en-US', timezoneId: 'UTC', storageState: storageStatePath(user) });
+      await serveImages(context);
       return { context, page: await context.newPage() };
     };
     // Wait for opening animations (dialogs, popovers) to finish, so a screenshot never shows a half-faded surface.
@@ -181,6 +200,14 @@ for (const viewport of ['desktop', 'phone'] as const) {
     await expect(page.getByRole('table', { name: 'Manufacturer parts' }).getByText('AF-M3-PAN')).toBeVisible();
     await expect(page.getByRole('link', { name: 'M3 x 16 machine screw' })).toBeVisible();
     await shot(page, 'part');
+
+    // A variant without an image of its own shows the template part's.
+    await page.getByRole('link', { name: 'M3 x 16 machine screw' }).click();
+    await ready(page, 'M3 x 16 machine screw');
+    await expect(page.getByText('Image of the template part')).toBeVisible();
+    await shot(page, 'part-variant');
+    await page.goto(`/parts/${ids.partId}`);
+    await ready(page, 'M3 machine screw');
 
     // A manufacturer part with its supplier part (not saved). The dialog's body scrolls: the top and the end.
     await page.getByRole('button', { name: 'Add manufacturer part' }).click();
@@ -345,6 +372,7 @@ for (const viewport of ['desktop', 'phone'] as const) {
     const base = phone ? devices['Pixel 7'] : devices['Desktop Chrome'];
     const open = async (user: UserKey, path: string) => {
       const context = await browser.newContext({ ...base, locale: 'en-US', timezoneId: 'UTC', storageState: storageStatePath(user) });
+      await serveImages(context);
       await serveScanTally(context, [PARCEL_COUNT]);
       const page = await context.newPage();
       await page.goto(path);

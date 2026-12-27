@@ -1,4 +1,4 @@
-import { Button, Card, Dialog, HStack, IconButton, Menu, Portal, Stack, Text } from '@chakra-ui/react';
+import { Box, Button, Card, Dialog, Flex, HStack, IconButton, Link as ChakraLink, Menu, Portal, Stack, Text } from '@chakra-ui/react';
 import { FactList, TitleBar, toaster } from '@team6083/ui';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -14,6 +14,7 @@ import { AppDialog, DialogFooter } from '../../components/ui/dialog';
 import { paths } from '../../paths';
 import { PartFlags, PartLink, StatusBadge, levelBadges } from '../catalog/display';
 import { isManaged, ManagedBadge } from '../catalog/ManagedBadge';
+import { imageSrc, PartImage } from '../catalog/PartImage';
 import { useCategories } from '../catalog/reference';
 import { CategoryBreadcrumb } from './CategoryBreadcrumb';
 import { PartCreateDialog } from './PartCreateDialog';
@@ -43,10 +44,30 @@ export function PartSummary({ part, reload, parameterEditorOpen }: Props) {
   const active = part.status === 'active';
   // A managed part is changed at its source; a new variant of it is a record of its own, managed here.
   const managed = isManaged(part);
+  const imageUrl = imageSrc(part.effectiveImages);
+  const image = part.effectiveImages?.[0];
+  const imageAlt = image?.alt || part.name;
 
   const toggle = () => status.mutate({ version: part.version, action: active ? 'deactivate' : 'activate' }, {
     onSuccess: () => { setConfirming(false); toaster.success({ title: t(active ? 'deactivatedToast' : 'activatedToast') }); },
   });
+
+  const facts = (
+    <FactList
+      items={[
+        {
+          label: t('category'),
+          // The id while the category is unknown.
+          value: categories.some((c) => c.id === part.categoryId)
+            ? <CategoryBreadcrumb categories={categories} selected={part.categoryId} to={(id) => partListPath(withCategory(emptyFilters, id))} ofPart />
+            : part.categoryId,
+        },
+        { label: t('unit'), value: part.unit ?? t('pieces') },
+        { label: t('trackingMode'), value: t(`tracking.${part.trackingMode}`) },
+        ...(part.variantOfId ? [{ label: t('variantOf'), value: <PartLink id={part.variantOfId} /> }] : []),
+      ]}
+    />
+  );
 
   return (
     <>
@@ -80,20 +101,17 @@ export function PartSummary({ part, reload, parameterEditorOpen }: Props) {
       {!confirming && !editing && !parameterEditorOpen && <ErrorAlert error={status.error} locked={statusLatest.locked} onLoadLatest={() => void statusLatest.loadLatest()} loadingLatest={statusLatest.loading} />}
       <Card.Root>
         <Card.Body>
-          <FactList
-            items={[
-              {
-                label: t('category'),
-                // The id while the category is unknown.
-                value: categories.some((c) => c.id === part.categoryId)
-                  ? <CategoryBreadcrumb categories={categories} selected={part.categoryId} to={(id) => partListPath(withCategory(emptyFilters, id))} ofPart />
-                  : part.categoryId,
-              },
-              { label: t('unit'), value: part.unit ?? t('pieces') },
-              { label: t('trackingMode'), value: t(`tracking.${part.trackingMode}`) },
-              ...(part.variantOfId ? [{ label: t('variantOf'), value: <PartLink id={part.variantOfId} /> }] : []),
-            ]}
-          />
+          {imageUrl ? (
+            <Flex direction={{ base: 'column', md: 'row' }} align="flex-start" gap="4">
+              <Stack gap="1" flexShrink="0" maxW="36">
+                <ChakraLink href={imageUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" aria-label={t('image.open', { name: imageAlt })}>
+                  <PartImage images={part.effectiveImages} size="36" alt={imageAlt} />
+                </ChakraLink>
+                {image?.source === 'template' && <Text textStyle="xs" color="fg.muted">{t('image.fromTemplate')}</Text>}
+              </Stack>
+              <Box flex="1" minW="0" w="full">{facts}</Box>
+            </Flex>
+          ) : facts}
         </Card.Body>
       </Card.Root>
       {creatingVariant && <PartCreateDialog templatePart={part} onClose={() => setCreatingVariant(false)} onCreated={(created) => { setCreatingVariant(false); void navigate(paths.part(created.id)); }} />}

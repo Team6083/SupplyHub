@@ -76,10 +76,10 @@ function afterPartWrite(qc: ReturnType<typeof useQueryClient>, part: Part) {
 }
 
 /**
- * A template part's list of what its variants fill in decides what those report as missing: its variants' list and
- * every cached variant are stale. (The template part itself, also as a lookup, is the response just cached.)
+ * A template part's list of what its variants fill in decides what those report as missing, and its image is shown by
+ * those without one: its variants' list and every cached variant are stale. (The template part itself, also as a lookup, is the response just cached.)
  */
-function afterVariantListWrite(qc: ReturnType<typeof useQueryClient>, templatePartId: string) {
+function afterTemplateWrite(qc: ReturnType<typeof useQueryClient>, templatePartId: string) {
   return Promise.all([
     invalidateLists(qc, `${PARTS}/${templatePartId}/variants`),
     qc.invalidateQueries({ predicate: (q) => (q.state.data as Part | undefined)?.variantOfId === templatePartId }),
@@ -102,7 +102,7 @@ export function useUpdatePart(partId: string) {
   const qc = useQueryClient();
   return useGuardedMutation<Versioned & { patch: PartPatch }, Part>({
     mutationFn: ({ version, patch }) => writeVersioned(partKey(partId), version, (h) => updatePart(partId, patch, h)),
-    onSuccess: (part, { patch }) => Promise.all([afterPartWrite(qc, part), patch.variantParameters && afterVariantListWrite(qc, part.id)]),
+    onSuccess: (part, { patch }) => Promise.all([afterPartWrite(qc, part), (patch.variantParameters || (patch.images && part.isTemplate)) && afterTemplateWrite(qc, part.id)]),
     conflictKeys: () => [getGetPartQueryKey(partId)],
   });
 }

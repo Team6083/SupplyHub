@@ -96,6 +96,14 @@ describe('Suggest a change', () => {
     expect(sourceFetch).not.toHaveBeenCalled();
   });
 
+  it('has no image fields: files have no images', async () => {
+    page();
+    const dialog = await open();
+    await nameInput(dialog);
+    expect(dialog.queryByLabelText('Image link')).toBeNull();
+    expect(dialog.queryByLabelText('Image description')).toBeNull();
+  });
+
   it('reads the file without token, cookie or referrer', async () => {
     page();
     await nameInput(await open());

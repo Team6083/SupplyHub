@@ -10,6 +10,7 @@ import { ErrorAlert } from '../../components/ErrorAlert';
 import { RouteAnchor } from '../../components/RouteLinks';
 import { paths } from '../../paths';
 import { StatusBadge } from '../catalog/display';
+import { hasImages, WithThumbnail } from '../catalog/PartImage';
 import { emptyFilters, partListPath } from './partFilters';
 
 /** The variants of a template part, paged. */
@@ -19,8 +20,13 @@ export function PartVariants({ part }: { part: Part }) {
   const list = useListPartVariants(part.id, { status: 'all', limit: PAGE_SIZE, cursor: pager.cursors.at(-1) });
   const rows = list.data?.items ?? [];
   const nextCursor = list.data?.nextCursor ?? null;
+  const thumbnails = hasImages(rows.map((p) => p.effectiveImages));
   const columns: DataColumn<Part>[] = [
-    { key: 'name', header: t('name'), priority: 'primary', cell: (p) => <HStack gap="2" wrap="wrap"><RouteAnchor to={paths.part(p.id)}>{p.name}</RouteAnchor><StatusBadge status={p.status} /></HStack> },
+    { key: 'name', header: t('name'), priority: 'primary', cell: (p) => (
+      <WithThumbnail images={p.effectiveImages} slot={thumbnails} align="center">
+        <HStack gap="2" wrap="wrap"><RouteAnchor to={paths.part(p.id)}>{p.name}</RouteAnchor><StatusBadge status={p.status} /></HStack>
+      </WithThumbnail>
+    ) },
   ];
   return (
     <Stack gap="3" as="section" aria-label={t('variants')}>

@@ -244,6 +244,62 @@ describe('PartPage', () => {
   });
 });
 
+describe('PartPage image', () => {
+  const url = 'https://images.example.org/screw.png';
+  const image = (source: 'own' | 'template', alt: string | null = null) => ({ effectiveImages: [{ url, alt, source }] });
+
+  it('shows the part\'s own image, linked, with its alt text', async () => {
+    page({ 'GET /parts/p1': { ...base, ...image('own', 'Pan head') } });
+    const img = await screen.findByRole('img', { name: 'Pan head' });
+    expect(img.getAttribute('src')).toBe(url);
+    expect(img.getAttribute('referrerpolicy')).toBe('no-referrer');
+    const link = screen.getByRole('link', { name: 'Open the full image in a new tab: Pan head' });
+    expect([link.getAttribute('href'), link.getAttribute('target'), link.getAttribute('rel')]).toEqual([url, '_blank', 'noopener noreferrer']);
+    expect(screen.queryByText('Image of the template part')).toBeNull();
+  });
+
+  it('says when the image is the template part\'s, and falls back to the name for its alt', async () => {
+    page({ 'GET /parts/p1': { ...base, variantOfId: 't1', ...image('template') }, 'GET /parts/t1': { ...base, id: 't1', isTemplate: true } });
+    expect((await screen.findByRole('img', { name: 'M3 screw' })).getAttribute('src')).toBe(url);
+    expect(screen.getByText('Image of the template part')).toBeTruthy();
+  });
+
+  it.each([
+    ['without the field (the older API)', {}],
+    ['with an empty list', { effectiveImages: [] }],
+    ['with a link that is not https', { effectiveImages: [{ url: 'http://images.example.org/a.png', alt: null, source: 'own' }] }],
+  ])('has no image box %s', async (_, over) => {
+    page({ 'GET /parts/p1': { ...base, ...over } });
+    await screen.findByRole('heading', { name: 'M3 screw', level: 1 });
+    expect(document.querySelector('[data-part-image]')).toBeNull();
+  });
+
+  it('shows a placeholder for an image that fails to load', async () => {
+    page({ 'GET /parts/p1': { ...base, ...image('own', 'Pan head') } });
+    fireEvent.error(await screen.findByRole('img', { name: 'Pan head' }));
+    expect(screen.getByRole('img', { name: 'Pan head' }).tagName).not.toBe('IMG');
+  });
+
+  it('puts a server error about the link under its field, and removes a cleared image', async () => {
+    const { calls } = page({
+      'GET /parts/p1': { ...base, images: [{ url, alt: 'Pan head' }], ...image('own', 'Pan head') },
+      'PATCH /parts/p1': apiError(400, 'invalid_request', { fields: [{ field: 'images[0].url', code: 'invalid', message: 'x' }] }),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Edit part' }));
+    const link = dialog.getByLabelText('Image link') as HTMLInputElement;
+    expect(link.value).toBe(url);
+    fireEvent.change(link, { target: { value: `${url}?2` } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(link.getAttribute('aria-invalid')).toBe('true'));
+    fireEvent.change(link, { target: { value: '' } });
+    expect(dialog.queryByLabelText('Image description')).toBeNull();
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(2));
+    expect(calls.filter((c) => c.method === 'PATCH')[1]!.body).toEqual({ images: [] });
+  });
+});
+
 describe('PartPage "New variant" parameters', () => {
   const [LEN, DIA, MAT, NOTE] = ['len', 'dia', 'mat', 'note'];
   const template = (id: string, name: string, type: string, unit: string | null) => ({ id, name, type, unit, choices: [], description: '', version: 1, createdAt: at, updatedAt: at });

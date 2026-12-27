@@ -11,6 +11,7 @@ import { paths } from '../../paths';
 import { BatchStatusBadge } from '../batches/StatusBadges';
 import { StatusBadge } from '../catalog/display';
 import { partDetail } from '../catalog/PartSuggestions';
+import type { PartEffectiveImage } from '../../api/partbook/generated/model';
 import { CompanyRoles } from '../companies/CompanyRoles';
 import { shortDay } from '../dates';
 import { batchLabel, deliveryLabel, orderLabel } from '../labels';
@@ -27,6 +28,8 @@ export interface SearchRow {
   label: string;
   detail?: string;
   badge?: ReactNode;
+  /** A part's images, for its thumbnail. */
+  images?: PartEffectiveImage[];
 }
 
 /** The matches of one list; `more` when the list page (`to`) holds further ones. */
@@ -66,7 +69,7 @@ export function useCatalogSearch(q: string): SearchSection[] {
   const companies = useListCompanies({ q: q || undefined, limit: PAGE_SIZE }, { query: { enabled } });
   return [
     ...section(enabled, t('nav.parts'), partListPath(filters), parts, (p) => ({
-      id: p.id, to: paths.part(p.id), label: p.name, detail: partDetail(p), badge: <StatusBadge status={p.status} />,
+      id: p.id, to: paths.part(p.id), label: p.name, detail: partDetail(p), badge: <StatusBadge status={p.status} />, images: p.effectiveImages,
     })),
     ...section(enabled, t('nav.companies'), listPath(paths.companies, { q }), companies, (c) => ({
       id: c.id, to: paths.company(c.id), label: c.name, detail: c.aliases.join(', '), badge: <CompanyRoles company={c} />,
