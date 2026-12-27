@@ -1,7 +1,7 @@
 import { Button, Dialog, Input, SimpleGrid, Stack } from '@chakra-ui/react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState, type RefObject } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { useAddLine, usePutLine } from '../../api/procurementHub/vendorOrders';
@@ -15,6 +15,7 @@ import { amountText, positiveInt, requiredText, useFieldError } from '../../comp
 import { SelectField } from '../../components/ui/select';
 import { FillOffer } from '../catalog/FillOffer';
 import type { Field } from '../catalog/fillRule';
+import { PackNote } from '../catalog/PackNote';
 import { currencyFractionDigits } from '../money';
 import { LinePartSearch } from './LinePartSearch';
 import { useLinePartFill } from './useLinePartFill';
@@ -60,6 +61,7 @@ function Form({ order: opened, teams, line: openedLine, onClose, errorRef }: Omi
     defaultValues: toForm(line),
   });
   const partFill = useLinePartFill(form, order.currency);
+  const sku = useWatch({ control: form.control, name: 'sku' });
   // Editing: the line's current values replace the input. A new line has none to take, so what was typed stays.
   const lock = useOrderLock(order.id, (latest) => {
     const now = line && latest.lines.find((l) => l.id === line.id);
@@ -106,9 +108,12 @@ function Form({ order: opened, teams, line: openedLine, onClose, errorRef }: Omi
               {offered('sku')}
             </Stack>
             <SimpleGrid columns={2} gap="3">
-              <FormField label={t('line.quantity')} required errorText={fieldError(err.quantity)} disabled={placed}>
-                <Input inputMode="numeric" {...form.register('quantity')} />
-              </FormField>
+              <Stack gap="1" minW="0">
+                <FormField label={t('line.quantity')} required errorText={fieldError(err.quantity)} disabled={placed}>
+                  <Input inputMode="numeric" {...form.register('quantity')} />
+                </FormField>
+                <PackNote picked={partFill.picked} sku={sku} />
+              </Stack>
               <Stack gap="1" minW="0">
                 <FormField label={t('line.unitPrice', { currency: order.currency })} required={placed} errorText={fieldError(err.price)}>
                   <Input inputMode="decimal" {...form.register('price')} />

@@ -8,7 +8,7 @@ import { safeHttpUrl } from '../../lib/safeHttpUrl';
 import type { FillState } from '../catalog/FillStatus';
 import { compact, isSame, type Field, type Fields, type Found, type Write } from '../catalog/fillRule';
 import { catalogProduct, packSize, type PartPick } from '../catalog/partDetails';
-import type { Picked } from '../catalog/PickNotes';
+import type { Picked } from '../catalog/PackNote';
 import { useFieldFill } from '../catalog/useFieldFill';
 import { findPartBySku, usePartPick } from '../catalog/usePartSearch';
 import type { ItemForm } from './itemForm';
@@ -195,7 +195,7 @@ export function useProductFill({ form, currencies, baseCurrency, vendors, lookup
   };
 
   return {
-    busy: run?.looking === true, status: run && { ...run, catalog: fill.has('catalog'), lookup: fill.has('store') }, error, inStock, picked, pick, expanded, runLookup,
+    busy: run?.looking === true, status: run && { ...run, catalog: fill.has('catalog'), lookup: fill.has('store'), inStock }, error, picked, pick, expanded, runLookup,
     /** The fields that the external lookup filled: the server records them as its provenance. */
     lookupFields: fill.storeFields.map((f) => LOOKUP_FIELD[f]),
     offer: fill.offer,

@@ -23,7 +23,7 @@ import { SelectField } from '../../components/ui/select';
 import { FillStatus } from '../catalog/FillStatus';
 import { FillOffer } from '../catalog/FillOffer';
 import type { Field } from '../catalog/fillRule';
-import { PickNotes } from '../catalog/PickNotes';
+import { PackNote } from '../catalog/PackNote';
 import { closestPriority, offeredPriorities, priorityLabel } from '../teams/priority';
 import { isEditedSinceReturn } from './rules';
 import { NeededByInput } from './NeededByInput';
@@ -168,7 +168,7 @@ function Inner({ onClose, batch, team, defaultSubgroupId, item: opened, prefill,
                   {offered('name')}
                 </Stack>
                 <Stack gap="1">
-                  <FormField label={t('item.productUrl')} helperText={lookupEnabled ? t('lookup.help') : undefined} errorText={fieldError(err.productUrl)}>
+                  <FormField label={t('item.productUrl')} helperText={lookupEnabled && !fill.status ? t('lookup.help') : undefined} errorText={fieldError(err.productUrl)}>
                     {lookupEnabled ? (
                       <Group attached w="full">
                         <Input flex="1" type="url" placeholder="https://" onPaste={onUrlPaste} {...form.register('productUrl')} />
@@ -239,20 +239,19 @@ function Inner({ onClose, batch, team, defaultSubgroupId, item: opened, prefill,
                 </SimpleGrid>
               </>
             )}
-            {showProduct && <PickNotes picked={fill.picked} sku={skuValue} />}
+            {showProduct && fill.picked?.noSupplier && <Text textStyle="sm" color="fg.muted">{t('common:partSearch.noSupplier')}</Text>}
             {lookupEnabled && fill.error != null && (
               <Alert.Root status="warning" role="status">
                 <Alert.Indicator />
                 <Alert.Content><Alert.Description>{errorMessage(t, fill.error)}</Alert.Description></Alert.Content>
               </Alert.Root>
             )}
-            {lookupEnabled && fill.inStock != null && (
-              <Text fontSize="sm" color={fill.inStock ? 'fg.success' : 'fg.warning'}>{fill.inStock ? t('lookup.inStock') : t('lookup.outOfStock')}</Text>
-            )}
             <SimpleGrid templateColumns={{ base: '1fr', sm: '7rem 1fr 1fr' }} gap="3">
               <FormField label={t('item.quantity')} required errorText={fieldError(err.quantity)}>
                 <Input inputMode="numeric" {...form.register('quantity')} />
               </FormField>
+              {/* Right after the quantity; where the fields share a row, below that row for its width. */}
+              {showProduct && fill.picked?.pack && skuValue === fill.picked.sku && <GridItem order={{ base: 0, sm: 1 }} colSpan={{ base: 1, sm: 3 }} mt="-2"><PackNote picked={fill.picked} sku={skuValue} /></GridItem>}
               <Controller control={form.control} name="priority" render={({ field }) => (
                 <SelectField label={t('item.priority')} name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} options={offeredPriorities(team?.enabledPriorities, item && String(item.priority)).map((k) => ({ value: k, label: `${k} - ${label(k)}` }))} />
               )} />

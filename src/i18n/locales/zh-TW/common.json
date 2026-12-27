@@ -134,6 +134,8 @@
     "fromCatalog": "已從零件庫帶入。",
     "fromLookup": "已從網路商店帶入。",
     "fromBoth": "已從零件庫和網路商店帶入。",
+    "inStock": "商店有庫存。",
+    "outOfStock": "商店無庫存。",
     "noPrice": "查不到單價，請自行填寫。",
     "enterPrice": "請自行填寫單價。",
     "otherCurrency": "查到的單價 {{amount}} {{currency}} 與訂單幣別不同，因此沒有帶入。"

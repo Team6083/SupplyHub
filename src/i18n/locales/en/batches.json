@@ -369,9 +369,7 @@
     "action": "Look up",
     "searchStores": "Search online stores for \"{{text}}\"",
     "searchStoresHint": "Looks it up as a SKU",
-    "help": "Paste a product URL, or type a SKU and click Look up, to fill in the empty fields.",
-    "inStock": "The store lists this product as in stock.",
-    "outOfStock": "The store lists this product as out of stock."
+    "help": "Paste a product URL, or type a SKU and click Look up, to fill in the fields you have not changed."
   },
   "draft": {
     "info": "Only you and system administrators can see this draft. Team admins are notified when you submit it as a proposal.",

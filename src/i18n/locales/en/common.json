@@ -134,6 +134,8 @@
     "fromCatalog": "Filled from the parts catalog.",
     "fromLookup": "Filled from an online store.",
     "fromBoth": "Filled from the parts catalog and an online store.",
+    "inStock": "In stock at the store.",
+    "outOfStock": "Out of stock at the store.",
     "noPrice": "No price was found; enter it yourself.",
     "enterPrice": "Enter the unit price yourself.",
     "otherCurrency": "The price found, {{amount}} {{currency}}, is not in the order's currency, so it was not filled in."

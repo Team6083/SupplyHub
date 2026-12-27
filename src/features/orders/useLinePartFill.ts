@@ -7,7 +7,7 @@ import { lookupSupplierPart } from '../batches/productLookup';
 import type { FillState } from '../catalog/FillStatus';
 import { compact, type Field, type Fields, type Write } from '../catalog/fillRule';
 import { packSize } from '../catalog/partDetails';
-import type { Picked } from '../catalog/PickNotes';
+import type { Picked } from '../catalog/PackNote';
 import { useFieldFill } from '../catalog/useFieldFill';
 
 interface LineValues {

@@ -4,7 +4,6 @@ import { useWatch, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { FormField } from '../../components/ui/field';
 import { FillStatus } from '../catalog/FillStatus';
-import { PickNotes } from '../catalog/PickNotes';
 import { CompanyPartSuggestions } from '../catalog/PartSuggestions';
 import type { useLinePartFill } from './useLinePartFill';
 
@@ -19,7 +18,6 @@ interface Props {
 export function LinePartSearch({ companyId, fill, form }: Props) {
   const { t } = useTranslation('purchasing');
   const [query, setQuery] = useState('');
-  const sku = useWatch({ control: form.control, name: 'sku' });
   const price = useWatch({ control: form.control, name: 'price' });
   return (
     <Stack gap="1">
@@ -32,7 +30,6 @@ export function LinePartSearch({ companyId, fill, form }: Props) {
         void fill.choose(s);
       }} />
       <FillStatus state={fill.status} priceMissing={!price.trim()} />
-      <PickNotes picked={fill.picked} sku={sku} />
     </Stack>
   );
 }
