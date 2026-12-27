@@ -107,7 +107,7 @@ describe('PartCreateDialog product lookup', () => {
     await waitFor(() => expect(field('Name').value).toBe('Washer'));
     expect(field('SKU').value).toBe('');
     expect(field('Link').value).toBe('https://acme.example/z9');
-    expect(supplierCombobox().value).toBe('');
+    await waitFor(() => expect(supplierCombobox().value).toBe(''));
     expect(field('Pack quantity').value).toBe('10');
   });
 
@@ -162,7 +162,7 @@ describe('PartCreateDialog product lookup', () => {
     await lookUp(url);
     await supplierGroup();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Also add it as a supplier part' }));
-    expect(screen.queryByRole('group', { name: 'Supplier part' })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Supplier part' })).toBeNull());
     save();
     await waitFor(() => expect(onCreated).toHaveBeenCalledOnce());
     expect(posts(calls).map((c) => c.path)).toEqual(['/parts']);

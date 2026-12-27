@@ -19,7 +19,7 @@ function run(current: Fields, sources: Sources, { touched = [], origins = {}, fr
 describe('planFill', () => {
   it("fills every untouched field from the store before the catalog", () => {
     const { values, origins } = run(blank, { catalog, store });
-    expect(values).toEqual(store);
+    expect(values).toEqual({ ...blank, ...store });
     expect(by(origins)).toEqual({ name: 'store', vendor: 'store', sku: 'store', productUrl: 'store', price: 'store' });
   });
 
@@ -39,7 +39,7 @@ describe('planFill', () => {
 
   it('takes the only source that has a value', () => {
     expect(run(blank, { catalog }).values).toEqual({ ...blank, ...catalog });
-    expect(run(blank, { store }).values).toEqual(store);
+    expect(run(blank, { store }).values).toEqual({ ...blank, ...store });
   });
 
   it('never changes a touched field, but fills one that is empty', () => {
