@@ -1,7 +1,8 @@
-import { Badge, HStack, Link as ChakraLink, Stack, Text } from '@chakra-ui/react';
+import { Badge, HStack, IconButton, Link as ChakraLink, Stack, Text } from '@chakra-ui/react';
+import { ToggleTip } from '@team6083/ui';
 import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LuExternalLink } from 'react-icons/lu';
+import { LuExternalLink, LuStickyNote } from 'react-icons/lu';
 import type { Part, PartStatus } from '../../api/partbook/generated/model';
 import { ClampedText } from '../../components/ClampedText';
 import { RouteAnchor } from '../../components/RouteLinks';
@@ -13,6 +14,28 @@ import { useCompanyLookup, usePartLookup } from './reference';
 export function StatusBadge({ status }: { status: PartStatus }) {
   const { t } = useTranslation();
   return status === 'active' ? null : <Badge variant="outline">{t('status.inactive')}</Badge>;
+}
+
+/**
+ * A button that opens a record's description, only when it has one: tables do not show the text itself. A tap or the
+ * keyboard opens it, so it works on phones and needs no write access. `record` names the row in the button's label.
+ */
+export function DescriptionTip({ text, record }: { text: string; record: string }) {
+  const { t } = useTranslation('parts');
+  if (!text?.trim()) return null;
+  const label = `${t('description')}: ${record}`;
+  return (
+    <ToggleTip
+      lazyMount unmountOnExit
+      content={text}
+      contentProps={{
+        'aria-label': label, textStyle: 'sm', fontWeight: 'normal', textAlign: 'start', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere',
+        maxW: 'min(24rem, calc(100vw - 2rem))', maxH: 'min(15rem, var(--available-height))', overflowY: 'auto',
+      }}
+    >
+      <IconButton variant="ghost" size="sm" my="-1.5" color="fg.muted" aria-label={label}><LuStickyNote /></IconButton>
+    </ToggleTip>
+  );
 }
 
 /** A supplier part's SKU, if any, with its product barcode on a muted line below. */

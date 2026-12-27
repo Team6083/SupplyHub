@@ -190,3 +190,46 @@ describe('a manufacturer part with its supplier part', () => {
     expect(alert.textContent).not.toContain('companyId');
   });
 });
+
+describe('the description of a manufacturer or supplier part', () => {
+  const link = { version: 1, partId: 'p1', companyId: 'c1', url: null, status: 'active' };
+  const managedBy = { source: 'lib', key: 'acme', path: 'parts/wire.yaml' };
+  const supplier = { ...link, manufacturerPartId: null, packQuantity: '1', packUnit: null };
+
+  /** For a user who may not write. */
+  function show() {
+    renderWithApi(
+      <MemoryRouter><ManufacturerPartsSection part={part} /><SupplierPartsSection part={part} /></MemoryRouter>,
+      {
+        'GET /me': meAnswer(),
+        'GET /companies/c1': both,
+        'GET /external-sources/lib': { name: 'lib', url: null, version: 1 },
+        'GET /parts/p1/manufacturer-parts': { items: [
+          { ...link, id: 'm1', mpn: 'X-1', description: 'Old stock\nAsk first', managedBy },
+          { ...link, id: 'm2', mpn: 'X-2', description: '  ' },
+        ] },
+        'GET /parts/p1/supplier-parts': { items: [
+          { ...supplier, id: 's1', sku: 'S-1', description: 'Bulk box', managedBy },
+          { ...supplier, id: 's2', sku: 'S-2', description: '' },
+          { ...supplier, id: 's3', sku: null, url: 'https://shop.example.org/w', description: 'By the metre' },
+        ] },
+      },
+    );
+  }
+
+  it('has a button only where there is a note, also on managed rows for a read-only user', async () => {
+    show();
+    expect(await screen.findByRole('button', { name: 'Description: X-1' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Description: S-1' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Description: https://shop.example.org/w' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /^Description/ })).toHaveLength(3);
+    expect(screen.queryByText('Bulk box')).toBeNull();
+  });
+
+  it('shows the text on a click, keeping its line breaks', async () => {
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Description: X-1' }));
+    const tip = await screen.findByRole('dialog', { name: 'Description: X-1' });
+    expect(tip.textContent).toBe('Old stock\nAsk first');
+  });
+});

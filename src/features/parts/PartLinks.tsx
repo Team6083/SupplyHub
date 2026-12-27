@@ -12,7 +12,7 @@ import { useCanWrite } from '../../auth/useAccess';
 import { ShowInactiveSwitch } from '../catalog/ShowInactiveSwitch';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { ListSkeleton } from '../../components/PageStates';
-import { CompanyLink, SiteLink, SkuWithBarcode, StatusBadge } from '../catalog/display';
+import { CompanyLink, DescriptionTip, SiteLink, SkuWithBarcode, StatusBadge } from '../catalog/display';
 import { isManaged, ManagedBadge } from '../catalog/ManagedBadge';
 import { useCompanyLookup } from '../catalog/reference';
 import { lazyForm, SuggestDialog } from '../catalog/SuggestDialog';
@@ -49,7 +49,7 @@ export function ManufacturerPartsSection({ part }: { part: Part }) {
   const editing = dialog?.id ? (all.find((m) => m.id === dialog.id) ?? null) : null;
 
   const columns: DataColumn<ManufacturerPart>[] = [
-    { key: 'company', header: t('manufacturer'), priority: 'primary', cell: (m) => <HStack gap="2" wrap="wrap"><CompanyLink id={m.companyId} /><StatusBadge status={m.status} /><ManagedBadge record={m} link /></HStack> },
+    { key: 'company', header: t('manufacturer'), priority: 'primary', cell: (m) => <HStack gap="2" wrap="wrap"><CompanyLink id={m.companyId} /><StatusBadge status={m.status} /><ManagedBadge record={m} link /><DescriptionTip text={m.description} record={m.mpn} /></HStack> },
     { key: 'mpn', header: t('mpn'), cell: (m) => m.mpn },
     { key: 'url', header: t('url'), cell: (m) => (m.url ? <SiteLink url={m.url} label={t('openUrl')} /> : null) },
   ];
@@ -118,7 +118,7 @@ export function SupplierPartsSection({ part }: { part: Part }) {
   const mpn = (id: string | null) => (id ? (mparts.data?.items.find((m) => m.id === id)?.mpn ?? id) : null);
 
   const columns: DataColumn<SupplierPart>[] = [
-    { key: 'company', header: t('supplier'), priority: 'primary', cell: (s) => <HStack gap="2" wrap="wrap"><CompanyLink id={s.companyId} /><StatusBadge status={s.status} /><ManagedBadge record={s} link /></HStack> },
+    { key: 'company', header: t('supplier'), priority: 'primary', cell: (s) => <HStack gap="2" wrap="wrap"><CompanyLink id={s.companyId} /><StatusBadge status={s.status} /><ManagedBadge record={s} link /><DescriptionTip text={s.description} record={s.sku || s.url || s.id} /></HStack> },
     { key: 'sku', header: t('sku'), cell: (s) => (s.gtin ? <SkuWithBarcode sku={s.sku} gtin={s.gtin} /> : s.sku) },
     { key: 'pack', header: t('pack'), cell: (s) => `${s.packQuantity} ${s.packUnit ?? part.unit ?? t('pieces')}` },
     { key: 'mpn', header: t('manufacturerPart'), priority: 'secondary', cell: (s) => mpn(s.manufacturerPartId) },

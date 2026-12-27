@@ -108,6 +108,20 @@ describe('CompanyPage', () => {
     expect(screen.queryByText('Inactive')).toBeNull(); // the badge is the link's status, not the part's
   });
 
+  it('offers the description of a part that has one, to a user who may not write', async () => {
+    const link = { version: 1, partId: 'p1', companyId: 'c1', url: null, status: 'active', part: { id: 'p1', name: 'M3 screw', status: 'active' } };
+    const supplier = { ...link, manufacturerPartId: null, packQuantity: '1', packUnit: null };
+    page({
+      'GET /companies/c1': company(),
+      'GET /manufacturer-parts': { items: [{ ...link, id: 'm1', mpn: 'X-1', description: 'Old stock' }], nextCursor: null },
+      'GET /supplier-parts': { items: [{ ...supplier, id: 's1', sku: 'S-1', description: 'Bulk box' }, { ...supplier, id: 's2', sku: 'S-2', description: '' }], nextCursor: null },
+    }, meAnswer());
+    expect(await screen.findByRole('button', { name: 'Description: X-1' })).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Description: S-1' }));
+    expect((await screen.findByRole('dialog', { name: 'Description: S-1' })).textContent).toBe('Bulk box');
+    expect(screen.queryByRole('button', { name: 'Description: S-2' })).toBeNull();
+  });
+
   it('pages the company\'s manufacturer parts by cursor, Previous going back', async () => {
     const m = (id: string, partId: string) => ({ id, version: 1, partId, companyId: 'c1', mpn: id, url: null, description: '', status: 'active' });
     page({
