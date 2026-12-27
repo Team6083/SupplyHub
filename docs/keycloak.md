@@ -39,6 +39,10 @@ The SPA requests the scope `openid profile email` (set in `config.json`). `offli
 
 Add an **Audience** mapper to the dedicated scope of `supplyhub-web` (*Client scopes -> supplyhub-web-dedicated -> Mappers*): *Included Client Audience* = `partbook-api`, *Add to access token* on. This puts `partbook-api` in `aud`; partbook is configured with `OIDC_AUDIENCE=partbook-api`. Each optional backend needs one more audience mapper, see below.
 
+### Name in the account menu
+
+The account menu reads the user's name from the ID token's claims (`given_name`, `family_name`, `middle_name`, `nickname`, `name`). For the user attributes `name_preference` (`full_name` or `nickname`) and `name_order_preference` (`given_family` or `family_given`) to take effect there, each needs a **User Attribute** mapper in a client scope the SPA gets (for example the realm's `profile` scope) with *Add to ID token* on. Turn *Add to access token* on too, since backends read names from the access token. Without these mappers the order of the name is chosen from its script.
+
 ## 3. Roles
 
 Create partbook's client roles on `partbook-api` (for example `user`, `maintainer`, `admin`) and assign each role the token should carry to the **dedicated scope** of `supplyhub-web` (*Scope -> Assign role*). With Full scope allowed off, a role that is not assigned there never appears in the token. Then grant the roles to users or groups.

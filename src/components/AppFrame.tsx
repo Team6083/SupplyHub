@@ -1,5 +1,5 @@
 import { IconButton } from '@chakra-ui/react';
-import { AccountMenu, AppCommitProvider, AppShell, BuildInfo, LanguageMenu, SignOutMenuItem, useFrontendOutdated, type NavItem, type NavLink } from '@team6083/ui';
+import { AccountMenu, AppCommitProvider, AppShell, BuildInfo, LanguageMenu, memberDisplayName, SignOutMenuItem, useFrontendOutdated, type NavItem, type NavLink } from '@team6083/ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuBuilding, LuPackage, LuSearch, LuShieldCheck, LuShoppingCart } from 'react-icons/lu';
@@ -59,6 +59,26 @@ export function navLinks(t: (key: string) => string, pathname: string, denied: (
   );
 }
 
+/**
+ * The signed-in user's name by the team's display rule, else the email; '' when neither is known.
+ * A claim of an unexpected type or value counts as missing.
+ */
+export function accountName(claims: Record<string, unknown>): string {
+  const text = (key: string) => (typeof claims[key] === 'string' ? claims[key] : undefined);
+  const oneOf = <T extends string>(key: string, values: T[]) => values.find((value) => value === claims[key]);
+  return (
+    memberDisplayName({
+      name: text('name'),
+      given_name: text('given_name'),
+      family_name: text('family_name'),
+      middle_name: text('middle_name'),
+      nickname: text('nickname'),
+      name_preference: oneOf('name_preference', ['full_name', 'nickname']),
+      name_order_preference: oneOf('name_order_preference', ['given_family', 'family_given']),
+    }) || (text('email') ?? '')
+  );
+}
+
 /** The team app frame (AppShell) with this app's navigation and account menu; the footer shows this build only. */
 export function AppFrame({ children }: { children: ReactNode }) {
   const { t, i18n } = useTranslation();
@@ -82,7 +102,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
     ...(builds.scantally ? [{ name: t('build.scantally'), version: builds.scantally.version, commit: builds.scantally.commit }] : []),
   ];
   const nav = navLinks(t, pathname, (service) => access[service].status === 'denied', roles);
-  const name = (user.profile.name as string | undefined) ?? user.profile.email ?? t('user.unknown');
+  const name = accountName(user.profile) || t('user.unknown');
 
   // The language lives in the account menu, folded under one item.
   const languages = SUPPORTED_LANGUAGES.map((lang) => ({ value: lang, label: t(`language.${lang}`) }));

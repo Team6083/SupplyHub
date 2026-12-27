@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isActive, navLinks, type NavRoles } from './AppFrame';
+import { accountName, isActive, navLinks, type NavRoles } from './AppFrame';
 import type { ServiceName } from '../configSchema';
 
 const t = (key: string) => key;
@@ -44,5 +44,33 @@ describe('isActive', () => {
     expect(isActive('/parts', '/parts')).toBe(true);
     expect(isActive('/parts', '/parts/1')).toBe(true);
     expect(isActive('/parts', '/partsx')).toBe(false);
+  });
+});
+
+describe('accountName', () => {
+  const email = 'someone@example.org';
+
+  it('puts a CJK family name first, without a space', () => {
+    expect(accountName({ given_name: '小明', family_name: '王', name: '小明 王', email })).toBe('王小明');
+  });
+  it('shows the nickname when the user prefers it', () => {
+    expect(accountName({ given_name: 'Ada', family_name: 'Example', nickname: 'Addie', name_preference: 'nickname' })).toBe('Addie');
+  });
+  it('follows an explicit name order', () => {
+    expect(accountName({ given_name: 'Ada', family_name: 'Example', name_order_preference: 'family_given' })).toBe('Example Ada');
+    expect(accountName({ given_name: '小明', family_name: '王', name_order_preference: 'given_family' })).toBe('小明王');
+  });
+  it('uses `name` when there are no name parts', () => {
+    expect(accountName({ name: 'Ada Example', email })).toBe('Ada Example');
+  });
+  it('falls back to the email', () => {
+    expect(accountName({ name: ' ', email })).toBe(email);
+  });
+  it('is empty when nothing is known, so the menu shows the unknown text', () => {
+    expect(accountName({})).toBe('');
+  });
+  it('ignores claims of an unexpected type or value', () => {
+    expect(accountName({ given_name: ['Ada'], nickname: 1, name_preference: 'nickname', email })).toBe(email);
+    expect(accountName({ given_name: '小明', family_name: '王', name_order_preference: 'other' })).toBe('王小明');
   });
 });
