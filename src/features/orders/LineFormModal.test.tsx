@@ -42,7 +42,7 @@ describe('LineFormModal parts catalog', () => {
     // The answer to the SKU names no SKU, so the address is asked too.
     await waitFor(() => expect(field(/^Unit price/).value).toBe('8'));
     expect(calls.filter((c) => c.path === '/lookup').map((c) => c.query.get('q'))).toEqual(['A-100', 'https://acme.example/A-100']);
-    expect(screen.getByText('Filled from the parts catalog and the product lookup.')).toBeTruthy();
+    expect(screen.getByText('Filled from the parts catalog and an online store.')).toBeTruthy();
   });
 
   it('leaves the price empty when it is in another currency, and says so', async () => {
@@ -59,7 +59,7 @@ describe('LineFormModal parts catalog', () => {
     await search('A-200');
     await choose(/M4 screw/);
     await waitFor(() => expect(calls.some((c) => c.path === '/lookup')).toBe(true));
-    expect(screen.getByText('Looking up product details…')).toBeTruthy();
+    expect(screen.getByText('Looking up product details in online stores…')).toBeTruthy();
     await act(async () => { answer({ ...price('TWD'), sku: 'A-200', unitPrice: null }); });
     expect(await screen.findByText('No price was found; enter it yourself.')).toBeTruthy();
     expect(screen.getByText('Filled from the parts catalog.')).toBeTruthy();

@@ -1,7 +1,7 @@
-import { Button, Input, Separator, Stack } from '@chakra-ui/react';
+import { Box, Button, Input, Separator, Stack, Text } from '@chakra-ui/react';
 import { useState, type ClipboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LuSearch } from 'react-icons/lu';
+import { LuGlobe } from 'react-icons/lu';
 import { FormField } from '../../components/ui/field';
 import { safeHttpUrl } from '../../lib/safeHttpUrl';
 import { PartSuggestions } from '../catalog/PartSuggestions';
@@ -43,10 +43,15 @@ export function ProductFinder({ fill, lookupEnabled, catalog, onPaste }: Props) 
           }} />
       </FormField>
       {catalog && <PartSuggestions query={query} pick={fill.pick} />}
-      {lookupEnabled && text && !isUrl && (
-        <Button type="button" size="sm" variant="outline" h="auto" py="1.5" justifyContent="flex-start" textAlign="start" whiteSpace="normal" overflowWrap="anywhere"
+      {/* It comes with what the catalog has to say, not before. */}
+      {lookupEnabled && text && !isUrl && !loading && (
+        <Button type="button" size="sm" variant="outline" h="auto" py="1.5" justifyContent="flex-start" textAlign="start" whiteSpace="normal"
           onClick={() => void fill.runLookup(query)}>
-          <LuSearch />{t('lookup.asSku', { text })}
+          <LuGlobe />
+          <Box minW="0" overflowWrap="anywhere">
+            <Text>{t('lookup.searchStores', { text })}</Text>
+            <Text textStyle="xs" color="fg.muted" fontWeight="normal">{t('lookup.searchStoresHint')}</Text>
+          </Box>
         </Button>
       )}
       <Button type="button" size="sm" variant="ghost" alignSelf="start" ms="-2" onClick={fill.fillManually}>{t('lookup.manual')}</Button>

@@ -102,6 +102,7 @@
     "body": "Your roles do not open this page."
   },
   "partSearch": {
+    "searching": "Searching the parts catalog…",
     "parts": "Matching parts",
     "suppliers": "Suppliers of this part",
     "error": "The parts catalog could not be searched. You can still fill in the details yourself.",
@@ -113,10 +114,10 @@
     "noSupplier": "The parts catalog has no supplier for this part, so only the name was filled in."
   },
   "fillStatus": {
-    "looking": "Looking up product details…",
+    "looking": "Looking up product details in online stores…",
     "fromCatalog": "Filled from the parts catalog.",
-    "fromLookup": "Filled from the product lookup.",
-    "fromBoth": "Filled from the parts catalog and the product lookup.",
+    "fromLookup": "Filled from an online store.",
+    "fromBoth": "Filled from the parts catalog and an online store.",
     "noPrice": "No price was found; enter it yourself.",
     "enterPrice": "Enter the unit price yourself.",
     "otherCurrency": "The price found, {{amount}} {{currency}}, is not in the order's currency, so it was not filled in."

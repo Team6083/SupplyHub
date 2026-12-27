@@ -1,4 +1,4 @@
-import { Box, Button, Stack, Text } from '@chakra-ui/react';
+import { Box, Button, HStack, Spinner, Stack, Text } from '@chakra-ui/react';
 import { useTranslation } from 'react-i18next';
 import type { PartListItem, SupplierPartListItem } from '../../api/partbook/generated/model';
 import { packSize, type CatalogOffer } from './partDetails';
@@ -30,10 +30,28 @@ function OptionList({ label, options }: { label: string; options: Option[] }) {
   );
 }
 
-function SearchStatus({ loading, error, none }: { loading: boolean; error: boolean; none: boolean }) {
+/**
+ * How the search is going: `searching` the catalog, or `loading` what was chosen from it. While either runs it looks like
+ * the list that replaces it; what it says is inset like the options in every case.
+ */
+function SearchStatus({ searching, loading = false, error, none }: { searching: boolean; loading?: boolean; error: boolean; none: boolean }) {
   const { t } = useTranslation();
-  const text = error ? t('partSearch.error') : loading ? t('loading') : none ? t('partSearch.none') : '';
-  return <Text role="status" textStyle="sm" color={error ? 'fg.warning' : 'fg.muted'}>{text}</Text>;
+  const busy = !error && (searching || loading);
+  const text = error ? t('partSearch.error') : searching ? t('partSearch.searching') : loading ? t('loading') : none ? t('partSearch.none') : '';
+  // Always there, so that what appears in it is announced; out of the layout while it has nothing to say.
+  return (
+    <Box role="status" srOnly={!text || undefined} textStyle="sm" color={error ? 'fg.warning' : 'fg.muted'}>
+      {busy ? (
+        <Box borderWidth="1px" rounded="md" p="1">
+          {/* The box of an option, its transparent border included. */}
+          <HStack gap="2" px="3.5" py="1.5" borderWidth="1px" borderColor="transparent">
+            <Spinner size="xs" aria-hidden />
+            <Text>{text}</Text>
+          </HStack>
+        </Box>
+      ) : text && <Text px="5">{text}</Text>}
+    </Box>
+  );
 }
 
 /** What tells parts with alike names apart: who makes it under which number, else its description. */
@@ -53,7 +71,7 @@ export function PartSuggestions({ query, pick }: { query: string; pick: ReturnTy
   return (
     <Stack gap="1">
       <OptionList label={t('partSearch.parts')} options={parts.map((p) => ({ key: p.id, title: p.name, detail: partDetail(p), onSelect: () => void pick.choose(p, term) }))} />
-      <SearchStatus loading={loading || choice.status === 'loading'} error={error || choice.status === 'error'} none={none} />
+      <SearchStatus searching={loading} loading={choice.status === 'loading'} error={error || choice.status === 'error'} none={none} />
       {choice.status === 'choose' && (
         <>
           <Text textStyle="sm">{t('partSearch.chooseSupplier', { name: choice.name })}</Text>
@@ -76,7 +94,7 @@ export function CompanyPartSuggestions({ companyId, query, onPick }: { companyId
   return (
     <Stack gap="1">
       <OptionList label={t('partSearch.parts')} options={matches.map((s) => ({ key: s.id, title: s.part?.name ?? '', detail: s.sku ?? t('partSearch.noSku'), onSelect: () => onPick(s) }))} />
-      <SearchStatus loading={loading} error={error} none={none} />
+      <SearchStatus searching={loading} error={error} none={none} />
     </Stack>
   );
 }

@@ -24,7 +24,9 @@ const enter = (q: string) => {
   fireEvent.change(query(), { target: { value: q } });
   fireEvent.keyDown(query(), { key: 'Enter' });
 };
-const asSku = (q: string) => screen.queryByRole('button', { name: `Look up "${q}" as a SKU` });
+// Its name goes on with the hint in its second line.
+const storeSearch = (q: string) => new RegExp(`^Search online stores for "${q}"`);
+const searchStores = (q: string) => screen.queryByRole('button', { name: storeSearch(q) });
 
 describe('ItemFormModal product lookup', () => {
   it('starts collapsed with only the query and the non-product fields', async () => {
@@ -50,7 +52,7 @@ describe('ItemFormModal product lookup', () => {
     expect(field('Unit price').value).toBe('12.5');
     expect(field('Vendor name').value).toBe('Acme Store');
     expect(field('Product URL').value).toBe('https://acme.example/w5');
-    expect(screen.getByText('Filled from the product lookup.')).toBeTruthy();
+    expect(screen.getByText('Filled from an online store.')).toBeTruthy();
     fireEvent.change(field('Name'), { target: { value: 'My wheel' } });
     fireEvent.click(screen.getByRole('button', { name: 'Look up' }));
     await screen.findByText(/different values.*Name/);
@@ -70,9 +72,9 @@ describe('ItemFormModal product lookup', () => {
     show({ 'GET /meta': meta(true), 'GET /lookup': apiError(404, 'lookup_not_found') });
     await finder();
     fireEvent.change(query(), { target: { value: 'nope-123' } });
-    fireEvent.click(asSku('nope-123')!);
+    fireEvent.click(searchStores('nope-123')!);
     expect(await screen.findByText(/No product was found/)).toBeTruthy();
-    expect(screen.queryByText('Looking up product details…')).toBeNull();
+    expect(screen.queryByText('Looking up product details in online stores…')).toBeNull();
     expect(field('Name').disabled).toBe(false);
     expect(field('SKU').value).toBe('nope-123');
   });
@@ -80,14 +82,14 @@ describe('ItemFormModal product lookup', () => {
   it('offers typed text as a SKU and looks it up on Enter, without saving the item', async () => {
     const { calls } = show({ 'GET /meta': meta(true), 'GET /lookup': { ...found, unitPrice: null } });
     await finder();
-    expect(screen.queryByRole('button', { name: /as a SKU/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Search online stores/ })).toBeNull();
     fireEvent.change(query(), { target: { value: 'https://acme.example/w5' } });
-    expect(screen.queryByRole('button', { name: /as a SKU/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Search online stores/ })).toBeNull();
     fireEvent.change(query(), { target: { value: 'W-5' } });
-    expect(asSku('W-5')).toBeTruthy();
+    expect(searchStores('W-5')).toBeTruthy();
     fireEvent.keyDown(query(), { key: 'Enter' });
     expect(await screen.findByText('No price was found; enter it yourself.')).toBeTruthy();
-    expect(screen.getByText('Filled from the product lookup.')).toBeTruthy();
+    expect(screen.getByText('Filled from an online store.')).toBeTruthy();
     expect(calls.find((c) => c.path === '/lookup')!.query.get('q')).toBe('W-5');
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
     fireEvent.change(field('Unit price'), { target: { value: '3' } });
@@ -282,7 +284,7 @@ describe('ItemFormModal parts catalog', () => {
     await waitFor(() => expect(calls.some((c) => c.service === 'partbook')).toBe(true));
     await finder();
     fireEvent.change(query(), { target: { value: 'screw' } });
-    expect(asSku('screw')).toBeTruthy();
+    expect(searchStores('screw')).toBeTruthy();
     enter(url);
     await waitFor(() => expect(field('SKU').value).toBe('A-100'));
     expect(calls.filter((c) => c.service === 'partbook').map((c) => c.path)).toEqual(['/me']);
@@ -297,7 +299,7 @@ describe('ItemFormModal parts catalog', () => {
     expect(field('Vendor').value).toBe('v1');
     expect(screen.queryByText(/different values/)).toBeNull();
     expect(calls.filter((c) => c.path === '/lookup').map((c) => c.query.get('q'))).toEqual(['A-100']);
-    expect(screen.getByText('Filled from the parts catalog and the product lookup.')).toBeTruthy();
+    expect(screen.getByText('Filled from the parts catalog and an online store.')).toBeTruthy();
     const body = await submit(calls);
     expect(body).toMatchObject({ autoFilledFields: ['estimatedUnitPrice'], lookupProvider: 'partfinder' });
   });
@@ -308,10 +310,10 @@ describe('ItemFormModal parts catalog', () => {
     await search('screw', BOTH);
     await choose(/M3 screw/);
     await waitFor(() => expect(calls.some((c) => c.path === '/lookup')).toBe(true));
-    expect(screen.getByText('Looking up product details…')).toBeTruthy();
+    expect(screen.getByText('Looking up product details in online stores…')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Look up' }) as HTMLButtonElement).disabled).toBe(true);
     await lookup.answer({ ...price, unitPrice: null });
-    expect(screen.queryByText('Looking up product details…')).toBeNull();
+    expect(screen.queryByText('Looking up product details in online stores…')).toBeNull();
     expect(screen.getByText('Filled from the parts catalog.')).toBeTruthy();
     expect(screen.getByText('No price was found; enter it yourself.')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Look up' }) as HTMLButtonElement).disabled).toBe(false);
@@ -322,7 +324,7 @@ describe('ItemFormModal parts catalog', () => {
     const { calls } = show({ 'GET /meta': meta(true), 'GET /lookup': lookup.route });
     await finder();
     enter(url);
-    expect(screen.getByText('Looking up product details…')).toBeTruthy();
+    expect(screen.getByText('Looking up product details in online stores…')).toBeTruthy();
     expect(field('Name').value).toBe('');
     expect(field('Product URL').value).toBe(url);
     await waitFor(() => expect(calls.some((c) => c.path === '/lookup')).toBe(true));
@@ -337,9 +339,9 @@ describe('ItemFormModal parts catalog', () => {
     fireEvent.keyDown(box, { key: 'Enter' });
     await screen.findByRole('button', { name: /M3 screw/ });
     fireEvent.keyDown(box, { key: 'Enter' });
-    expect(screen.queryByText('Looking up product details…')).toBeNull();
+    expect(screen.queryByText('Looking up product details in online stores…')).toBeNull();
     expect(calls.some((c) => c.path === '/lookup' || c.method === 'POST')).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Look up "screw" as a SKU' }));
+    fireEvent.click(await screen.findByRole('button', { name: storeSearch('screw') }));
     // The typed text stays as the SKU: the one found is offered in its place.
     await waitFor(() => expect(field('Unit price').value).toBe('12.5'));
     expect(field('SKU').value).toBe('screw');
@@ -355,11 +357,26 @@ describe('ItemFormModal parts catalog', () => {
     expect(calls.find((c) => c.path === '/lookup')!.query.get('q')).toBe('A-100');
   });
 
-  it('still offers the SKU lookup when the catalog search fails', async () => {
+  it('offers the store search only once the catalog search has answered', async () => {
+    const parts = later();
+    const { calls } = open({ 'partbook GET /parts': parts.route }, true);
+    await search('screw', BOTH);
+    // Still waiting for typing to pause, then for the answer.
+    expect(screen.getByText('Searching the parts catalog…')).toBeTruthy();
+    expect(searchStores('screw')).toBeNull();
+    await waitFor(() => expect(calls.some((c) => c.path === '/parts')).toBe(true));
+    expect(searchStores('screw')).toBeNull();
+    await parts.answer({ items: [part('p1', 'M3 screw')], nextCursor: null });
+    expect(await screen.findByRole('button', { name: /M3 screw/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: storeSearch('screw') })).toBeTruthy();
+    expect(screen.queryByText('Searching the parts catalog…')).toBeNull();
+  });
+
+  it('still offers the store search when the catalog search fails', async () => {
     open({ 'partbook GET /parts': apiError(500, 'internal') }, true);
     await search('A-100', BOTH);
     expect(await screen.findByText(/could not be searched/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Look up "A-100" as a SKU' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: storeSearch('A-100') })).toBeTruthy();
   });
 
   it('keeps a price typed while the lookup was on its way', async () => {
@@ -399,7 +416,7 @@ describe('ItemFormModal parts catalog', () => {
     await waitFor(() => expect(field('Name').value).toBe('M3 screw'));
     expect(field('Vendor').value).toBe('v1');
     expect(field('Unit price').value).toBe('12.5');
-    expect(screen.getByText('Filled from the parts catalog and the product lookup.')).toBeTruthy();
+    expect(screen.getByText('Filled from the parts catalog and an online store.')).toBeTruthy();
     expect(calls.find((c) => c.path === '/supplier-parts')!.query.get('sku')).toBe('A-100');
     const body = await submit(calls);
     expect((body.autoFilledFields as string[]).sort()).toEqual(['estimatedUnitPrice', 'sku']);

@@ -102,6 +102,7 @@
     "body": "你的角色無法開啟這個頁面。"
   },
   "partSearch": {
+    "searching": "正在搜尋零件庫…",
     "parts": "符合的零件",
     "suppliers": "這個零件的廠商",
     "error": "無法查詢零件庫，你仍可自行填寫。",
@@ -113,10 +114,10 @@
     "noSupplier": "零件庫裡沒有這個零件的廠商資料，只帶入了名稱。"
   },
   "fillStatus": {
-    "looking": "正在查詢產品資料…",
+    "looking": "正在網路商店查詢產品資料…",
     "fromCatalog": "已從零件庫帶入。",
-    "fromLookup": "已從產品查詢帶入。",
-    "fromBoth": "已從零件庫和產品查詢帶入。",
+    "fromLookup": "已從網路商店帶入。",
+    "fromBoth": "已從零件庫和網路商店帶入。",
     "noPrice": "查不到單價，請自行填寫。",
     "enterPrice": "請自行填寫單價。",
     "otherCurrency": "查到的單價 {{amount}} {{currency}} 與訂單幣別不同，因此沒有帶入。"
