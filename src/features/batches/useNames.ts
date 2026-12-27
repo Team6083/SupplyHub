@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '../../api/procurementHub/me';
 import { useMembers, useRoleHolders } from '../../api/procurementHub/members';
+import { personName } from '../people';
 
 /**
  * Resolves user ids to display names: the team's member list (only readable by members and system admins), then the
@@ -15,9 +16,9 @@ export function useNames(teamId: string | undefined, enabled: boolean) {
   const holders = useRoleHolders('purchaser');
   return useMemo(() => {
     const map = new Map<string, string>();
-    for (const u of holders.data ?? []) map.set(u.id, u.displayName || u.username);
-    if (me) map.set(me.id, me.displayName || me.username);
-    for (const m of members.data ?? []) map.set(m.userId, m.displayName || m.username);
+    for (const u of holders.data ?? []) map.set(u.id, personName(u));
+    if (me) map.set(me.id, personName(me));
+    for (const m of members.data ?? []) map.set(m.userId, personName(m));
     const fallback = !enabled || members.isError ? t('people.member') : members.data ? t('people.former') : '…';
     return {
       members: members.data ?? [],

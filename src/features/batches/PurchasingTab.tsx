@@ -10,6 +10,7 @@ import type { BatchItemWithLines as ItemWithLines } from '../../api/procurementH
 import type { Batch } from '../../api/procurementHub/types';
 import { useBaseCurrency } from '../../api/procurementHub/meta';
 import { formatMoney } from '../money';
+import { personName } from '../people';
 import { RouteAnchor } from '../../components/RouteLinks';
 import { paths } from '../../paths';
 import { NeededBy } from './NeededBy';
@@ -40,7 +41,7 @@ export function PurchasingTab({ batch, items }: { batch: Batch; items: ItemWithL
       </>
     ) },
     { key: 'fulfillment', header: t('item.fulfillment'), cell: (i) => (i.fulfillment ? <FulfillmentBadge value={i.fulfillment} /> : null) },
-    { key: 'approver', header: t('item.approver'), priority: 'secondary', cell: (i) => i.approver?.displayName ?? null },
+    { key: 'approver', header: t('item.approver'), priority: 'secondary', cell: (i) => i.approver ? personName(i.approver) : null },
     { key: 'ordered', header: t('purchasingTab.ordered'), numeric: true, cell: (i) => `${i.orderedQuantity ?? '—'} / ${i.quantity}` },
     { key: 'received', header: t('purchasingTab.received'), numeric: true, cell: (i) => i.receivedQuantity ?? null },
     { key: 'toPurchase', header: t('purchasingTab.toPurchase'), numeric: true, cell: (i) => i.toPurchaseQuantity ?? null },

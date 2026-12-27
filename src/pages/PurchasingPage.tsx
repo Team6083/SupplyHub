@@ -18,6 +18,7 @@ import { QueueEstimate, QueueGroupLabel, QueueItemName } from '../features/order
 import { SendToOrderModal } from '../features/orders/SendToOrderModal';
 import { VendorOrderView } from '../features/orders/VendorOrderView';
 import { byNeededDate } from '../features/batches/neededDate';
+import { personName } from '../features/people';
 import { paths } from '../paths';
 
 /** Whether skipping the item stops buying what is left (something is already planned or ordered) rather than marking it unpurchasable. */
@@ -79,7 +80,7 @@ export function PurchasingPage() {
 
   const columns: DataColumn<QueueItem>[] = [
     { key: 'name', header: t('queue.item'), priority: 'primary', cell: (i) => <QueueItemName item={i} /> },
-    { key: 'approver', header: t('queue.approver'), priority: 'secondary', cell: (i) => i.approver?.displayName ?? null },
+    { key: 'approver', header: t('queue.approver'), priority: 'secondary', cell: (i) => i.approver ? personName(i.approver) : null },
     { key: 'team', header: t('line.team'), priority: 'secondary', cell: (i) => i.teamName },
     { key: 'batch', header: t('queue.batch'), priority: 'secondary', cell: (i) => <RouteAnchor to={paths.batch(i.batchId)}>{`#${i.batchNumber} ${i.batchTitle}`}</RouteAnchor> },
     { key: 'remaining', header: t('queue.remaining'), numeric: true, cell: (i) => <Text fontWeight="semibold">{i.toPurchaseQuantity}</Text> },

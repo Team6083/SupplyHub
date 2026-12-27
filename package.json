@@ -30,7 +30,7 @@
   },
   "config": {
     "partbookOpenapi": "810e62b26548cff2e581b0726e18e4b0aa5c84c6",
-    "procurementHubOpenapi": "1d02e3b7ba8e88c62187608dfee7f913d677fc71",
+    "procurementHubOpenapi": "d2815b41935e5f4c3d676e58421cf5be371259e8",
     "scantallyOpenapi": "a852608ee571f8a72fb35f06a442524a1d0c9b43"
   },
   "dependencies": {

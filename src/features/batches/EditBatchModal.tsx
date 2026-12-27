@@ -15,6 +15,7 @@ import { AppDialog, DialogFooter } from '../../components/ui/dialog';
 import { FormField } from '../../components/ui/field';
 import { requiredText, useFieldError } from '../../components/ui/form';
 import { SelectField } from '../../components/ui/select';
+import { personName } from '../people';
 import { deadlineChange, fromLocalInput, toLocalInput } from './datetime';
 
 const editSchema = z.object({
@@ -83,8 +84,8 @@ function Inner({ batch, members, membersLoaded, nameOf, onClose }: Team & { batc
     ...(loaded ? assigned.filter((id) => !offered.some((o) => o.value === id)) : [])
       .map((id) => ({ value: id, label: t('assignments.notEligible', { name: nameOf(id) }) })),
   ];
-  const options = withAssigned(members.map((m) => ({ value: m.userId, label: m.displayName || m.username })), base.assignments.approvers, membersLoaded);
-  const purchaserOptions = withAssigned((purchasers.data ?? []).map((u) => ({ value: u.id, label: u.displayName || u.username })), base.assignments.purchasers, !!purchasers.data);
+  const options = withAssigned(members.map((m) => ({ value: m.userId, label: personName(m) })), base.assignments.approvers, membersLoaded);
+  const purchaserOptions = withAssigned((purchasers.data ?? []).map((u) => ({ value: u.id, label: personName(u) })), base.assignments.purchasers, !!purchasers.data);
   const error = patch.error ?? assign.error;
 
   const submit = form.handleSubmit(async (v) => {

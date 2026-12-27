@@ -289,6 +289,7 @@
       "item_withdrawn": "Item withdrawn",
       "item_moved_out": "Item moved to another batch",
       "item_moved_in": "Item moved here from another batch",
+      "item_relation_cleared": "Link to a related item removed",
       "item_deleted": "Item deleted",
       "item_resubmitted": "Item resubmitted",
       "item_approved": "Item approved",

@@ -19,6 +19,7 @@ import { useVendors } from '../../api/procurementHub/vendors';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { ReasonModal } from '../../components/ReasonModal';
 import { shortDate, shortDay } from '../dates';
+import { personName } from '../people';
 import { AddItemsModal } from './AddItemsModal';
 import { Breakdown } from './Breakdown';
 import { CostEntriesTable } from './CostEntriesTable';
@@ -152,7 +153,7 @@ export function VendorOrderView({ id, embedded = false }: { id: string; embedded
               minChildWidth={{ base: '9rem', md: '10rem' }}
               items={[
                 { label: t('details.currency'), value: order.currency },
-                { label: t('details.owners'), value: order.owners.map((o) => o.displayName).join(', ') || '—' },
+                { label: t('details.owners'), value: order.owners.map((o) => personName(o)).join(', ') || '—' },
                 { label: t('details.externalNo'), value: order.externalOrderNo || '—' },
                 { label: t('details.placedAt'), value: shortDate(order.placedAt) },
                 { label: t('details.delivery'), value: shortDay(order.expectedDeliveryDate) },

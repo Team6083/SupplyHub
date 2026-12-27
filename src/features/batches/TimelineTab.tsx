@@ -1,7 +1,7 @@
 import { Button, Stack, Text } from '@chakra-ui/react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LuArrowRightFromLine, LuArrowRightToLine, LuBan, LuCheck, LuCircleCheck, LuEye, LuFilePlus, LuLink, LuPencil, LuPlay, LuRotateCcw, LuSend, LuShoppingCart, LuTrash2, LuUsers, LuUndo2, LuX } from 'react-icons/lu';
+import { LuArrowRightFromLine, LuArrowRightToLine, LuBan, LuCheck, LuCircleCheck, LuEye, LuFilePlus, LuLink, LuPencil, LuPlay, LuRotateCcw, LuSend, LuShoppingCart, LuTrash2, LuUsers, LuUndo2, LuUnlink, LuX } from 'react-icons/lu';
 import { useBatchAudit } from '../../api/procurementHub/batches';
 import type { AuditEvent } from '../../api/procurementHub/types';
 import { AuditTimeline, auditActionKey, isSystemActor, sharedComment } from '../../components/AuditTimeline';
@@ -11,7 +11,7 @@ const actionIcons: Record<string, ReactNode> = {
   'batch.open': <LuPlay />, 'batch.start_review': <LuEye />, 'batch.close': <LuCircleCheck />, 'batch.reopen': <LuRotateCcw />,
   'batch.cancel': <LuBan />, 'batch.reject_proposal': <LuX />, 'batch.withdraw_proposal': <LuUndo2 />, 'batch.auto_transition': <LuPlay />,
   'item.created': <LuFilePlus />, 'item.updated': <LuPencil />, 'item.needed_by_changed': <LuPencil />, 'item.withdrawn': <LuUndo2 />, 'item.deleted': <LuTrash2 />, 'item.resubmitted': <LuSend />,
-  'item.moved_out': <LuArrowRightFromLine />, 'item.moved_in': <LuArrowRightToLine />,
+  'item.moved_out': <LuArrowRightFromLine />, 'item.moved_in': <LuArrowRightToLine />, 'item.relation_cleared': <LuUnlink />,
   'item.approved': <LuCheck />, 'item.returned': <LuRotateCcw />, 'item.rejected': <LuX />, 'item.force_rejected': <LuBan />,
   'item.unpurchasable': <LuShoppingCart />, 'item.external': <LuShoppingCart />, 'item.external_undone': <LuUndo2 />, 'item.vendor_matched': <LuLink />,
 };

@@ -21,6 +21,7 @@ import { UserSearchSelect } from '../components/UserSearchSelect';
 import { AppDialog, DialogFooter } from '../components/ui/dialog';
 import { requiredText, useFieldError } from '../components/ui/form';
 import { SelectField } from '../components/ui/select';
+import { personName } from '../features/people';
 import { RoleCell } from '../features/teams/RoleBadges';
 import { useTeamCtx } from '../features/teams/TeamContext';
 import { canClearManualRole, canRemoveMember, canUseSsoSubgroup, subgroupSource } from '../features/teams/roles';
@@ -99,7 +100,7 @@ function MemberFieldForm({ team, editing, onClose }: { team: Team; editing: Edit
     <>
       <Dialog.Body>
         <Stack gap="3">
-          <Text>{member.displayName || member.username}</Text>
+          <Text>{personName(member)}</Text>
           <SelectField
             label={t(field === 'manualRole' ? 'members.manualRole' : 'members.defaultSubgroup')} value={value} onChange={setValue}
             placeholder={field === 'defaultSubgroupId' ? t('members.noDefault') : undefined} options={options}
@@ -158,7 +159,7 @@ export function TeamMembersPage() {
     {
       key: 'user', header: t('members.user'), priority: 'primary',
       cell: (m) => (
-        <PersonAvatar showName name={m.displayName || m.username} tip={m.email} />
+        <PersonAvatar showName name={personName(m)} tip={m.email} />
       ),
     },
     { key: 'role', header: t('members.effective'), cell: (m) => <RoleCell sources={m} effective={m.effectiveRole} /> },
@@ -212,7 +213,7 @@ export function TeamMembersPage() {
       </AppDialog>
       <ReasonModal
         open={!!toRemove} danger title={t('members.removeTitle')} confirmLabel={t('members.remove')}
-        body={<>{t('members.removeConfirm', { name: toRemove?.displayName || toRemove?.username })}<Text as="span" display="block" mt="2" color="fg.muted">{t('members.removeNote')}</Text></>}
+        body={<>{t('members.removeConfirm', { name: toRemove ? personName(toRemove) : '' })}<Text as="span" display="block" mt="2" color="fg.muted">{t('members.removeNote')}</Text></>}
         loading={remove.isPending} error={remove.error} onClose={() => { unlockConflict(removeKey); setToRemove(null); }}
         locked={removal.locked} onLoadLatest={() => void removal.loadLatest()} loadingLatest={removal.loading}
         onConfirm={() => toRemove && remove.mutate(toRemove, { onSuccess: () => setToRemove(null) })}

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useUserSearch } from '../api/procurementHub/members';
 import type { User } from '../api/procurementHub/types';
+import { personName } from '../features/people';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { FormField } from './ui/field';
 
@@ -22,7 +23,7 @@ interface Props {
   inDialog?: boolean;
 }
 
-const userLabel = (u: User) => `${u.displayName || u.username} (${u.email || u.username})`;
+const userLabel = (u: User) => `${personName(u)} (${u.email || u.username})`;
 
 /** Searchable user picker backed by GET /users?q= (needs at least 2 characters). */
 export function UserSearchSelect({ value, onChange, label, error, required, excludeIds = [], inDialog = false }: Props) {

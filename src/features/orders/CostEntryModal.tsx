@@ -10,6 +10,7 @@ import { ErrorAlert } from '../../components/ErrorAlert';
 import { AppDialog, DialogFooter } from '../../components/ui/dialog';
 import { FormField } from '../../components/ui/field';
 import { SelectField } from '../../components/ui/select';
+import { personName } from '../people';
 import {
   bodyOf, effective, emptyValues, entryIssues, forcesSeparate, hasActual, linesRequestedBy, manualRemaining, noteRequired, typesFor, valuesOf, type EntryValues, type Issue,
 } from './costEntries';
@@ -66,7 +67,7 @@ function Form({ order: opened, teamName, baseDigits, entry: openedEntry, onClose
   for (const l of order.lines) {
     if (!l.requester) continue;
     const cur = byRequester.get(l.requester.id);
-    byRequester.set(l.requester.id, { name: l.requester.displayName, count: (cur?.count ?? 0) + 1 });
+    byRequester.set(l.requester.id, { name: personName(l.requester), count: (cur?.count ?? 0) + 1 });
   }
 
   const submit = form.handleSubmit((values) => {

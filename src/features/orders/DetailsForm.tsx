@@ -14,6 +14,7 @@ import { useFieldError } from '../../components/ui/form';
 import { SelectField } from '../../components/ui/select';
 import { useRoleHolders } from '../../api/procurementHub/members';
 import { validateAmount } from '../money';
+import { personName } from '../people';
 import { useOrderLock } from './useOrderLock';
 
 const detailsSchema = (baseDigits: number) =>
@@ -67,8 +68,8 @@ export function DetailsForm({ order, vendors, supported, baseDigits, headingAs =
   const purchasers = useRoleHolders('purchaser').data ?? [];
   // Candidates are the current purchasers; an owner who lost the role stays listed so saving does not drop them.
   const ownerOptions = [
-    ...purchasers.map((u) => ({ value: u.id, label: u.displayName || u.username })),
-    ...order.owners.filter((o) => !purchasers.some((u) => u.id === o.id)).map((o) => ({ value: o.id, label: o.isPurchaser ? o.displayName : `${o.displayName} (${t('details.noLongerPurchaser')})` })),
+    ...purchasers.map((u) => ({ value: u.id, label: personName(u) })),
+    ...order.owners.filter((o) => !purchasers.some((u) => u.id === o.id)).map((o) => ({ value: o.id, label: o.isPurchaser ? personName(o) : `${personName(o)} (${t('details.noLongerPurchaser')})` })),
   ];
   const draft = order.status === 'draft';
   const [base, setBase] = useState(order);

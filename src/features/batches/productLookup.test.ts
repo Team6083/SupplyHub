@@ -4,7 +4,7 @@ import { lookupSupplierPart, type LookupResult } from './productLookup';
 
 const url = 'https://www.acme.example/a100';
 const answer = (over: Partial<LookupResult> = {}): LookupResult => ({
-  name: 'Wheel', vendorId: null, vendorName: '', sku: 'A-100', unitPrice: { amount: '8', currency: 'TWD' }, url: 'https://acme.example/a100', inStock: null, ...over,
+  name: 'Wheel', vendorId: null, vendorName: '', sku: 'A-100', unitPrice: { amount: '8', currency: 'TWD' }, url: 'https://acme.example/a100', inStock: null, fetchedAt: null, stale: false, ...over,
 });
 
 /** A lookup that gives one answer per request, in order; an Error is thrown. */
