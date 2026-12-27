@@ -33,7 +33,7 @@ export function ProductFinder({ fill, lookupEnabled, catalog, onPaste }: Props) 
   const { parts, loading } = usePartSuggestions(catalog ? query : '');
   return (
     <Stack gap="1">
-      <FormField label={texts.label} helperText={texts.help}>
+      <FormField label={texts.label} helperText={supplierStep ? undefined : texts.help}>
         <Input ref={box} value={query} placeholder={texts.placeholder} autoComplete="off"
           onChange={(e) => { fill.pick.cancel(); setQuery(e.currentTarget.value); }}
           onPaste={onPaste}
@@ -63,7 +63,7 @@ export function ProductFinder({ fill, lookupEnabled, catalog, onPaste }: Props) 
           </Box>
         </Button>
       )}
-      <Button type="button" size="sm" variant="ghost" alignSelf="start" ms="-2" onClick={fill.fillManually}>{t('lookup.manual')}</Button>
+      <Button type="button" size="sm" variant="ghost" alignSelf="start" ms="-3.5" onClick={fill.fillManually}>{t('lookup.manual')}</Button>
       <Separator mt="2" />
     </Stack>
   );

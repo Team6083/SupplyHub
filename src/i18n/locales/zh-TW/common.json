@@ -107,7 +107,7 @@
     "suppliers": "這個零件的廠商",
     "error": "無法查詢零件庫，你仍可自行填寫。",
     "none": "找不到符合的零件。",
-    "chooseSupplier": "「{{name}}」有多個廠商，請選擇一個。",
+    "chooseSupplier": "請選擇「{{name}}」的廠商：",
     "back": "返回搜尋結果",
     "noSku": "沒有 SKU",
     "pack": "每包 {{size}}",

@@ -34,7 +34,7 @@ function OptionList({ label, options }: { label: string; options: Option[] }) {
 
 /**
  * How the search is going: `searching` the catalog, or `loading` what was chosen from it. While either runs it looks like
- * the list that replaces it; what it says is inset like the options in every case. `prompt` asks the user for a choice.
+ * the list that replaces it; what it says is inset like the options. `prompt` asks the user for a choice, as a heading in line with the field labels.
  */
 function SearchStatus({ searching, loading = false, error, none, prompt }: { searching: boolean; loading?: boolean; error: boolean; none: boolean; prompt?: string }) {
   const { t } = useTranslation();
@@ -51,7 +51,7 @@ function SearchStatus({ searching, loading = false, error, none, prompt }: { sea
             <Text>{text}</Text>
           </HStack>
         </Box>
-      ) : text && <Text px="5">{text}</Text>}
+      ) : text && <Text px={prompt ? undefined : '5'}>{text}</Text>}
     </Box>
   );
 }
@@ -89,7 +89,7 @@ export function PartSuggestions({ query, pick, onBack }: { query: string; pick: 
     <Stack gap="1">
       <OptionList label={t('partSearch.parts')} options={supplierStep ? [] : parts.map((p) => ({ key: p.id, title: p.name, detail: partDetail(p), onSelect: () => void pick.choose(p, term) }))} />
       {choosing && (
-        <Button type="button" size="sm" variant="ghost" alignSelf="start" ms="-2" onClick={onBack}>
+        <Button type="button" size="sm" variant="ghost" alignSelf="start" ms="-3.5" onClick={onBack}>
           <LuArrowLeft />
           {t('partSearch.back')}
         </Button>
