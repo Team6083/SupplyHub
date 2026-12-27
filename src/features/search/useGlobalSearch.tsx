@@ -59,11 +59,13 @@ const listPath = (path: string, params: Record<string, string>) => `${path}?${ne
 export function useCatalogSearch(q: string): SearchSection[] {
   const { t } = useTranslation();
   const enabled = useBackendAccess('partbook').status === 'granted' && !!q;
-  // The parameters of the part and company lists' first page, so they share the cache.
-  const parts = useListParts({ ...toListParams({ ...emptyFilters, q }), include: 'manufacturerParts', limit: PAGE_SIZE }, { query: { enabled } });
+  // Variants have rows of their own: a SKU leads to the variant that has it, not to its template part.
+  const filters = { ...emptyFilters, q, separateVariants: true };
+  // The parameters of the first page of the lists linked to, so they share the cache.
+  const parts = useListParts({ ...toListParams(filters), include: 'manufacturerParts', limit: PAGE_SIZE }, { query: { enabled } });
   const companies = useListCompanies({ q: q || undefined, limit: PAGE_SIZE }, { query: { enabled } });
   return [
-    ...section(enabled, t('nav.parts'), partListPath({ ...emptyFilters, q }), parts, (p) => ({
+    ...section(enabled, t('nav.parts'), partListPath(filters), parts, (p) => ({
       id: p.id, to: paths.part(p.id), label: p.name, detail: partDetail(p), badge: <StatusBadge status={p.status} />,
     })),
     ...section(enabled, t('nav.companies'), listPath(paths.companies, { q }), companies, (c) => ({

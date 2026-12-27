@@ -44,6 +44,14 @@ describe('the search on the home page', { timeout: 20_000 }, () => {
     expect(screen.queryByText("You're all caught up")).toBeNull();
   });
 
+  it('lists the variants that match themselves, not their template part in their place', async () => {
+    const { calls } = open('/?q=bolt');
+    expect(await link('M3 bolt')).toBeTruthy();
+    const { query } = calls.find((c) => c.path === '/parts')!;
+    expect(query.get('q')).toBe('bolt');
+    expect(query.has('groupVariants')).toBe(false);
+  });
+
   it('asks the catalog for no list when it denies the user', async () => {
     const { calls } = open('/?q=bolt', { 'partbook GET /me': noAccessAnswer() });
     expect(await link('#7 Bolt order')).toBeTruthy();

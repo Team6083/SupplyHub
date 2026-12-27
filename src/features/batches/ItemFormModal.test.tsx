@@ -330,6 +330,9 @@ describe('ItemFormModal parts catalog', () => {
     await waitFor(() => expect(calls.some((c) => c.path === '/lookup')).toBe(true));
     await lookup.answer(price);
     expect(field('Unit price').value).toBe('12.5');
+    expect(field('Name').value).toBe('Store title');
+    expect(field('SKU').value).toBe('A-100');
+    expect(field('Vendor name').value).toBe('Acme Store');
   });
 
   it('does not take Enter as a SKU lookup while matching parts are on their way or listed', async () => {
