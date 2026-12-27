@@ -26,6 +26,7 @@ afterEach(cleanup);
 const base: Routes = {
   'GET /meta': { build: { version: null, commit: null, builtAt: null }, baseCurrency: 'TWD', supportedCurrencies: ['TWD', 'USD'], lookupEnabled: false, emailEnabled: false },
   'GET /me': me(),
+  'GET /categories': { items: [] },
   'GET /teams': { items: [{ id: 't1', slug: 'robotics', name: 'Robotics', description: 'Robot team', archived: false }], nextCursor: null },
   'GET /teams/t1': team(),
   'GET /teams/t1/members': { items: [member('u1', 'Alice'), member('u2', 'Bob')], nextCursor: null },

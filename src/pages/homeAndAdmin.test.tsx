@@ -1,10 +1,10 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, RouterProvider, createMemoryRouter } from 'react-router';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { TeamContext } from '../features/teams/TeamContext';
 import i18n from '../i18n';
 import { routes } from '../router';
-import { apiError, batch, me, renderWithHub, team, type Routes } from '../test/fakeApi';
+import { apiError, batch, me, meAnswer, noAccessAnswer, renderWithHub, team, type Routes } from '../test/fakeApi';
 import { HomePage } from './HomePage';
 import { TeamOverview } from './TeamOverview';
 
@@ -23,6 +23,7 @@ const base: Routes = {
   'GET /reference-rates': { items: [], nextCursor: null },
   'GET /admin/role-mappings': { items: [], nextCursor: null },
   'GET /me/tasks': {},
+  'GET /categories': { items: [] },
   'GET /teams': { items: [{ id: 't1', slug: 'robotics', name: 'Robotics', description: 'Robot team', archived: false }], nextCursor: null },
 };
 
@@ -111,7 +112,7 @@ describe('the Purchasing section by role', { timeout: 20_000 }, () => {
 
 describe('the home page', () => {
   const home = (routesOver: Routes = {}) =>
-    renderWithHub(<MemoryRouter><HomePage /></MemoryRouter>, { ...base, 'GET /me': me(), ...routesOver });
+    renderWithHub(<MemoryRouter><HomePage /></MemoryRouter>, { ...base, 'GET /me': me(), 'partbook GET /me': meAnswer(), ...routesOver });
 
   it('lists the teams with the own role, without team creation', async () => {
     home();
@@ -131,6 +132,74 @@ describe('the home page', () => {
     home({ 'GET /teams': apiError(503, 'upstream_unavailable') });
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(screen.queryByText('There are no teams yet')).toBeNull();
+  });
+
+  const id = (n: number) => String(n).padStart(24, '0');
+  const category = (n: number, name: string, parent?: number) =>
+    ({ id: id(n), name, parentId: parent === undefined ? null : id(parent), ancestorIds: parent === undefined ? [] : [id(parent)] });
+  const categories = (count: number) => ({ items: Array.from({ length: count }, (_, i) => category(i + 1, `Group ${String(i + 1).padStart(2, '0')}`)) });
+  const section = () => screen.findByRole('navigation', { name: 'Part categories' });
+  const names = (nav: HTMLElement) => within(nav).getAllByRole('link').map((a) => a.textContent);
+
+  it('links the top-level categories to the part list, then all parts', async () => {
+    home({ 'GET /categories': { items: [category(2, 'Tools'), category(1, 'Hardware'), category(3, 'Screws', 1)] } });
+    const nav = await section();
+    expect(names(nav)).toEqual(['Hardware', 'Tools', 'All parts']);
+    expect(within(nav).getByRole('link', { name: 'Hardware' }).getAttribute('href')).toBe(`/parts?categoryId=${id(1)}`);
+    expect(within(nav).getByRole('link', { name: 'All parts' }).getAttribute('href')).toBe('/parts');
+    expect(within(nav).queryByRole('button')).toBeNull();
+  });
+
+  it('hides the categories while the search has text', async () => {
+    const none = { items: [], nextCursor: null };
+    const { calls, qc } = renderWithHub(<MemoryRouter initialEntries={['/?q=bolt']}><HomePage /></MemoryRouter>, {
+      ...base, 'GET /me': me(), 'partbook GET /me': meAnswer(), 'GET /parts': none, 'GET /companies': none, 'GET /batches': none, 'GET /vendor-orders': none,
+    });
+    // The catalog grants the user: its lists are searched, the categories are not asked for.
+    await waitFor(() => expect(calls.some((c) => c.path === '/parts')).toBe(true));
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
+    expect(screen.queryByRole('navigation', { name: 'Part categories' })).toBeNull();
+    expect(calls.some((c) => c.path === '/categories')).toBe(false);
+  });
+
+  it('shows no categories and asks for no list when the catalog denies the user', async () => {
+    const { calls, qc } = home({ 'partbook GET /me': noAccessAnswer(), 'GET /categories': categories(2) });
+    expect(await screen.findByRole('link', { name: 'Robotics' })).toBeTruthy();
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
+    expect(screen.queryByRole('navigation', { name: 'Part categories' })).toBeNull();
+    expect(calls.some((c) => c.service === 'partbook' && c.path !== '/me')).toBe(false);
+  });
+
+  it('shows all of nine categories', async () => {
+    home({ 'GET /categories': categories(9) });
+    const nav = await section();
+    expect(names(nav)).toHaveLength(10);
+    expect(within(nav).queryByRole('button')).toBeNull();
+  });
+
+  it('shows the first eight of more categories, and the rest on request', async () => {
+    home({ 'GET /categories': categories(10) });
+    const nav = await section();
+    expect(names(nav)).toHaveLength(9);
+    expect(within(nav).queryByRole('link', { name: 'Group 09' })).toBeNull();
+    const more = within(nav).getByRole('button', { name: 'Show more' });
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    await act(async () => void fireEvent.click(more));
+    expect(names(nav)).toHaveLength(11);
+    const less = within(nav).getByRole('button', { name: 'Show less' });
+    expect(less.getAttribute('aria-expanded')).toBe('true');
+    await act(async () => void fireEvent.click(less));
+    expect(names(nav)).toHaveLength(9);
+  });
+
+  it('keeps the rest of the page when the categories fail, and offers a retry', async () => {
+    let up = false;
+    home({ 'GET /categories': () => (up ? categories(1) : apiError(503, 'upstream_unavailable')) });
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    expect(await screen.findByRole('link', { name: 'Robotics' })).toBeTruthy();
+    up = true;
+    await act(async () => void fireEvent.click(retry));
+    expect(await screen.findByRole('link', { name: 'Group 01' })).toBeTruthy();
   });
 
   it('at / shows a failed /me with a retry, then the home page', async () => {

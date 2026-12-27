@@ -21,6 +21,7 @@ const base: Routes = {
   'procurementHub GET /me': me(),
   'GET /me/tasks': {},
   'GET /teams': page(),
+  'GET /categories': page(),
   'GET /parts': page({ id: 'p1', name: 'M3 bolt', description: 'Steel', status: 'active', manufacturerParts: [] }),
   'GET /companies': page({ id: 'c1', name: 'Bolt Works', aliases: [], isSupplier: true, isManufacturer: false }),
   'GET /batches': page(batch({ title: 'Bolt order' })),

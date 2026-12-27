@@ -139,6 +139,12 @@
   "alsoAddSupplierPart": "同時新增為供應商零件",
   "supplierPart": "供應商零件",
   "unitValue": "單位：{{unit}}",
+  "home": {
+    "categories": "零件分類",
+    "allParts": "所有零件",
+    "showMore": "顯示更多",
+    "showLess": "顯示較少"
+  },
   "categories": {
     "title": "分類",
     "search": "搜尋分類",

@@ -10,6 +10,7 @@ import { ErrorAlert } from '../components/ErrorAlert';
 import { ListSkeleton } from '../components/PageStates';
 import { RouteAnchor } from '../components/RouteLinks';
 import { MyTasksCard } from '../features/batches/MyTasksCard';
+import { HomeCategories } from '../features/parts/HomeCategories';
 import { PageSearchContext } from '../features/search/pageSearch';
 import { SearchBox } from '../features/search/SearchBox';
 import { SearchResults } from '../features/search/SearchResults';
@@ -40,6 +41,8 @@ export function HomePage() {
 
       {q.trim() ? <SearchResults q={q} /> : (
         <>
+          <HomeCategories />
+
           <MyTasksCard />
 
           <Stack gap="2">

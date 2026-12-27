@@ -142,6 +142,12 @@
   "alsoAddSupplierPart": "Also add it as a supplier part",
   "supplierPart": "Supplier part",
   "unitValue": "Unit: {{unit}}",
+  "home": {
+    "categories": "Part categories",
+    "allParts": "All parts",
+    "showMore": "Show more",
+    "showLess": "Show less"
+  },
   "categories": {
     "title": "Categories",
     "search": "Find a category",
