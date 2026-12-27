@@ -1,7 +1,7 @@
-import { Alert, Box, Button, Card, Fieldset, HStack, Input, SimpleGrid, Stack, Switch, Text, Textarea } from '@chakra-ui/react';
+import { Alert, Button, Card, chakra, Fieldset, HStack, Input, SimpleGrid, Stack, Switch, Text, Textarea } from '@chakra-ui/react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toaster, TitleBar } from '@team6083/ui';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { SUPPORTED_LANGUAGES } from '../../i18n/detect';
@@ -44,6 +44,7 @@ function GeneralSettingsForm({ team }: { team: Team }) {
   );
   useUnlockOnLeave(teamKey(team.id));
   const fieldError = useFieldError();
+  const labelsId = useId();
   const err = form.formState.errors;
   const submit = form.handleSubmit((v) => {
     const body = diffGeneral(base, v);
@@ -90,22 +91,27 @@ function GeneralSettingsForm({ team }: { team: Team }) {
               <TitleBar level={4} title={t('general.priorityLabels')} description={t('general.priorityHelp')} pt="2" />
               <SimpleGrid columns={{ base: 1, sm: 2 }} gap="3">
                 {PRIORITIES.map((k) => (
-                  <Box key={k} position="relative">
-                    <Controller control={form.control} name="enabledPriorities" render={({ field }) => (
-                      <Switch.Root
-                        // Above the field, which is positioned too and would take the click.
-                        size="sm" position="absolute" top="0" right="0" h="5" zIndex="1" disabled={team.archived} checked={field.value.includes(Number(k))}
-                        onCheckedChange={(e) => setPriorityUsed(Number(k), e.checked)}
-                      >
-                        <Switch.HiddenInput onBlur={field.onBlur} />
-                        <Switch.Control />
-                        <Switch.Label srOnly>{t('priority.use', { n: k })}</Switch.Label>
-                      </Switch.Root>
-                    )} />
-                    <FormField label={t('priority.level', { n: k })} errorText={fieldError(err.priority?.[k])}>
-                      <Input placeholder={t(`priority.default.${k}`)} {...form.register(`priority.${k}`)} />
+                  <Stack key={k} gap="1.5">
+                    {/* Not FormField's label: a switch inside the field would take its ids. */}
+                    <HStack gap="2">
+                      <chakra.label htmlFor={`${labelsId}-${k}`} textStyle="sm" fontWeight="medium" userSelect="none" opacity={team.archived ? 0.5 : undefined}>
+                        {t('priority.level', { n: k })}
+                      </chakra.label>
+                      <Controller control={form.control} name="enabledPriorities" render={({ field }) => (
+                        <Switch.Root
+                          size="sm" disabled={team.archived} checked={field.value.includes(Number(k))}
+                          onCheckedChange={(e) => setPriorityUsed(Number(k), e.checked)}
+                        >
+                          <Switch.HiddenInput onBlur={field.onBlur} />
+                          <Switch.Control />
+                          <Switch.Label srOnly>{t('priority.use', { n: k })}</Switch.Label>
+                        </Switch.Root>
+                      )} />
+                    </HStack>
+                    <FormField errorText={fieldError(err.priority?.[k])}>
+                      <Input id={`${labelsId}-${k}`} placeholder={t(`priority.default.${k}`)} {...form.register(`priority.${k}`)} />
                     </FormField>
-                  </Box>
+                  </Stack>
                 ))}
               </SimpleGrid>
               {err.enabledPriorities && <Text role="alert" textStyle="sm" color="fg.error">{t('validation.priorities')}</Text>}
