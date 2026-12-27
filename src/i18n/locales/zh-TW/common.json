@@ -114,9 +114,18 @@
     "packHint": "這個 SKU 的 1 個單位是 {{size}} 一包。",
     "noSupplier": "零件庫裡沒有這個零件的廠商資料，只帶入了名稱。"
   },
-  "storeName": {
-    "label": "商店名稱：{{name}}",
-    "use": "改用這個名稱"
+  "offer": {
+    "catalog": "零件庫：{{value}}",
+    "store": "商店：{{value}}",
+    "use": "改用",
+    "useLabel": "{{field}}改用{{value}}",
+    "fields": {
+      "name": "名稱",
+      "vendor": "廠商",
+      "sku": "SKU",
+      "productUrl": "產品網址",
+      "price": "單價"
+    }
   },
   "fillStatus": {
     "looking": "正在網路商店查詢產品資料…",

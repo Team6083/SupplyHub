@@ -1,7 +1,7 @@
 import { Button, Dialog, Input, SimpleGrid, Stack } from '@chakra-ui/react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState, type RefObject } from 'react';
-import { Controller, useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { useAddLine, usePutLine } from '../../api/procurementHub/vendorOrders';
@@ -13,7 +13,8 @@ import { AppDialog, DialogFooter } from '../../components/ui/dialog';
 import { FormField } from '../../components/ui/field';
 import { amountText, positiveInt, requiredText, useFieldError } from '../../components/ui/form';
 import { SelectField } from '../../components/ui/select';
-import { StoreName } from '../catalog/StoreName';
+import { FillOffer } from '../catalog/FillOffer';
+import type { Field } from '../catalog/fillRule';
 import { currencyFractionDigits } from '../money';
 import { LinePartSearch } from './LinePartSearch';
 import { useLinePartFill } from './useLinePartFill';
@@ -59,7 +60,6 @@ function Form({ order: opened, teams, line: openedLine, onClose, errorRef }: Omi
     defaultValues: toForm(line),
   });
   const partFill = useLinePartFill(form, order.currency);
-  const nameValue = useWatch({ control: form.control, name: 'name' });
   // Editing: the line's current values replace the input. A new line has none to take, so what was typed stays.
   const lock = useOrderLock(order.id, (latest) => {
     const now = line && latest.lines.find((l) => l.id === line.id);
@@ -76,6 +76,14 @@ function Form({ order: opened, teams, line: openedLine, onClose, errorRef }: Omi
     else add.mutate({ ...body, version: order.version }, { onSuccess: onClose });
   });
 
+  const offered = (field: Field) => (
+    <FillOffer offer={partFill.offer(field)} onUse={(o) => {
+      partFill.take(o);
+      // To the field the click has changed: the button may be gone.
+      if (o.field === 'name' || o.field === 'sku' || o.field === 'price') form.setFocus(o.field);
+    }} />
+  );
+
   return (
     <>
       <Dialog.Body>
@@ -91,20 +99,22 @@ function Form({ order: opened, teams, line: openedLine, onClose, errorRef }: Omi
             )} />
             <Stack gap="1">
               <FormField label={t('line.name')} required errorText={fieldError(err.name)}><Input {...form.register('name')} /></FormField>
-              <StoreName name={partFill.storeName} current={nameValue} onUse={() => {
-                partFill.takeStoreName();
-                // The button goes away with the click.
-                form.setFocus('name');
-              }} />
+              {offered('name')}
             </Stack>
-            <FormField label={t('line.sku')}><Input {...form.register('sku')} /></FormField>
+            <Stack gap="1">
+              <FormField label={t('line.sku')}><Input {...form.register('sku')} /></FormField>
+              {offered('sku')}
+            </Stack>
             <SimpleGrid columns={2} gap="3">
               <FormField label={t('line.quantity')} required errorText={fieldError(err.quantity)} disabled={placed}>
                 <Input inputMode="numeric" {...form.register('quantity')} />
               </FormField>
-              <FormField label={t('line.unitPrice', { currency: order.currency })} required={placed} errorText={fieldError(err.price)}>
-                <Input inputMode="decimal" {...form.register('price')} />
-              </FormField>
+              <Stack gap="1" minW="0">
+                <FormField label={t('line.unitPrice', { currency: order.currency })} required={placed} errorText={fieldError(err.price)}>
+                  <Input inputMode="decimal" {...form.register('price')} />
+                </FormField>
+                {offered('price')}
+              </Stack>
             </SimpleGrid>
             <ErrorAlert error={mutation.error} {...lock} />
           </Stack>

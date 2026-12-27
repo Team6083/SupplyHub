@@ -1,142 +1,187 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
+import type { SupplierPart } from '../../api/partbook/generated/model';
 import { useHubApi } from '../../api/procurementHub/useHubApi';
 import type { Vendor } from '../../api/procurementHub/types';
 import { safeHttpUrl } from '../../lib/safeHttpUrl';
 import type { FillState } from '../catalog/FillStatus';
+import { compact, isSame, type Field, type Fields, type Found, type Write } from '../catalog/fillRule';
 import { catalogProduct, packSize, type PartPick } from '../catalog/partDetails';
 import type { Picked } from '../catalog/PickNotes';
+import { useFieldFill } from '../catalog/useFieldFill';
 import { findPartBySku, usePartPick } from '../catalog/usePartSearch';
 import type { ItemForm } from './itemForm';
-import { FORM_TO_LOOKUP_FIELD, lookupSupplierPart, planLookupFill, type LookupField, type LookupPatch, type LookupResult } from './productLookup';
+import { isSameProduct, LOOKUP_FIELD, lookupSupplierPart, type LookupResult } from './productLookup';
 
-type Source = 'lookup' | 'catalog';
+const INPUTS: Partial<Record<keyof ItemForm, Field>> = {
+  name: 'name', vendorId: 'vendor', vendorName: 'vendor', sku: 'sku', productUrl: 'productUrl', unitPrice: 'price', currency: 'price',
+};
 
 interface Options {
   form: UseFormReturn<ItemForm>;
   currencies: string[];
+  /** The currency of a price that is cleared when the vendor has none. */
+  baseCurrency: string;
   vendors: Vendor[];
   lookupEnabled: boolean;
   /** The user may read the parts catalog. */
   catalog: boolean;
+  /** An existing or copied item: its values are the user's. */
+  prefilled: boolean;
 }
 
 /**
- * Fills the product fields of the item form from the product lookup and the parts catalog: fills empty fields, asks
- * before overwriting, records what the lookup filled until it is edited, and tells how it went.
+ * Fills the product fields of the item form from the product lookup and the parts catalog, by the rule of
+ * `catalog/fillRule`, records what the lookup filled, and tells how it went.
  */
-export function useProductFill({ form, currencies, vendors, lookupEnabled, catalog }: Options) {
+export function useProductFill({ form, currencies, baseCurrency, vendors, lookupEnabled, catalog, prefilled }: Options) {
   const api = useHubApi();
   const qc = useQueryClient();
-  // The lookup or catalog choice at hand, and where the values it filled came from.
+  // The lookup or catalog choice at hand.
   const [run, setRun] = useState<Pick<FillState, 'looking' | 'searched'> | null>(null);
-  const [sources, setSources] = useState({ catalog: false, lookup: false });
   const [error, setError] = useState<unknown>(null);
   const [inStock, setInStock] = useState<boolean | null>(null);
-  const [pending, setPending] = useState<{ patches: LookupPatch[]; source: Source } | null>(null);
-  const [filled, setFilled] = useState<Partial<Record<LookupField, Source>>>({});
   const [picked, setPicked] = useState<Picked | null>(null);
-  // What a store calls the part chosen from the catalog, whose name is kept unless the user takes this one.
-  const [storeName, setStoreName] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const lookupSeq = useRef(0);
+  // The supplier part of the current catalog choice.
+  const chosen = useRef<SupplierPart | null>(null);
 
-  const apply = (patches: LookupPatch[], source: Source) => {
-    for (const p of patches) {
-      for (const [k, v] of Object.entries(p.values)) form.setValue(k as keyof ItemForm, v, { shouldDirty: true, shouldValidate: form.formState.isSubmitted });
-    }
-    setFilled((cur) => ({ ...cur, ...Object.fromEntries(patches.map((p) => [p.field, source])) }));
-    if (patches.length > 0) setSources((cur) => ({ ...cur, [source]: true }));
-    // A vendor from the catalog brings its currency, as choosing it does, unless there is a price already.
-    const vendorId = source === 'catalog' ? patches.find((p) => p.field === 'vendorId')?.values.vendorId : undefined;
-    const currency = vendors.find((v) => v.id === vendorId)?.defaultCurrency;
-    if (currency && currencies.includes(currency) && !form.getValues('unitPrice').trim()) form.setValue('currency', currency, { shouldDirty: true });
+  const vendorName = (id: string) => vendors.find((v) => v.id === id)?.name;
+  const vendorCurrency = (id: string) => {
+    const currency = vendors.find((v) => v.id === id)?.defaultCurrency;
+    return currency && currencies.includes(currency) ? currency : undefined;
   };
-  useEffect(() => {
-    // Only the user's own edits (type "change") end the mark; setValue calls from here do not.
-    return form.subscribe({
-      formState: { values: true },
-      callback: ({ name, type }) => {
-        const f = name && type === 'change' ? FORM_TO_LOOKUP_FIELD[name as keyof ItemForm] : undefined;
-        if (!f) return;
-        setFilled((cur) => {
-          if (!(f in cur)) return cur;
-          const next = { ...cur };
-          delete next[f];
-          return next;
-        });
-      },
+  const set = (key: 'name' | 'vendorId' | 'vendorName' | 'sku' | 'productUrl' | 'unitPrice' | 'currency', value: string) =>
+    form.setValue(key, value, { shouldDirty: true, shouldValidate: form.formState.isSubmitted });
+  const read = (): Partial<Fields> => {
+    const v = form.getValues();
+    return {
+      name: v.name,
+      vendor: { id: v.vendorId, name: v.vendorId === 'other' ? v.vendorName : vendorName(v.vendorId) ?? '' },
+      sku: v.sku,
+      productUrl: v.productUrl,
+      price: { amount: v.unitPrice, currency: v.currency },
+    };
+  };
+  const write = (change: Write) => {
+    switch (change.field) {
+      case 'vendor': {
+        const id = change.value?.id ?? '';
+        set('vendorId', id);
+        set('vendorName', change.value?.id === 'other' ? change.value.name : '');
+        // A vendor brings its currency, as choosing it does, unless there is a price already.
+        const currency = vendorCurrency(id);
+        if (currency && !form.getValues('unitPrice').trim()) set('currency', currency);
+        break;
+      }
+      case 'price':
+        set('unitPrice', change.value?.amount ?? '');
+        set('currency', change.value?.currency ?? vendorCurrency(form.getValues('vendorId')) ?? baseCurrency);
+        break;
+      default:
+        set(change.field, change.value ?? '');
+    }
+  };
+  const fill = useFieldFill({ form, inputs: INPUTS, read, write, prefilled });
+
+  const fromCatalog = (part: PartPick): Found => {
+    const p = catalogProduct(part.name, part.offer, vendors);
+    return compact({
+      name: p.name,
+      vendor: p.vendorId ? { id: p.vendorId, name: vendorName(p.vendorId) ?? '' } : { id: p.vendorName ? 'other' : '', name: p.vendorName },
+      sku: p.sku,
+      productUrl: p.url,
     });
-  }, [form]);
+  };
+  const fromStore = (r: LookupResult): Found => compact({
+    name: r.name,
+    vendor: r.vendorId ? { id: r.vendorId, name: vendorName(r.vendorId) ?? r.vendorName } : { id: r.vendorName.trim() ? 'other' : '', name: r.vendorName.trim() },
+    sku: r.sku,
+    productUrl: r.url,
+    price: r.unitPrice && currencies.includes(r.unitPrice.currency) ? r.unitPrice : undefined,
+  });
+  const notes = (part: PartPick): Picked => ({
+    sku: part.offer?.supplierPart.sku?.trim() ?? '',
+    pack: part.offer ? packSize(part.offer.supplierPart, part.unit) : null,
+    noSupplier: !part.offer,
+  });
 
   /** Drops what a lookup in flight or before still had to say. */
   const reset = () => {
     lookupSeq.current++;
     setRun(null);
-    setSources({ catalog: false, lookup: false });
     setError(null);
     setInStock(null);
-    setPending(null);
     setPicked(null);
-    setStoreName(null);
   };
 
-  const planCatalog = (part: PartPick) => planLookupFill(form.getValues(), { ...catalogProduct(part.name, part.offer, vendors), unitPrice: null, inStock: null }, currencies);
-  const notes = (part: PartPick): Picked => ({
-    sku: part.offer?.supplierPart.sku ?? '',
-    pack: part.offer ? packSize(part.offer.supplierPart, part.unit) : null,
-    noSupplier: !part.offer,
-  });
-
   const fillFromPart = async (part: PartPick) => {
-    const { fills, conflicts } = planCatalog(part);
-    apply(fills, 'catalog');
-    setPending(conflicts.length > 0 ? { patches: conflicts, source: 'catalog' } : null);
+    chosen.current = part.offer?.supplierPart ?? null;
+    const own = fromCatalog(part);
+    fill.apply({ catalog: own }, { fresh: true });
     setPicked(notes(part));
     setExpanded(true);
     if (!lookupEnabled || !part.offer) {
       setRun({ looking: false, searched: false });
       return;
     }
-    // The catalog has no prices: the lookup fills what is still empty, and never asks to replace anything. The name is
-    // only offered.
     const seq = ++lookupSeq.current;
     setRun({ looking: true, searched: true });
     const r = await lookupSupplierPart(api, part.offer.supplierPart);
     if (seq !== lookupSeq.current) return;
     setRun({ looking: false, searched: true });
     if (!r) return;
-    apply(planLookupFill(form.getValues(), r, currencies).fills.filter((p) => p.field !== 'name'), 'lookup');
-    setStoreName(r.name.trim() || null);
+    fill.apply({ catalog: own, store: fromStore(r) });
     setInStock(r.inStock);
   };
   const pick = usePartPick(reset, (part) => void fillFromPart(part));
+
+  /** Whether the answer to a lookup is about the chosen supplier part. */
+  const isChosen = (r: LookupResult) => {
+    const part = chosen.current;
+    if (!part) return false;
+    const sku = part.sku?.trim();
+    return sku ? isSameProduct(r, sku, part.url) : isSame('productUrl', part.url ?? '', r.url);
+  };
 
   const runLookup = async (q: string) => {
     q = q.trim();
     if (!q) return;
     const isUrl = !!safeHttpUrl(q);
-    // Seed the URL or SKU field from the query when empty (a result fills them anyway when it has them).
-    if (isUrl) {
-      if (!form.getValues('productUrl').trim()) form.setValue('productUrl', q, { shouldDirty: true });
-    } else if (!form.getValues('sku').trim()) form.setValue('sku', q, { shouldDirty: true });
+    const key = isUrl ? 'productUrl' : 'sku';
+    if (!form.getValues(key).trim()) fill.seed(key, q);
+    // Read when the answer is there: a pasted address reaches its field only after this has started. A saved value
+    // that is looked up stays the user's.
+    const search = () => (form.getValues(key).trim() === q && q !== (form.formState.defaultValues?.[key] ?? '').trim() ? key : undefined);
     pick.cancel();
-    reset();
-    const seq = lookupSeq.current;
+    const seq = ++lookupSeq.current;
+    setError(null);
+    setInStock(null);
     setRun({ looking: true, searched: true });
     setExpanded(true);
     try {
       const r = await api.get<LookupResult>('/lookup', { query: { q } });
       if (seq !== lookupSeq.current) return;
-      const { fills, conflicts } = planLookupFill(form.getValues(), r, currencies);
-      apply(fills, 'lookup');
-      setPending(conflicts.length > 0 ? { patches: conflicts, source: 'lookup' } : null);
+      const same = isChosen(r);
+      const store = fromStore(r);
+      if (same) {
+        const before = fill.sources();
+        fill.apply({ catalog: before.catalog, store: { ...before.store, ...store } }, { search: search() });
+      } else {
+        chosen.current = null;
+        setPicked(null);
+        fill.apply({ store }, { fresh: true, search: search() });
+      }
       setInStock(r.inStock);
-      if (!catalog || !isUrl || !r.sku.trim()) return;
-      const part = await findPartBySku(qc, r.sku.trim());
-      if (!part || seq !== lookupSeq.current) return;
-      apply(planCatalog(part).fills, 'catalog');
+      const sku = r.sku.trim();
+      if (same || !catalog || !isUrl || !sku) return;
+      const part = await findPartBySku(qc, sku);
+      // Another store may use the same SKU for something else.
+      if (!part?.offer || seq !== lookupSeq.current || !isSameProduct(r, sku, part.offer.supplierPart.url)) return;
+      chosen.current = part.offer.supplierPart;
+      fill.apply({ catalog: fromCatalog(part), store }, { search: search() });
       setPicked(notes(part));
     } catch (e) {
       if (seq === lookupSeq.current) {
@@ -149,22 +194,19 @@ export function useProductFill({ form, currencies, vendors, lookupEnabled, catal
     }
   };
 
-  /** The fields that the external lookup filled: the server records them as its provenance. */
-  const lookupFields = (Object.keys(filled) as LookupField[]).filter((f) => filled[f] === 'lookup');
-
   return {
-    busy: run?.looking === true, status: run && { ...run, ...sources }, error, inStock, picked, pick, expanded, runLookup, lookupFields,
-    pendingFields: pending?.patches.map((p) => p.field) ?? [],
-    // Not while the overwrite prompt is asking about the name.
-    storeName: pending?.patches.some((p) => p.field === 'name') ? null : storeName,
-    takeStoreName: () => {
-      if (storeName) apply([{ field: 'name', values: { name: storeName } }], 'lookup');
+    busy: run?.looking === true, status: run && { ...run, catalog: fill.has('catalog'), lookup: fill.has('store') }, error, inStock, picked, pick, expanded, runLookup,
+    /** The fields that the external lookup filled: the server records them as its provenance. */
+    lookupFields: fill.storeFields.map((f) => LOOKUP_FIELD[f]),
+    offer: fill.offer,
+    take: fill.take,
+    /** Forgets every run, for a form that is filled anew. */
+    restart: () => {
+      pick.cancel();
+      reset();
+      chosen.current = null;
+      fill.reset();
     },
-    overwrite: () => {
-      if (pending) apply(pending.patches, pending.source);
-      setPending(null);
-    },
-    keep: () => setPending(null),
     expand: () => setExpanded(true),
     fillManually: () => {
       pick.cancel();

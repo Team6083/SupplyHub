@@ -371,17 +371,7 @@
     "searchStoresHint": "Looks it up as a SKU",
     "help": "Paste a product URL, or type a SKU and click Look up, to fill in the empty fields.",
     "inStock": "The store lists this product as in stock.",
-    "outOfStock": "The store lists this product as out of stock.",
-    "overwritePrompt": "The lookup found different values for fields you already filled in: {{fields}}. Overwrite them?",
-    "overwrite": "Overwrite",
-    "keep": "Keep mine",
-    "fields": {
-      "name": "Name",
-      "vendorId": "Vendor",
-      "sku": "SKU",
-      "estimatedUnitPrice": "Unit price",
-      "productUrl": "Product URL"
-    }
+    "outOfStock": "The store lists this product as out of stock."
   },
   "draft": {
     "info": "Only you and system administrators can see this draft. Team admins are notified when you submit it as a proposal.",

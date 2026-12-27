@@ -4,7 +4,6 @@ import { useWatch, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { FormField } from '../../components/ui/field';
 import { FillStatus } from '../catalog/FillStatus';
-import { OverwritePrompt } from '../catalog/OverwritePrompt';
 import { PickNotes } from '../catalog/PickNotes';
 import { CompanyPartSuggestions } from '../catalog/PartSuggestions';
 import type { useLinePartFill } from './useLinePartFill';
@@ -33,12 +32,6 @@ export function LinePartSearch({ companyId, fill, form }: Props) {
         void fill.choose(s);
       }} />
       <FillStatus state={fill.status} priceMissing={!price.trim()} />
-      {fill.conflictFields.length > 0 && (
-        <OverwritePrompt
-          message={t('line.overwritePrompt', { fields: fill.conflictFields.map((f) => t(`line.${f}`)).join(', ') })}
-          overwrite={t('batches:lookup.overwrite')} keep={t('batches:lookup.keep')} onOverwrite={fill.overwrite} onKeep={fill.keep}
-        />
-      )}
       <PickNotes picked={fill.picked} sku={sku} />
     </Stack>
   );

@@ -114,9 +114,18 @@
     "packHint": "One unit of this SKU is a pack of {{size}}.",
     "noSupplier": "The parts catalog has no supplier for this part, so only the name was filled in."
   },
-  "storeName": {
-    "label": "Store's name: {{name}}",
-    "use": "Use this name"
+  "offer": {
+    "catalog": "Catalog: {{value}}",
+    "store": "Store: {{value}}",
+    "use": "Use",
+    "useLabel": "Use {{value}} for {{field}}",
+    "fields": {
+      "name": "Name",
+      "vendor": "Vendor",
+      "sku": "SKU",
+      "productUrl": "Product URL",
+      "price": "Unit price"
+    }
   },
   "fillStatus": {
     "looking": "Looking up product details in online stores…",

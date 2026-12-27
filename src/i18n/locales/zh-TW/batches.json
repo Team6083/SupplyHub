@@ -364,17 +364,7 @@
     "searchStoresHint": "以 SKU 查詢",
     "help": "貼上產品網址，或輸入 SKU 後按「查詢」，自動填入空白欄位。",
     "inStock": "商店標示此產品有庫存。",
-    "outOfStock": "商店標示此產品無庫存。",
-    "overwritePrompt": "查詢結果與你已填寫的欄位不同：{{fields}}。要覆寫嗎？",
-    "overwrite": "覆寫",
-    "keep": "保留我的內容",
-    "fields": {
-      "name": "名稱",
-      "vendorId": "廠商",
-      "sku": "SKU",
-      "estimatedUnitPrice": "單價",
-      "productUrl": "產品網址"
-    }
+    "outOfStock": "商店標示此產品無庫存。"
   },
   "draft": {
     "info": "只有你和系統管理員看得到這份草稿。你送出提案時才會通知團隊管理員。",
