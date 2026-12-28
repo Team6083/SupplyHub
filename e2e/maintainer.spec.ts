@@ -50,7 +50,7 @@ test('a maintainer creates a company and a part and links them', async ({ browse
   await lengthRow.getByRole('button').last().click();
   await page.getByRole('menuitem', { name: 'Set value' }).click();
   await page.getByLabel(`Length ${id}`, { exact: true }).fill('1 1/4');
-  await page.getByRole('group', { name: `Edit Length ${id}` }).getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('dialog', { name: `Edit Length ${id}` }).getByRole('button', { name: 'Save' }).click();
   await expect(lengthRow).toContainText('1 1/4 mm');
 
   // A manufacturer part: pick the company by searching its alias.

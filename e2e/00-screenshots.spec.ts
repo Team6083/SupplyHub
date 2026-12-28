@@ -234,6 +234,11 @@ for (const viewport of ['desktop', 'phone'] as const) {
     await ready(page, 'DC motor, type 540');
     await expect(page.getByRole('list', { name: 'Parameters' }).getByRole('listitem').filter({ hasText: 'Direction of rotation' })).toContainText('Reversible');
     await shot(page, 'part-many-parameters');
+    await page.getByRole('listitem').filter({ hasText: 'Rated torque' }).getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menuitem', { name: 'Edit' }).click();
+    await expect(page.getByRole('dialog', { name: 'Edit Rated torque' }).getByLabel('Rated torque', { exact: true })).toBeFocused();
+    await shot(page, 'part-parameter-edit');
+    await page.keyboard.press('Escape');
     await page.goto(`/parts/${ids.partId}`);
     await ready(page, 'M3 machine screw');
 

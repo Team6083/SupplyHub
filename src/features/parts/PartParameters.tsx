@@ -1,4 +1,4 @@
-import { Badge, Box, Button, Card, Flex, HStack, IconButton, Menu, Portal, SimpleGrid, Stack, Text, VisuallyHidden } from '@chakra-ui/react';
+import { Badge, Box, Button, Dialog, Flex, IconButton, Menu, Portal, SimpleGrid, Stack, Text, VisuallyHidden } from '@chakra-ui/react';
 import { EmptyState, TitleBar, toaster, useUiMessages, type RowAction } from '@team6083/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +10,7 @@ import { partKey, useClearPartParameter, useSetPartParameter, useUpdatePart } fr
 import { useLoadLatest } from '../../api/useLoadLatest';
 import { isVersionConflict, unlockConflict, useConflictLocked } from '../../api/versioned';
 import { ErrorAlert } from '../../components/ErrorAlert';
+import { AppDialog, DialogFooter } from '../../components/ui/dialog';
 import { isManaged } from '../catalog/ManagedBadge';
 import { ParameterInput } from './ParameterInput';
 import { paramBody, variantList, type ParamInput } from './partForm';
@@ -98,10 +99,7 @@ export function PartParameters({ part, reload, onEditingChange }: { part: Part; 
       const own = r.source === 'own';
       actions.push({
         value: 'list', icon: <LuListPlus />, disabled: busy || own, label: own ? t('letVariantsFillNeedsClear') : t('letVariantsFill'),
-        onSelect: () => {
-          if (editing === r.templateId) setEditing(null);
-          setList([...variantList(part), r.templateId]);
-        },
+        onSelect: () => setList([...variantList(part), r.templateId]),
       });
     }
     return actions;
@@ -131,7 +129,7 @@ export function PartParameters({ part, reload, onEditingChange }: { part: Part; 
       {clear.error && !isVersionConflict(clear.error) && <ErrorAlert error={clear.error} />}
       {update.error && !isVersionConflict(update.error) && <ErrorAlert error={update.error} />}
       {editing && (
-        <ParameterEditor
+        <ParameterDialog
           key={editing} part={part} template={rows.find((r) => r.templateId === editing)?.template} templateId={editing}
           current={part.parameters.find((p) => p.templateId === editing)}
           inherited={part.effectiveParameters.find((p) => p.templateId === editing && p.source === 'template')}
@@ -192,7 +190,8 @@ function ParameterItem({ row, name, filledByVariants, actions, menuSlot }: {
   );
 }
 
-function ParameterEditor({ part, template, templateId, current, inherited, onDone, reload }: {
+/** The dialog that sets one parameter's own value. */
+function ParameterDialog({ part, template, templateId, current, inherited, onDone, reload }: {
   part: Part; template: ParameterTemplate | undefined; templateId: string;
   current: { value: string; unit: string | null } | undefined; inherited: { value: string; unit: string | null } | undefined;
   onDone: () => void; reload: () => Promise<Part | undefined>;
@@ -200,7 +199,7 @@ function ParameterEditor({ part, template, templateId, current, inherited, onDon
   const { t } = useTranslation('parts');
   const { units } = useUnits();
   const set = useSetPartParameter(part.id);
-  // The editor works from the part as it was when it opened; Load latest replaces it.
+  // The dialog works from the part as it was when it opened; Load latest replaces it.
   const [base, setBase] = useState(part);
   const [input, setInput] = useState<ParamInput>({ value: current?.value ?? '', unit: current?.unit ?? '' });
   const { locked, loading, loadLatest } = useLoadLatest(
@@ -215,6 +214,7 @@ function ParameterEditor({ part, template, templateId, current, inherited, onDon
   );
   if (!template) return null;
   const issue = fieldIssues(set.error)[0];
+  const blocked = locked || !input.value.trim();
 
   const save = () => {
     const body = paramBody(template, input);
@@ -225,19 +225,22 @@ function ParameterEditor({ part, template, templateId, current, inherited, onDon
     );
   };
   return (
-    <Card.Root size="sm" role="group" aria-label={t('editParameter', { name: template.name })}>
-      <Card.Body gap="3">
-      <ParameterInput
-        template={template} units={units} value={input} onChange={setInput}
-        placeholder={inherited ? `${inherited.value}${inherited.unit ? ` ${inherited.unit}` : ''}` : undefined}
-        errorText={issue ? fieldIssueText(t, issue) : undefined}
-      />
-      <ErrorAlert error={set.error} locked={locked} issues={[]} onLoadLatest={() => void loadLatest()} loadingLatest={loading} />
-      <HStack gap="2">
-        <Button size="sm" loading={set.isPending} onClick={save} disabled={locked || !input.value.trim()}>{t('common:actions.save')}</Button>
-        <Button size="sm" variant="outline" onClick={() => { unlockConflict(partKey(part.id)); onDone(); }}>{t('common:actions.cancel')}</Button>
-      </HStack>
-      </Card.Body>
-    </Card.Root>
+    <AppDialog open onClose={() => { unlockConflict(partKey(part.id)); onDone(); }} title={t('editParameter', { name: template.name })} size="sm">
+      <form noValidate onSubmit={(e) => { e.preventDefault(); if (!blocked && !set.isPending) save(); }}>
+        <Dialog.Body>
+          <Stack gap="3">
+            <ParameterInput
+              template={template} units={units} value={input} onChange={setInput}
+              placeholder={inherited ? `${inherited.value}${inherited.unit ? ` ${inherited.unit}` : ''}` : undefined}
+              errorText={issue ? fieldIssueText(t, issue) : undefined}
+            />
+            <ErrorAlert error={set.error} locked={locked} issues={[]} onLoadLatest={() => void loadLatest()} loadingLatest={loading} />
+          </Stack>
+        </Dialog.Body>
+        <DialogFooter>
+          <Button size="sm" type="submit" loading={set.isPending} disabled={blocked}>{t('common:actions.save')}</Button>
+        </DialogFooter>
+      </form>
+    </AppDialog>
   );
 }

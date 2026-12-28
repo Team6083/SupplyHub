@@ -90,7 +90,7 @@ describe('PartPage', () => {
     fireEvent.click((await within(await screen.findByRole('region', { name: 'Parameters' })).findAllByRole('button', { name: /actions/i }))[0]!);
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Set value' }));
     fireEvent.change(await screen.findByLabelText('Length'), { target: { value: '12' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Edit Length' })).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true));
     const put = calls.find((c) => c.method === 'PUT')!;
     expect(put.body).toEqual({ value: '12', unit: 'mm' });
