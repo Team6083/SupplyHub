@@ -495,9 +495,8 @@ describe('PartPage what variants fill in', () => {
   });
 });
 
-describe('PartPage manufacturer and supplier parts of a variant', () => {
-  const variant = { ...base, variantOfId: 't1' };
-  const routes = { 'GET /parts/p1': variant, 'GET /parts/t1': { ...base, id: 't1', isTemplate: true }, 'GET /companies/c1': { id: 'c1', version: 1, name: 'Acme', aliases: [], website: null, description: '', defaultCurrency: null, isSupplier: true, isManufacturer: true } };
+describe('PartPage manufacturer and supplier parts of a template part', () => {
+  const routes = { 'GET /parts/p1': { ...base, isTemplate: true }, 'GET /parts/p1/variants': { items: [], nextCursor: null }, 'GET /companies/c1': { id: 'c1', version: 1, name: 'Acme', aliases: [], website: null, description: '', defaultCurrency: null, isSupplier: true, isManufacturer: true } };
   const link = { id: 'l1', version: 1, partId: 'p1', companyId: 'c1', url: null, description: '', status: 'active' };
   const lists = ['/parts/p1/manufacturer-parts', '/parts/p1/supplier-parts'];
   const settled = async (api: ReturnType<typeof page>) => {
@@ -527,8 +526,8 @@ describe('PartPage manufacturer and supplier parts of a variant', () => {
     expect(regions()).toEqual([false, true]);
   });
 
-  it('shows both sections of a part that is not a variant, without any record', async () => {
-    await settled(page({ 'GET /parts/p1': base }));
+  it.each([['a plain part', null], ['a variant', 't1']])('shows both sections of %s, without any record', async (_, variantOfId) => {
+    await settled(page({ 'GET /parts/p1': { ...base, variantOfId }, 'GET /parts/t1': { ...base, id: 't1', isTemplate: true } }));
     expect(regions()).toEqual([true, true]);
   });
 });

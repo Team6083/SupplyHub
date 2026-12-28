@@ -32,7 +32,7 @@ export function PartPage() {
       <BackendSection service="partbook">
         <PartParameters part={part} reload={reload} onEditingChange={setParameterEditorOpen} />
         {part.isTemplate && <PartVariants part={part} />}
-        {/* On a variant without any of either, the two add buttons sit side by side. */}
+        {/* On a template part without any of either, the two add buttons sit side by side. */}
         <Flex wrap="wrap" gap="6" _empty={{ display: 'none' }}>
           <ManufacturerPartsSection part={part} />
           <SupplierPartsSection part={part} />

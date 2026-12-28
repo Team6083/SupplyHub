@@ -226,9 +226,9 @@ for (const viewport of ['desktop', 'phone'] as const) {
     await page.getByRole('link', { name: 'M3 x 16 machine screw' }).click();
     await ready(page, 'M3 x 16 machine screw');
     await expect(page.getByText('Image of the template part')).toBeVisible();
-    // It has no manufacturer or supplier part: only the buttons to add one, once the lists have loaded.
-    await expect(page.getByRole('button', { name: 'Add manufacturer part' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Add supplier part' })).toBeVisible();
+    // It has no manufacturer or supplier part: a variant's page says so.
+    await expect(page.getByText('No manufacturer parts.')).toBeVisible();
+    await expect(page.getByText('No supplier parts.')).toBeVisible();
     await shot(page, 'part-variant');
     await page.goto(`/parts/${ids.motorId}`);
     await ready(page, 'DC motor, type 540');

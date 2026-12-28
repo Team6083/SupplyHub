@@ -30,11 +30,12 @@ function SupplierFromManufacturerDialog({ part, from, onClose }: { part: Part; f
 }
 
 /**
- * Variants usually have no manufacturer or supplier parts, so there a list without any record (inactive ones count)
- * takes no section: `bare` is the add button alone, `hidden` nothing at all (still loading, or nothing to add).
+ * Template parts usually have no manufacturer or supplier parts (their variants do), so there a list without any record
+ * (inactive ones count) takes no section: `bare` is the add button alone, `hidden` nothing at all (still loading, or
+ * nothing to add).
  */
 function sectionState(part: Part, list: { isPending: boolean; error: unknown; data?: { items: unknown[] } }, canWrite: boolean): 'full' | 'bare' | 'hidden' {
-  if (!part.variantOfId || list.error) return 'full';
+  if (!part.isTemplate || list.error) return 'full';
   if (list.isPending) return 'hidden';
   if (list.data?.items.length) return 'full';
   return canWrite ? 'bare' : 'hidden';
