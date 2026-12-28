@@ -1,6 +1,6 @@
 import { Button, HStack, Stack, Text } from '@chakra-ui/react';
 import { DataTable, EmptyState, TitleBar, toaster, type DataColumn, type RowAction } from '@team6083/ui';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuFactory, LuFilePen, LuPencil, LuPlus, LuPower, LuPowerOff, LuStore } from 'react-icons/lu';
 import { useListPartManufacturerParts, useListPartSupplierParts } from '../../api/partbook/generated/endpoints';
@@ -27,6 +27,44 @@ function SupplierFromManufacturerDialog({ part, from, onClose }: { part: Part; f
   const company = useCompanyLookup(from.companyId);
   if (company.isPending) return null;
   return <SupplierPartDialog open onClose={onClose} part={part} row={null} prefill={supplierPartPrefill(from, company.data?.isSupplier === true)} />;
+}
+
+/**
+ * Variants usually have no manufacturer or supplier parts, so there a list without any record (inactive ones count)
+ * takes no section: `bare` is the add button alone, `hidden` nothing at all (still loading, or nothing to add).
+ */
+function sectionState(part: Part, list: { isPending: boolean; error: unknown; data?: { items: unknown[] } }, canWrite: boolean): 'full' | 'bare' | 'hidden' {
+  if (!part.variantOfId || list.error) return 'full';
+  if (list.isPending) return 'hidden';
+  if (list.data?.items.length) return 'full';
+  return canWrite ? 'bare' : 'hidden';
+}
+
+/**
+ * The frame of the two sections. Bare or full it is the same element with the children in the same place, so that an
+ * open dialog stays as it is when the first record arrives.
+ */
+function LinkSection({ bare, title, addLabel, canWrite, onAdd, showInactive, onShowInactive, children }: {
+  bare: boolean; title: string; addLabel: string; canWrite: boolean; onAdd: () => void;
+  showInactive: boolean; onShowInactive: (checked: boolean) => void; children: ReactNode;
+}) {
+  return (
+    // Without a name a section is no region. A full one takes the whole line of the page's wrapping row.
+    <Stack gap="3" as="section" aria-label={bare ? undefined : title} w={bare ? undefined : 'full'} minW="0">
+      {bare ? canWrite && (
+        <Button size="sm" variant="outline" alignSelf="start" onClick={onAdd}><LuPlus />{addLabel}</Button>
+      ) : (
+        <TitleBar
+          level={2} title={title}
+          after={<ShowInactiveSwitch checked={showInactive} onChange={onShowInactive} />}
+          end={canWrite && (
+            <Button size="sm" variant="outline" aria-label={addLabel} onClick={onAdd}><LuPlus /><Text as="span" hideBelow="md">{addLabel}</Text></Button>
+          )}
+        />
+      )}
+      {children}
+    </Stack>
+  );
 }
 
 /**
@@ -68,19 +106,18 @@ export function ManufacturerPartsSection({ part }: { part: Part }) {
     ];
   };
 
+  const state = sectionState(part, list, canWrite);
+  if (state === 'hidden' && !dialog) return null;
+
   return (
-    <Stack gap="3" as="section" aria-label={t('manufacturerParts')}>
-      <TitleBar
-        level={2} title={t('manufacturerParts')}
-        after={<ShowInactiveSwitch checked={showInactive} onChange={setShowInactive} />}
-        end={canWrite && (
-          <Button size="sm" variant="outline" aria-label={t('addManufacturerPart')} onClick={() => { write.reset(); setDialog({ id: null }); }}><LuPlus /><Text as="span" hideBelow="md">{t('addManufacturerPart')}</Text></Button>
-        )}
-      />
-      {list.isPending && <ListSkeleton rows={2} />}
+    <LinkSection
+      bare={state !== 'full'} title={t('manufacturerParts')} addLabel={t('addManufacturerPart')} canWrite={canWrite}
+      onAdd={() => { write.reset(); setDialog({ id: null }); }} showInactive={showInactive} onShowInactive={setShowInactive}
+    >
+      {list.isPending && state === 'full' && <ListSkeleton rows={2} />}
       {list.error && <ErrorAlert error={list.error} />}
       {!dialog && <ErrorAlert error={write.error} locked={all.some((m) => lockedKeys.has(manufacturerPartKey(m.id)))} onLoadLatest={() => void list.refetch().then((res) => { if (res.error) return; for (const m of all) unlockConflict(manufacturerPartKey(m.id)); write.reset(); })} />}
-      {list.data && (
+      {list.data && state === 'full' && (
         <DataTable aria-label={t('manufacturerParts')} rows={rows} columns={columns} getRowId={(m) => m.id} rowActions={canWrite ? actions : undefined}
           empty={<EmptyState size="sm" icon={<LuFactory />} title={t('noManufacturerParts')} />} />
       )}
@@ -96,7 +133,7 @@ export function ManufacturerPartsSection({ part }: { part: Part }) {
           <SuggestLinkForm part={part} list="manufacturerParts" {...suggesting} />
         </SuggestDialog>
       )}
-    </Stack>
+    </LinkSection>
   );
 }
 
@@ -140,19 +177,18 @@ export function SupplierPartsSection({ part }: { part: Part }) {
     ];
   };
 
+  const state = sectionState(part, list, canWrite);
+  if (state === 'hidden' && !dialog) return null;
+
   return (
-    <Stack gap="3" as="section" aria-label={t('supplierParts')}>
-      <TitleBar
-        level={2} title={t('supplierParts')}
-        after={<ShowInactiveSwitch checked={showInactive} onChange={setShowInactive} />}
-        end={canWrite && (
-          <Button size="sm" variant="outline" aria-label={t('addSupplierPart')} onClick={() => { write.reset(); setDialog({ id: null }); }}><LuPlus /><Text as="span" hideBelow="md">{t('addSupplierPart')}</Text></Button>
-        )}
-      />
-      {list.isPending && <ListSkeleton rows={2} />}
+    <LinkSection
+      bare={state !== 'full'} title={t('supplierParts')} addLabel={t('addSupplierPart')} canWrite={canWrite}
+      onAdd={() => { write.reset(); setDialog({ id: null }); }} showInactive={showInactive} onShowInactive={setShowInactive}
+    >
+      {list.isPending && state === 'full' && <ListSkeleton rows={2} />}
       {list.error && <ErrorAlert error={list.error} />}
       {!dialog && <ErrorAlert error={write.error} locked={all.some((s) => lockedKeys.has(supplierPartKey(s.id)))} onLoadLatest={() => void list.refetch().then((res) => { if (res.error) return; for (const s of all) unlockConflict(supplierPartKey(s.id)); write.reset(); })} />}
-      {list.data && (
+      {list.data && state === 'full' && (
         <DataTable aria-label={t('supplierParts')} rows={rows} columns={columns} getRowId={(s) => s.id} rowActions={canWrite ? actions : undefined}
           empty={<EmptyState size="sm" icon={<LuStore />} title={t('noSupplierParts')} />} />
       )}
@@ -167,6 +203,6 @@ export function SupplierPartsSection({ part }: { part: Part }) {
           <SuggestLinkForm part={part} list="supplierParts" {...suggesting} />
         </SuggestDialog>
       )}
-    </Stack>
+    </LinkSection>
   );
 }

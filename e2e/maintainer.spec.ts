@@ -46,12 +46,12 @@ test('a maintainer creates a company and a part and links them', async ({ browse
   await expect(page).toHaveURL(/\/parts\/[0-9a-f]{24}$/);
 
   // Set a parameter value on the part: the number is typed as written, with the template's unit.
-  const lengthRow = page.getByRole('row', { name: new RegExp(`Length ${id}`) });
+  const lengthRow = page.getByRole('region', { name: 'Parameters' }).getByRole('listitem').filter({ hasText: `Length ${id}` });
   await lengthRow.getByRole('button').last().click();
   await page.getByRole('menuitem', { name: 'Set value' }).click();
   await page.getByLabel(`Length ${id}`, { exact: true }).fill('1 1/4');
   await page.getByRole('group', { name: `Edit Length ${id}` }).getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('row', { name: new RegExp(`Length ${id}.*1 1/4 mm`) })).toBeVisible();
+  await expect(lengthRow).toContainText('1 1/4 mm');
 
   // A manufacturer part: pick the company by searching its alias.
   await page.getByRole('button', { name: 'Add manufacturer part' }).click();

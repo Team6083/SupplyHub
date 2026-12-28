@@ -1,8 +1,8 @@
-import { Badge, Button, Card, HStack, Stack, Text } from '@chakra-ui/react';
-import { DataTable, EmptyState, TitleBar, toaster, type DataColumn, type RowAction } from '@team6083/ui';
+import { Badge, Box, Button, Card, Flex, HStack, IconButton, Menu, Portal, SimpleGrid, Stack, Text, VisuallyHidden } from '@chakra-ui/react';
+import { EmptyState, TitleBar, toaster, useUiMessages, type RowAction } from '@team6083/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LuEraser, LuListChecks, LuListPlus, LuListX, LuPencil } from 'react-icons/lu';
+import { LuEllipsis, LuEraser, LuListChecks, LuListPlus, LuListX, LuPencil } from 'react-icons/lu';
 import { fieldIssues, fieldIssueText } from '../../api/errors';
 import type { ParameterTemplate, Part } from '../../api/partbook/generated/model';
 import { useCanWrite } from '../../auth/useAccess';
@@ -107,51 +107,88 @@ export function PartParameters({ part, reload, onEditingChange }: { part: Part; 
     return actions;
   };
 
-  const valueOf = (r: Row) => (r.value === null ? null : `${r.value}${r.unit ? ` ${r.unit}` : ''}`);
-
-  const columns: DataColumn<Row>[] = [
-    {
-      key: 'name', header: t('parameter'), priority: 'primary',
-      cell: (r) => (
-        <HStack gap="2" wrap="wrap">
-          <span>{r.template?.name ?? templateName(byId, r.templateId)}</span>
-          {r.missing && <Badge colorPalette="orange" variant="subtle">{t('missing')}</Badge>}
-          {/* On a phone a parameter is one line: the value ends the name's line, not a line of its own. */}
-          <Text as="span" hideFrom="lg" ms="auto" textAlign="end" fontWeight="normal">{valueOf(r)}</Text>
-        </HStack>
-      ),
-    },
-    { key: 'value', header: t('value'), priority: 'secondary', cell: valueOf },
-    {
-      key: 'source', header: t('source'), priority: 'secondary',
-      cell: (r) => {
-        if (filledByVariants.has(r.templateId)) return <Badge colorPalette="blue">{t('filledByVariants')}</Badge>;
-        return r.source === 'template' ? <Badge>{t('inherited')}</Badge> : r.source === 'own' ? t('own') : null;
-      },
-    },
-  ];
+  const actionable = canWrite && !isManaged(part);
+  const items = rows.map((row) => ({ row, actions: actionable ? actionsOf(row) : [] }));
+  // Once one parameter has a menu every item keeps its slot, so that the values line up.
+  const menuSlot = items.some((i) => i.actions.length > 0);
 
   return (
     <Stack gap="3" as="section" aria-label={t('parameters')}>
       <TitleBar level={2} title={t('parameters')} />
-          <DataTable
-            aria-label={t('parameters')} rows={rows} columns={columns} getRowId={(r) => r.templateId}
-            // The name's cell fills its card, so that the values line up at the end.
-            css={{ '& td > span': { flex: '1' } }}
-            empty={<EmptyState size="sm" icon={<LuListChecks />} title={t('noParameters')} />}
-            rowActions={canWrite && !isManaged(part) ? actionsOf : undefined}
-          />
-          {clear.error && !isVersionConflict(clear.error) && <ErrorAlert error={clear.error} />}
-          {update.error && !isVersionConflict(update.error) && <ErrorAlert error={update.error} />}
-          {editing && (
-            <ParameterEditor
-              key={editing} part={part} template={rows.find((r) => r.templateId === editing)?.template} templateId={editing}
-              current={part.parameters.find((p) => p.templateId === editing)}
-              inherited={part.effectiveParameters.find((p) => p.templateId === editing && p.source === 'template')}
-              onDone={() => setEditing(null)} reload={reload}
+      {items.length === 0 ? (
+        <EmptyState size="sm" icon={<LuListChecks />} title={t('noParameters')} />
+      ) : (
+        // The role stays with the list styling gone.
+        <SimpleGrid as="ul" role="list" aria-label={t('parameters')} columns={{ base: 1, md: 2, lg: 3 }} columnGap="6" listStyleType="none">
+          {items.map(({ row, actions }) => (
+            <ParameterItem
+              key={row.templateId} row={row} name={row.template?.name ?? templateName(byId, row.templateId)}
+              filledByVariants={filledByVariants.has(row.templateId)} actions={actions} menuSlot={menuSlot}
             />
-          )}
+          ))}
+        </SimpleGrid>
+      )}
+      {clear.error && !isVersionConflict(clear.error) && <ErrorAlert error={clear.error} />}
+      {update.error && !isVersionConflict(update.error) && <ErrorAlert error={update.error} />}
+      {editing && (
+        <ParameterEditor
+          key={editing} part={part} template={rows.find((r) => r.templateId === editing)?.template} templateId={editing}
+          current={part.parameters.find((p) => p.templateId === editing)}
+          inherited={part.effectiveParameters.find((p) => p.templateId === editing && p.source === 'template')}
+          onDone={() => setEditing(null)} reload={reload}
+        />
+      )}
     </Stack>
+  );
+}
+
+/** One parameter on one line: its name, what marks it, the value (an own value has no source mark) and its actions. */
+function ParameterItem({ row, name, filledByVariants, actions, menuSlot }: {
+  row: Row; name: string; filledByVariants: boolean; actions: RowAction[]; menuSlot: boolean;
+}) {
+  const { t } = useTranslation('parts');
+  const { noValue } = useUiMessages().data;
+  const marked = row.missing || filledByVariants || row.source === 'template';
+  return (
+    <Flex as="li" align="flex-start" gap="2" py="1" minW="0" borderBottomWidth="1px" textStyle="sm">
+      {/* As high as the menu button, with or without one. */}
+      <Flex flex="1" minW="0" wrap="wrap" align="center" columnGap="2" py="1.5" overflowWrap="anywhere">
+        <Text as="span" minW="0" color="fg.muted">{name}</Text>
+        {row.missing && <Badge colorPalette="orange" variant="subtle">{t('missing')}</Badge>}
+        {filledByVariants ? <Badge colorPalette="blue">{t('filledByVariants')}</Badge> : row.source === 'template' && <Badge>{t('inherited')}</Badge>}
+        <Text as="span" minW="0" ms="auto" textAlign="end">
+          {row.value !== null ? `${row.value}${row.unit ? ` ${row.unit}` : ''}` : !marked && (
+            // A screen reader says "no value" rather than reading out the dash.
+            <Text as="span" color="fg.muted"><span aria-hidden="true">—</span><VisuallyHidden>{noValue}</VisuallyHidden></Text>
+          )}
+        </Text>
+      </Flex>
+      {menuSlot && (
+        <Box w="8" flexShrink="0">
+          {actions.length > 0 && (
+            <Menu.Root positioning={{ placement: 'bottom-end' }}>
+              <Menu.Trigger asChild>
+                <IconButton size="xs" variant="ghost" aria-label={t('common:actions.more')}><LuEllipsis /></IconButton>
+              </Menu.Trigger>
+              <Portal>
+                <Menu.Positioner>
+                  <Menu.Content>
+                    {actions.map((a) => (
+                      <Menu.Item
+                        key={a.value} value={a.value} disabled={a.disabled} onSelect={a.onSelect} color={a.danger ? 'fg.error' : undefined}
+                        _highlighted={a.danger ? { bg: 'bg.error', color: 'fg.error' } : undefined}
+                      >
+                        {a.icon}{a.label}
+                      </Menu.Item>
+                    ))}
+                  </Menu.Content>
+                </Menu.Positioner>
+              </Portal>
+            </Menu.Root>
+          )}
+        </Box>
+      )}
+    </Flex>
   );
 }
 

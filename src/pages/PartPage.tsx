@@ -1,4 +1,4 @@
-import { Stack } from '@chakra-ui/react';
+import { Flex, Stack } from '@chakra-ui/react';
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import { useGetPart } from '../api/partbook/generated/endpoints';
@@ -32,8 +32,11 @@ export function PartPage() {
       <BackendSection service="partbook">
         <PartParameters part={part} reload={reload} onEditingChange={setParameterEditorOpen} />
         {part.isTemplate && <PartVariants part={part} />}
-        <ManufacturerPartsSection part={part} />
-        <SupplierPartsSection part={part} />
+        {/* On a variant without any of either, the two add buttons sit side by side. */}
+        <Flex wrap="wrap" gap="6" _empty={{ display: 'none' }}>
+          <ManufacturerPartsSection part={part} />
+          <SupplierPartsSection part={part} />
+        </Flex>
       </BackendSection>
     </Stack>
   );

@@ -41,6 +41,8 @@ interface Seed {
   /** A supplier whose name a local vendor uses, and one with no vendor at all. */
   northwindId: string;
   initechId: string;
+  /** A part with many parameters. */
+  motorId: string;
 }
 
 async function seed(browser: Browser): Promise<Seed> {
@@ -114,9 +116,28 @@ async function seed(browser: Browser): Promise<Seed> {
   await made(x6, acme, 'AF-M3-006-WASHER');
   await made((await part('M3 x 8 machine screw', machine)).id, globex, 'GLX-PANHEAD-M3X8-A2-70-DIN7985-ZINC-0001');
   await ensure(api, `/parts/${template.id}/supplier-parts?status=all`, `/parts/${template.id}/supplier-parts`, { companyId: northwind, sku: 'NW-M3-500', packQuantity: '500', description: 'Bulk box' } as never, 'sku');
+  // A part with many parameters, in a category of its own so that the lists of the others keep their columns.
+  const motors = await cat('Motors', electronics);
+  const motorParameters: [string, string | null][] = [
+    ['Rated voltage', '12 V'], ['No-load speed', '11000 rpm'], ['Rated current', '1.2 A'], ['Stall current', '8 A'],
+    ['Rated torque', '4.5 mN·m'], ['Stall torque', null], ['Shaft diameter', '3.175 mm'], ['Body diameter', '27.7 mm'],
+    ['Body length', '37.8 mm'], ['Mounting holes', '2 x M3, 16 mm apart'], ['Weight', '86 g'], ['Gear ratio', null],
+    ['Terminals', 'Solder lugs, with a suppression capacitor between them and one from each lug to the case'],
+    ['Direction of rotation', 'Reversible'],
+  ];
+  const motorTemplates: string[] = [];
+  for (const [name] of motorParameters) motorTemplates.push(await tpl(name, 'text', null));
+  const bound = await api('GET', `/categories/${motors}/parameters`);
+  if (((bound.body as { items?: unknown[] }).items ?? []).length === 0) {
+    await api('PUT', `/categories/${motors}/parameters`, { parameters: motorTemplates.map((templateId) => ({ templateId, required: false })) }, bound.etag);
+  }
+  const motor = await part('DC motor, type 540', motors, {
+    description: 'Brushed, for small drivetrains.',
+    parameters: motorParameters.flatMap(([, value], i) => (value === null ? [] : [{ templateId: motorTemplates[i]!, value }])),
+  });
   await s.context.close();
   await request.dispose();
-  return { partId: template.id, templateId: template.id, companyId: acme, northwindId: northwind, initechId: initech };
+  return { motorId: motor.id, partId: template.id, templateId: template.id, companyId: acme, northwindId: northwind, initechId: initech };
 }
 
 async function ready(page: Page, heading: string | RegExp, level = 1) {
@@ -205,7 +226,14 @@ for (const viewport of ['desktop', 'phone'] as const) {
     await page.getByRole('link', { name: 'M3 x 16 machine screw' }).click();
     await ready(page, 'M3 x 16 machine screw');
     await expect(page.getByText('Image of the template part')).toBeVisible();
+    // It has no manufacturer or supplier part: only the buttons to add one, once the lists have loaded.
+    await expect(page.getByRole('button', { name: 'Add manufacturer part' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add supplier part' })).toBeVisible();
     await shot(page, 'part-variant');
+    await page.goto(`/parts/${ids.motorId}`);
+    await ready(page, 'DC motor, type 540');
+    await expect(page.getByRole('list', { name: 'Parameters' }).getByRole('listitem').filter({ hasText: 'Direction of rotation' })).toContainText('Reversible');
+    await shot(page, 'part-many-parameters');
     await page.goto(`/parts/${ids.partId}`);
     await ready(page, 'M3 machine screw');
 

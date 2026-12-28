@@ -95,8 +95,7 @@ describe('PartPage', () => {
     const put = calls.find((c) => c.method === 'PUT')!;
     expect(put.body).toEqual({ value: '12', unit: 'mm' });
     expect(put.headers['if-match']).toBe('"7"');
-    // The value is in its own column and, for phones, beside the name.
-    expect(await screen.findAllByText('12 mm')).toHaveLength(2);
+    expect(await screen.findByText('12 mm')).toBeTruthy();
   });
 
   it('asks before deactivating, then sends the part\'s version', async () => {
@@ -364,9 +363,15 @@ describe('PartPage what variants fill in', () => {
     parameters: [{ templateId, value, unit: null }], effectiveParameters: [{ templateId, value, unit: null, source: 'own', required: false }],
   });
   const section = async () => within(await screen.findByRole('region', { name: 'Parameters' }));
+  const itemWith = (name: string) => {
+    const region = within(screen.getByRole('region', { name: 'Parameters' }));
+    const item = region.getAllByRole('listitem').find((i) => i.textContent?.includes(name));
+    if (!item) throw new Error(`no parameter "${name}"`);
+    return item;
+  };
   const row = async (name: string) => {
     await (await section()).findByText(name);
-    return rowWith(name);
+    return itemWith(name);
   };
   const actions = async (name: string) => {
     const el = await row(name);
@@ -399,6 +404,18 @@ describe('PartPage what variants fill in', () => {
 
   const listing = { ...base, isTemplate: true, variantParameters: [TPL], ...own(DIA, '3') };
 
+  it('marks no source on an own value, and a dash where there is none', async () => {
+    page({ ...ref, 'GET /parts/p1': { ...base, ...own(DIA, '3') } });
+    await waitFor(async () => expect((await row('Diameter')).textContent).toBe('Diameter3'));
+    expect((await row('Length')).textContent).toBe('Length—No value');
+  });
+
+  it('says that a value is inherited from the template part', async () => {
+    const inherited = { templateId: DIA, value: '3', unit: null, source: 'template', required: false };
+    page({ ...ref, 'GET /parts/p1': { ...base, variantOfId: 't1', effectiveParameters: [inherited] }, 'GET /parts/t1': templatePart });
+    await waitFor(async () => expect((await row('Diameter')).textContent).toContain('From template part'));
+  });
+
   it('shows a part without a list (the older API)', async () => {
     page({ ...ref, 'GET /parts/p1': { ...listing, variantParameters: undefined } });
     expect((await row('Length')).textContent).not.toContain('Filled in by variants');
@@ -410,7 +427,7 @@ describe('PartPage what variants fill in', () => {
     expect((await row('Length')).textContent).toContain('Filled in by variants');
     expect(await actions('Length')).toEqual(['Stop variants filling in']);
     expect(await actions('Diameter')).toEqual(['Edit', 'Clear value', 'Let variants fill in (clear the value first)']);
-    fireEvent.click(within(rowWith('Diameter')).getByRole('button', { name: 'More actions' }));
+    fireEvent.click(within(itemWith('Diameter')).getByRole('button', { name: 'More actions' }));
     expect((await screen.findByRole('menuitem', { name: /Let variants fill in/ })).getAttribute('aria-disabled')).toBe('true');
   });
 
@@ -422,12 +439,12 @@ describe('PartPage what variants fill in', () => {
       'PATCH /parts/p1': (body: unknown) => (current = { ...current, ...(body as object), version: current.version + 1 }),
     });
     await row('Diameter');
-    await openRowMenu(rowWith('Diameter'));
+    await openRowMenu(itemWith('Diameter'));
     await chooseMenuItem('Let variants fill in');
-    await waitFor(() => expect(rowWith('Diameter').textContent).toContain('Filled in by variants'));
-    await openRowMenu(rowWith('Length'));
+    await waitFor(() => expect(itemWith('Diameter').textContent).toContain('Filled in by variants'));
+    await openRowMenu(itemWith('Length'));
     await chooseMenuItem('Stop variants filling in');
-    await waitFor(() => expect(rowWith('Length').textContent).not.toContain('Filled in by variants'));
+    await waitFor(() => expect(itemWith('Length').textContent).not.toContain('Filled in by variants'));
     expect(calls.filter((c) => c.method === 'PATCH').map((c) => [c.body, c.headers['if-match']])).toEqual([
       [{ variantParameters: [TPL, DIA] }, '"7"'],
       [{ variantParameters: [DIA] }, '"8"'],
@@ -441,7 +458,7 @@ describe('PartPage what variants fill in', () => {
       'PATCH /parts/p1': apiError(409, 'blocked_by_dependency', { blockers: [{ objectType: 'part', count: 1, sample: [{ label: 'M3 x 6' }] }] }),
     });
     await row('Length');
-    await openRowMenu(rowWith('Length'));
+    await openRowMenu(itemWith('Length'));
     await chooseMenuItem('Stop variants filling in');
     expect((await screen.findByRole('alert')).textContent).toContain('M3 x 6');
   });
@@ -449,18 +466,18 @@ describe('PartPage what variants fill in', () => {
   it('locks the list after a conflict until Load latest', async () => {
     page({ ...ref, 'GET /parts/p1': listing, 'PATCH /parts/p1': apiError(412, 'version_conflict') });
     await row('Length');
-    await openRowMenu(rowWith('Length'));
+    await openRowMenu(itemWith('Length'));
     await chooseMenuItem('Stop variants filling in');
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('This was changed by someone else.');
-    await openRowMenu(rowWith('Length'));
+    await openRowMenu(itemWith('Length'));
     expect(screen.getByRole('menuitem', { name: 'Stop variants filling in' }).getAttribute('aria-disabled')).toBe('true');
   });
 
   it('keeps the list of a managed template part read-only', async () => {
     page({ ...ref, 'GET /parts/p1': { ...listing, managedBy: { source: 'lib', key: 'm3', path: 'm3.yaml' } } });
     expect((await row('Length')).textContent).toContain('Filled in by variants');
-    expect(within(rowWith('Length')).queryByRole('button', { name: 'More actions' })).toBeNull();
+    expect(within(itemWith('Length')).queryByRole('button', { name: 'More actions' })).toBeNull();
   });
 
   it('says under the category that the new one lacks a listed parameter', async () => {
@@ -478,6 +495,44 @@ describe('PartPage what variants fill in', () => {
   });
 });
 
+describe('PartPage manufacturer and supplier parts of a variant', () => {
+  const variant = { ...base, variantOfId: 't1' };
+  const routes = { 'GET /parts/p1': variant, 'GET /parts/t1': { ...base, id: 't1', isTemplate: true }, 'GET /companies/c1': { id: 'c1', version: 1, name: 'Acme', aliases: [], website: null, description: '', defaultCurrency: null, isSupplier: true, isManufacturer: true } };
+  const link = { id: 'l1', version: 1, partId: 'p1', companyId: 'c1', url: null, description: '', status: 'active' };
+  const lists = ['/parts/p1/manufacturer-parts', '/parts/p1/supplier-parts'];
+  const settled = async (api: ReturnType<typeof page>) => {
+    await screen.findByRole('heading', { name: 'M3 screw', level: 1 });
+    await waitFor(() => expect(lists.every((path) => api.calls.some((c) => c.path === path))).toBe(true));
+    await waitFor(() => expect(api.qc.isFetching()).toBe(0));
+  };
+  const regions = () => ['Manufacturer parts', 'Supplier parts'].map((name) => screen.queryByRole('region', { name }) !== null);
+
+  it('has no section without any record, only the buttons to add one', async () => {
+    await settled(page(routes));
+    expect(await screen.findByRole('button', { name: 'Add manufacturer part' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add supplier part' })).toBeTruthy();
+    expect(regions()).toEqual([false, false]);
+    expect(screen.queryByRole('checkbox', { name: /inactive/i })).toBeNull();
+  });
+
+  it('shows a reader nothing of them', async () => {
+    await settled(page({ ...routes, 'GET /me': meAnswer() }));
+    expect(regions()).toEqual([false, false]);
+    expect(screen.queryByRole('button', { name: /^Add (manufacturer|supplier) part$/ })).toBeNull();
+  });
+
+  it.each(['active', 'inactive'])('shows the section of a list with a record (%s), each on its own', async (status) => {
+    await settled(page({ ...routes, 'GET /parts/p1/supplier-parts': { items: [{ ...link, status, manufacturerPartId: null, sku: 'S-1', packQuantity: '1', packUnit: null }] } }));
+    await screen.findByRole('region', { name: 'Supplier parts' });
+    expect(regions()).toEqual([false, true]);
+  });
+
+  it('shows both sections of a part that is not a variant, without any record', async () => {
+    await settled(page({ 'GET /parts/p1': base }));
+    expect(regions()).toEqual([true, true]);
+  });
+});
+
 describe('PartPage externally managed records', () => {
   const managedBy = { source: 'my lib', key: 'm3', path: 'parts/M3 screw #1.yaml' };
   const source = { 'GET /external-sources/my%20lib': { name: 'my lib', url: 'https://git.example.org/lib/blob/main', version: 1 } };
@@ -491,7 +546,7 @@ describe('PartPage externally managed records', () => {
     const link = await screen.findByRole('link', { name: 'Managed in git' });
     expect(link.getAttribute('href')).toBe('https://git.example.org/lib/blob/main/parts/M3%20screw%20%231.yaml');
     expect(link.getAttribute('title')).toBe(managedBy.path);
-    expect(await screen.findAllByText('10 mm')).toHaveLength(2); // its column and, for phones, beside the name
+    expect(await screen.findByText('10 mm')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
     expect(await screen.findByRole('button', { name: 'Add manufacturer part' })).toBeTruthy();
