@@ -145,7 +145,8 @@ export function toListParams(f: PartFilters): PartsQuery {
     variantOf: f.variantOf || undefined,
     // The server refuses it with `variantOf`; someone leaving template parts out does not want rows of them.
     groupVariants: f.separateVariants || f.variantOf || f.isTemplate === 'false' ? undefined : true,
-    sort: f.sort === DEFAULT_SORT ? undefined : f.sort,
+    // Also `name`: the server's own default is by relevance when there is a search text.
+    sort: f.sort,
   };
   for (const [id, p] of Object.entries(f.params)) {
     if (p.eq?.trim()) q[`param.${id}`] = p.eq.trim();

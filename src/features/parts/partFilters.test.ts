@@ -71,7 +71,7 @@ describe('toSearchParams', () => {
 
 describe('toListParams', () => {
   it('sends only what is set, with the API names', () => {
-    expect(toListParams(emptyFilters)).toEqual({ groupVariants: true });
+    expect(toListParams(emptyFilters)).toEqual({ groupVariants: true, sort: 'name' });
     const f: PartFilters = {
       ...emptyFilters,
       q: 'x',
@@ -97,6 +97,11 @@ describe('toListParams', () => {
       [`param.${T2}.min`]: '1',
       [`param.${T2}.max`]: '3',
     });
+  });
+  it('asks for the order by name with a search text, which the server would order by relevance', () => {
+    expect(toListParams({ ...emptyFilters, q: 'screw' })).toMatchObject({ q: 'screw', sort: 'name' });
+    // The URL still leaves the default out.
+    expect(toSearchParams({ ...emptyFilters, q: 'screw' }).toString()).toBe('q=screw');
   });
   it('does not send includeSubcategories without a category', () => {
     expect(toListParams({ ...emptyFilters, includeSubcategories: false }).includeSubcategories).toBeUndefined();
