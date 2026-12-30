@@ -3,6 +3,7 @@ import { RouterProvider, createMemoryRouter } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { SectionLayout } from '../components/SectionLayout';
 import i18n from '../i18n';
+import { filterSelect } from '../test/dataTable';
 import { me, renderWithHub } from '../test/fakeApi';
 import { VendorOrdersPage } from './VendorOrdersPage';
 
@@ -10,7 +11,7 @@ beforeAll(() => void i18n.changeLanguage('en'));
 afterEach(cleanup);
 
 const order = (number: number) => ({
-  id: `o${number}`, number, vendorId: 'v1', vendorName: 'Acme', currency: 'TWD', status: 'draft', owners: [], externalOrderNo: '', placedAt: null, expectedDeliveryDate: '',
+  id: `o${number}`, number, vendorId: 'v1', vendorName: 'Acme', currency: 'TWD', status: 'draft', owners: [], buyers: [], externalOrderNo: '', placedAt: null, expectedDeliveryDate: '',
   lineCount: 1, teamIds: [], netBase: '10', provisional: false, incomplete: [], receivingState: null, accountingState: null, completed: null, restricted: false,
 });
 
@@ -32,6 +33,25 @@ describe('vendor order list pages', () => {
     fireEvent.change(screen.getByPlaceholderText(/Search by VO number/), { target: { value: 'x' } });
     await waitFor(() => expect(router.state.location.search).toBe('?status=draft&q=x'));
     await waitFor(() => expect(calls.filter((c) => c.path === '/vendor-orders').at(-1)!.query.get('cursor')).toBeNull());
+  });
+});
+
+describe('the buyers of vendor orders', () => {
+  it('are a column, and the URL filters by buyer', async () => {
+    const router = createMemoryRouter([{ path: '/vendor-orders', element: <VendorOrdersPage /> }], { initialEntries: ['/vendor-orders?buyerId=me&status=draft'] });
+    const { calls } = renderWithHub(<RouterProvider router={router} />, {
+      'GET /meta': { baseCurrency: 'TWD', supportedCurrencies: ['TWD'] },
+      'GET /me': me(),
+      'GET /teams': { items: [], nextCursor: null },
+      'GET /vendors': { items: [], nextCursor: null },
+      'GET /vendor-orders': { items: [{ ...order(1), buyers: [{ id: 'u1', displayName: 'Alice' }] }], nextCursor: null },
+    });
+    await screen.findByRole('link', { name: 'VO-1' });
+    expect(screen.getByRole('columnheader', { name: 'Buyers' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Alice' })).toBeTruthy();
+    const query = calls.find((c) => c.path === '/vendor-orders')!.query;
+    expect([query.get('buyerId'), query.get('status')]).toEqual(['me', 'draft']);
+    expect((await filterSelect('Buyer')).textContent).toContain('Mine');
   });
 });
 

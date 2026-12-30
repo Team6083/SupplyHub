@@ -82,7 +82,12 @@ interface Props {
   order: VendorOrder;
   baseCurrency: string;
   teamName: (id: string) => string;
-  canWrite: boolean;
+  /** Adding to, editing, removing, closing and reopening lines. */
+  canManage: boolean;
+  /** Typing unit prices. */
+  canBuy: boolean;
+  /** Whether a line's batch is one the user can open. */
+  linksBatch?: (teamId: string) => boolean;
   prices: PriceSaves;
   onEdit: (l: VendorOrderLine) => void;
   onRemove: (l: VendorOrderLine) => void;
@@ -90,12 +95,14 @@ interface Props {
   onReopen: (l: VendorOrderLine) => void;
 }
 
-export function LinesTable({ order, baseCurrency, teamName, canWrite, prices, onEdit, onRemove, onClose, onReopen }: Props) {
+export function LinesTable({ order, baseCurrency, teamName, canManage, canBuy, linksBatch = () => true, prices, onEdit, onRemove, onClose, onReopen }: Props) {
   const { t, i18n } = useTranslation('purchasing');
   const navigate = useNavigate();
   // One error for the table; it stays as long as any of its lines has one.
-  const error = order.lines.map((l) => prices.edits[l.id]?.error).find(Boolean);
-  const editable = canWrite && order.status !== 'cancelled';
+  // Someone who can no longer set prices is told that instead of why their last save failed.
+  const error = canBuy ? order.lines.map((l) => prices.edits[l.id]?.error).find(Boolean) : undefined;
+  const editable = canManage && order.status !== 'cancelled';
+  const priceable = canBuy && order.status !== 'cancelled';
   const placed = order.status === 'placed';
   // Base-currency amounts; provisional ones (computed from a reference rate) are marked.
   const money = (v: string | null, provisional = false) => (
@@ -129,7 +136,7 @@ export function LinesTable({ order, baseCurrency, teamName, canWrite, prices, on
     { key: 'qty', header: t('line.quantity'), numeric: true, cell: (l) => l.quantity },
     {
       key: 'price', header: t('line.unitPriceShort'), numeric: true,
-      cell: (l) => (editable ? <PriceCell order={order} line={l} prices={prices} /> : formatMoney(l.unitPrice, order.currency, i18n.language)),
+      cell: (l) => (priceable ? <PriceCell order={order} line={l} prices={prices} /> : formatMoney(l.unitPrice, order.currency, i18n.language)),
     },
     ...(placed
       ? [{
@@ -169,7 +176,7 @@ export function LinesTable({ order, baseCurrency, teamName, canWrite, prices, on
   ];
   const rowActions = (l: VendorOrderLine): RowAction[] => {
     const out: RowAction[] = [];
-    if (l.batchId) out.push({ value: 'batch', icon: <LuPackage />, label: t('line.openBatch'), onSelect: () => void navigate(paths.batch(l.batchId!)) });
+    if (l.batchId && linksBatch(l.teamId)) out.push({ value: 'batch', icon: <LuPackage />, label: t('line.openBatch'), onSelect: () => void navigate(paths.batch(l.batchId!)) });
     if (!editable) return out;
     // Edit sends the whole line, so it waits until the line's price is saved.
     if (order.status === 'draft' || placed) out.push({ value: 'edit', icon: <LuPencil />, label: t('line.edit'), disabled: !!prices.edits[l.id]?.status, onSelect: () => onEdit(l) });

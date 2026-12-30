@@ -22,11 +22,13 @@ interface Props {
   baseDigits: number;
   /** The entry to edit, or null to add one. */
   entry: CostEntry | null;
+  /** A buyer who is not a purchaser: no settlement choice, and no type that is paid separately. */
+  buyerOnly?: boolean;
   open: boolean;
   onClose: () => void;
 }
 
-function Form({ order: opened, teamName, baseDigits, entry: openedEntry, onClose, errorRef }: Omit<Props, 'open'> & { errorRef: RefObject<unknown> }) {
+function Form({ order: opened, teamName, baseDigits, entry: openedEntry, buyerOnly = false, onClose, errorRef }: Omit<Props, 'open'> & { errorRef: RefObject<unknown> }) {
   // What the form was filled from (its version is sent): as it was on opening, or what Load latest brought.
   const [{ order, entry }, setBase] = useState({ order: opened, entry: openedEntry });
   const { t } = useTranslation('purchasing');
@@ -37,7 +39,7 @@ function Form({ order: opened, teamName, baseDigits, entry: openedEntry, onClose
   const put = usePutCostEntry(order.id);
   const mutation = entry ? put : create;
   const placed = order.status === 'placed';
-  const form = useForm<EntryValues>({ defaultValues: entry ? valuesOf(entry) : emptyValues(order) });
+  const form = useForm<EntryValues>({ defaultValues: entry ? valuesOf(entry) : emptyValues(order, buyerOnly) });
   const [issues, setIssues] = useState<Issue[]>([]);
   const [shown, setShown] = useState(false);
   const v = useWatch({ control: form.control }) as EntryValues;
@@ -55,6 +57,8 @@ function Form({ order: opened, teamName, baseDigits, entry: openedEntry, onClose
     setShown(false);
   }, mutation.reset);
   useReportError(errorRef, mutation.error);
+  // Possible after Load latest: a purchaser changed the entry to one a buyer may not touch.
+  const notTheirs = buyerOnly && entry?.settlement === 'separate';
   const lineIds = order.lines.map((l) => l.id);
   const { settlement, currency } = effective(v, order.currency);
   const separate = settlement === 'separate';
@@ -71,7 +75,7 @@ function Form({ order: opened, teamName, baseDigits, entry: openedEntry, onClose
   }
 
   const submit = form.handleSubmit((values) => {
-    if (lock.locked) return;
+    if (lock.locked || notTheirs) return;
     const found = entryIssues(values, order, baseDigits, lineIds, baseCurrency);
     setIssues(found);
     setShown(true);
@@ -95,18 +99,20 @@ function Form({ order: opened, teamName, baseDigits, entry: openedEntry, onClose
                 <SelectField
                   label={tc('type')} name={field.name} value={field.value} errorText={err('type')} required
                   onChange={(x) => { if (!x) return; field.onChange(x); if (forcesSeparate(x)) form.setValue('settlement', 'separate'); recheck(); }}
-                  options={[...new Set([...typesFor(placed), ...(entry ? [entry.type] : [])])].map((x) => ({ value: x, label: tc(`types.${x}`) }))}
-                  helperText={!placed ? tc('placedOnlyHint') : undefined}
+                  options={[...new Set([...typesFor(placed && !buyerOnly), ...(entry ? [entry.type] : [])])].map((x) => ({ value: x, label: tc(`types.${x}`) }))}
+                  helperText={!placed && !buyerOnly ? tc('placedOnlyHint') : undefined}
                 />
               )} />
-              <Controller control={form.control} name="settlement" render={({ field }) => (
-                <SelectField
-                  label={tc('settlement')} name={field.name} value={separate ? 'separate' : 'with_checkout'} disabled={forcesSeparate(v.type)} required
-                  onChange={(x) => x && field.onChange(x)}
-                  options={[{ value: 'with_checkout', label: tc('settlements.with_checkout') }, { value: 'separate', label: tc('settlements.separate') }]}
-                  helperText={forcesSeparate(v.type) ? tc('forcedSeparate') : tc(`settlementHelp.${separate ? 'separate' : 'with_checkout'}`)}
-                />
-              )} />
+              {!buyerOnly && (
+                <Controller control={form.control} name="settlement" render={({ field }) => (
+                  <SelectField
+                    label={tc('settlement')} name={field.name} value={separate ? 'separate' : 'with_checkout'} disabled={forcesSeparate(v.type)} required
+                    onChange={(x) => x && field.onChange(x)}
+                    options={[{ value: 'with_checkout', label: tc('settlements.with_checkout') }, { value: 'separate', label: tc('settlements.separate') }]}
+                    helperText={forcesSeparate(v.type) ? tc('forcedSeparate') : tc(`settlementHelp.${separate ? 'separate' : 'with_checkout'}`)}
+                  />
+                )} />
+              )}
             </SimpleGrid>
             <SimpleGrid columns={{ base: 1, sm: 2 }} gap="3">
               <Controller control={form.control} name="currency" render={({ field }) => (
@@ -225,18 +231,24 @@ function Form({ order: opened, teamName, baseDigits, entry: openedEntry, onClose
                 <Alert.Description>{tc('editAudit')}</Alert.Description>
               </Alert.Root>
             )}
+            {notTheirs && (
+              <Alert.Root status="warning" role="alert">
+                <Alert.Indicator />
+                <Alert.Description>{tc('buyerSeparate')}</Alert.Description>
+              </Alert.Root>
+            )}
             <ErrorAlert error={mutation.error} {...lock} />
           </Stack>
         </form>
       </Dialog.Body>
       <DialogFooter>
-        <Button size="sm" type="submit" form="cost-entry-form" loading={mutation.isPending} disabled={lock.locked}>{t('common:actions.save')}</Button>
+        <Button size="sm" type="submit" form="cost-entry-form" loading={mutation.isPending} disabled={lock.locked || notTheirs}>{t('common:actions.save')}</Button>
       </DialogFooter>
     </>
   );
 }
 
-/** Add or edit one cost entry of the vendor order (purchasers). */
+/** Add or edit one cost entry of the vendor order (purchasers and the order's buyers). */
 export function CostEntryModal({ open, onClose, entry, ...rest }: Props) {
   const { t } = useTranslation('purchasing');
   const { error, close } = useReleaseOnClose(rest.order.id, onClose);

@@ -22,7 +22,7 @@ const line = (n: number, itemId: string): VendorOrderLine => ({
   vendorOrderVersion: 1, vendorOrderNumber: 1, problems: [],
 });
 const order = (over: Partial<VendorOrder> = {}): VendorOrder => ({
-  id: 'vo1', number: 1, vendorId: 'v1', vendorName: 'Acme', currency: 'TWD', status: 'draft', owners: [], externalOrderNo: '', placedAt: null, placedBy: null,
+  id: 'vo1', number: 1, vendorId: 'v1', vendorName: 'Acme', currency: 'TWD', status: 'draft', owners: [], buyers: [], externalOrderNo: '', placedAt: null, placedBy: null,
   chargedAmountBase: null, expectedDeliveryDate: '', paymentNote: '', teamIds: ['t1'], batchIds: [],
   totals: { linesC: '10', checkoutC: '0', originalC: '10', factor: '1', factorProvisional: false, targetBase: '10', sharedBase: '10', separateBase: '0', netBase: '10', provisional: false, incomplete: [] },
   receivingState: null, accountingState: null, completed: null, cancellation: null, createdBy: 'u1', createdAt: at, updatedAt: at, version: 3,

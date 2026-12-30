@@ -25,7 +25,7 @@ function Table(props: Omit<ComponentProps<typeof LinesTable>, 'prices'>) {
 describe('LinesTable', () => {
   it('links the line name to its product page only when it has a safe URL', () => {
     const order = { id: 'vo1', status: 'draft', currency: 'USD', totals: { provisional: false, sharedBase: null, separateBase: null, netBase: null }, lines: [line(1, { productUrl: 'https://shop.example.org/a' }), line(2, {})] } as unknown as VendorOrder;
-    renderWithHub(<MemoryRouter><Table order={order} baseCurrency="USD" teamName={() => 'Team'} canWrite={false} onEdit={() => {}} onRemove={() => {}} onClose={() => {}} onReopen={() => {}} /></MemoryRouter>, {});
+    renderWithHub(<MemoryRouter><Table order={order} baseCurrency="USD" teamName={() => 'Team'} canManage={false} canBuy={false} onEdit={() => {}} onRemove={() => {}} onClose={() => {}} onReopen={() => {}} /></MemoryRouter>, {});
     expect(screen.getByRole('link', { name: 'Part 1' }).getAttribute('href')).toBe('https://shop.example.org/a');
     expect(screen.queryByRole('link', { name: 'Part 2' })).toBeNull();
   });
@@ -34,7 +34,7 @@ describe('LinesTable', () => {
     const order = { id: 'vo1', status: 'draft', currency: 'USD', totals: { provisional: false, sharedBase: null, separateBase: null, netBase: null }, lines: [
       line(1, { estimatedUnitPrice: { amount: '12.5', currency: 'USD' } }), line(2, { estimatedUnitPrice: { amount: '1500', currency: 'JPY' } }), line(3, {}),
     ] } as unknown as VendorOrder;
-    renderWithHub(<MemoryRouter><Table order={order} baseCurrency="USD" teamName={() => 'Team'} canWrite onEdit={() => {}} onRemove={() => {}} onClose={() => {}} onReopen={() => {}} /></MemoryRouter>, {});
+    renderWithHub(<MemoryRouter><Table order={order} baseCurrency="USD" teamName={() => 'Team'} canManage canBuy onEdit={() => {}} onRemove={() => {}} onClose={() => {}} onReopen={() => {}} /></MemoryRouter>, {});
     const input = (e: Element) => e.getAttribute('placeholder');
     const hints = Array.from(document.querySelectorAll('[data-scope="editable"][data-part="input"]')).map(input);
     const previews = Array.from(document.querySelectorAll('[data-scope="editable"][data-part="preview"]')).map((e) => e.textContent);
@@ -47,7 +47,7 @@ describe('LinesTable', () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     const order = { id: 'vo1', status: 'draft', currency: 'USD', totals: { provisional: false, sharedBase: null, separateBase: null, netBase: null }, lines: [line(1, { sku: 'S-1' }), line(2, {})] } as unknown as VendorOrder;
-    renderWithHub(<MemoryRouter><Table order={order} baseCurrency="USD" teamName={() => 'Team'} canWrite={false} onEdit={() => {}} onRemove={() => {}} onClose={() => {}} onReopen={() => {}} /></MemoryRouter>, {});
+    renderWithHub(<MemoryRouter><Table order={order} baseCurrency="USD" teamName={() => 'Team'} canManage={false} canBuy={false} onEdit={() => {}} onRemove={() => {}} onClose={() => {}} onReopen={() => {}} /></MemoryRouter>, {});
     expect(screen.getAllByRole('button', { name: /^Copy / })).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Copy S-1' }));
     expect(writeText.mock.calls).toEqual([['S-1']]);

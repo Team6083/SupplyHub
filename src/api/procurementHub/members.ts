@@ -65,10 +65,11 @@ export function useUserSearch(q: string) {
 }
 
 /** Users whose role snapshot has the role: candidates for batch purchaser assignment (never used for authorization). */
-export function useRoleHolders(role: 'purchaser' | 'receiver') {
+export function useRoleHolders(role: 'purchaser' | 'receiver', enabled = true) {
   const api = useHubApi();
   return useQuery({
     queryKey: keys.roleHolders(role),
+    enabled,
     queryFn: async ({ signal }) => (await api.get<Page<User>>('/users', { query: { role }, signal })).items,
   });
 }

@@ -62,8 +62,9 @@ export function OrderTimeline({ order, teams, vendors }: { order: VendorOrder; t
     return s;
   };
   const change = (c: Change): string => {
-    // Owners are recorded as user ids, which say nothing to a reader: only that they changed is shown.
+    // Owners and buyers are recorded as user ids, which say nothing to a reader: only that they changed is shown.
     if (c.field === 'ownerIds') return t('timeline.ownersChanged');
+    if (c.field === 'buyerIds') return t('timeline.buyersChanged');
     // The ids of the reset cost entries are recorded here.
     if (c.field === 'costEntries.allocation') return t('timeline.splitsReset');
     // What a member of one team sees instead of the order's money changes.

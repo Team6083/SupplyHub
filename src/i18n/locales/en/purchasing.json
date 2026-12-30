@@ -27,6 +27,11 @@
     "allocation_invalid": "The split of cost entry #{{entry}} does not match any line of this order.",
     "not_visible": "Some amounts in parts of this order you cannot see are not final yet."
   },
+  "access": {
+    "buyerLost": "You no longer have access to buy this order.",
+    "goneTitle": "Order not available",
+    "goneBody": "This order no longer exists or you no longer have access to it."
+  },
   "timeline": {
     "title": "Timeline",
     "empty": "No history yet",
@@ -86,6 +91,7 @@
       "note": "Note"
     },
     "ownersChanged": "Owners changed",
+    "buyersChanged": "Buyers changed",
     "changed": "{{field}} changed",
     "splitsReset": "Cost splits reset to all lines",
     "pricesCleared": "Unit prices cleared",
@@ -175,6 +181,11 @@
     "owners": "Owners",
     "noLongerPurchaser": "no longer a purchaser",
     "noOwners": "No purchasers to choose from.",
+    "buyers": "Buyers",
+    "buyersHelp": "Buyers can fill in the ordering and payment details of this order and mark it as placed.",
+    "addBuyer": "Add a buyer",
+    "removeBuyer": "Remove {{name}}",
+    "noBuyers": "No buyers yet.",
     "deliveries": "Deliveries"
   },
   "actions": {
@@ -191,7 +202,7 @@
   "list": {
     "onlyEnded": "Only ended orders on this page",
     "title": "Vendor orders",
-    "intro": "Orders placed with vendors. You see the orders that include your team's lines.",
+    "intro": "Orders placed with vendors. You see the orders that include your team's lines and the orders you buy.",
     "introAll": "Orders placed with vendors.",
     "number": "Order",
     "vendor": "Vendor",
@@ -205,6 +216,9 @@
     "owners": "Owners",
     "owner": "Owner",
     "ownerMine": "Mine",
+    "buyers": "Buyers",
+    "buyer": "Buyer",
+    "buyerMine": "Mine",
     "new": "New order"
   },
   "queue": {
@@ -348,6 +362,7 @@
     "lineCount_other": "{{count}} lines",
     "manualAmounts": "Amount per line ({{currency}})",
     "remaining": "Remaining: {{amount}} {{currency}}",
+    "buyerSeparate": "This entry is now paid separately, so only a purchaser can change it.",
     "editAudit": "Changes are recorded in the timeline and the amounts are recalculated.",
     "allocationsReset": "Some teams or lines that a cost entry was split to are gone, so those entries now split over all lines. Check the costs and adjustments table.",
     "errors": {

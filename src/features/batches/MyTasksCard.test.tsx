@@ -8,7 +8,7 @@ import { MyTasksCard } from './MyTasksCard';
 beforeAll(() => void i18n.changeLanguage('en'));
 afterEach(cleanup);
 
-const empty = { proposalsToHandle: [], itemsToReview: [], returnedItems: [], reviewsToConfirm: [] };
+const empty = { proposalsToHandle: [], itemsToReview: [], returnedItems: [], reviewsToConfirm: [], vendorOrdersToBuy: { count: 0 } };
 
 describe('MyTasksCard', () => {
   it('lists reviews to confirm with their count as a badge, linking to the batch', async () => {
@@ -43,6 +43,12 @@ describe('MyTasksCard', () => {
     });
     expect(await screen.findByText('1 yours')).toBeTruthy();
     expect(screen.queryByText('0 yours')).toBeNull();
+  });
+  it('leads the orders to buy to the list of the drafts one is a buyer of', async () => {
+    renderWithHub(<MemoryRouter><MyTasksCard /></MemoryRouter>, { 'GET /me/tasks': { ...empty, vendorOrdersToBuy: { count: 2 } } });
+    const link = await screen.findByRole('link', { name: 'Vendor orders for me to buy' });
+    expect(link.getAttribute('href')).toBe('/vendor-orders?buyerId=me&status=draft');
+    expect(link.closest('li')!.textContent).toContain('Vendor orders for me to buy2');
   });
   it('leads short lines to receiving, where they are closed', async () => {
     renderWithHub(<MemoryRouter><MyTasksCard /></MemoryRouter>, { 'GET /me/tasks': { ...empty, linesToClose: { count: 2 } } });

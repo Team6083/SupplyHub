@@ -15,6 +15,7 @@ import { SelectField } from '../../components/ui/select';
 import { useRoleHolders } from '../../api/procurementHub/members';
 import { validateAmount } from '../money';
 import { personName } from '../people';
+import { BuyerPicker } from './BuyerPicker';
 import { useOrderLock } from './useOrderLock';
 
 const detailsSchema = (baseDigits: number) =>
@@ -22,6 +23,7 @@ const detailsSchema = (baseDigits: number) =>
     vendorId: z.string(),
     currency: z.string(),
     owners: z.array(z.string()),
+    buyers: z.array(z.string()),
     externalNo: z.string(),
     delivery: z.string(),
     note: z.string(),
@@ -34,14 +36,27 @@ const detailsSchema = (baseDigits: number) =>
 type Details = z.infer<ReturnType<typeof detailsSchema>>;
 
 const toForm = (o: VendorOrder): Details => ({
-  vendorId: o.vendorId, currency: o.currency, owners: o.owners.map((x) => x.id), externalNo: o.externalOrderNo, delivery: o.expectedDeliveryDate, note: o.paymentNote,
+  vendorId: o.vendorId, currency: o.currency, owners: o.owners.map((x) => x.id), buyers: o.buyers.map((x) => x.id), externalNo: o.externalOrderNo, delivery: o.expectedDeliveryDate, note: o.paymentNote,
   charged: o.chargedAmountBase ?? '',
 });
 
 const toBody = (v: Details): OrderBody => ({
-  vendorId: v.vendorId, currency: v.currency, ownerIds: v.owners, externalOrderNo: v.externalNo.trim(),
+  vendorId: v.vendorId, currency: v.currency, ownerIds: v.owners, buyerIds: v.buyers, externalOrderNo: v.externalNo.trim(),
   chargedAmountBase: v.charged.trim() || null, expectedDeliveryDate: v.delivery, paymentNote: v.note.trim(),
 });
+
+/**
+ * A buyer's save: what they may not change goes as the order stores it (the server refuses a different value, and an
+ * omitted one is cleared), and the buyers are left out.
+ */
+const toBuyerBody = (v: Details, stored: VendorOrder): OrderBody => {
+  const body = toBody(v);
+  delete body.buyerIds;
+  return {
+    ...body, vendorId: stored.vendorId, currency: stored.currency, ownerIds: stored.owners.map((x) => x.id),
+    ...(stored.status === 'draft' ? { chargedAmountBase: stored.chargedAmountBase } : {}),
+  };
+};
 
 interface Props {
   order: VendorOrder;
@@ -51,21 +66,26 @@ interface Props {
   headingAs?: 'h2' | 'h3';
   /** Whether the form holds edits that are not saved. */
   onDirtyChange?: (dirty: boolean) => void;
+  /** A buyer who is not a purchaser: only the ordering and payment fields. */
+  buyerOnly?: boolean;
+  /** Set when the view is inside a dialog. */
+  inDialog?: boolean;
 }
 
 /**
  * The editable order fields: vendor order number, the amount actually
- * charged, delivery date and note. PUT replaces them all, so the form always sends the whole set.
+ * charged, delivery date and note, and for purchasers the vendor, currency, owners and buyers. PUT replaces them all,
+ * so the form always sends the whole set.
  *
  * The form works from a snapshot of the order, whose version it sends. A newer order replaces the snapshot while
  * nothing is typed, or when these fields did not change (a line edit, say). When they did change under typed input,
  * the input is kept and saving is off until Load latest replaces it, as after a conflict.
  */
-export function DetailsForm({ order, vendors, supported, baseDigits, headingAs = 'h2', onDirtyChange }: Props) {
+export function DetailsForm({ order, vendors, supported, baseDigits, headingAs = 'h2', onDirtyChange, buyerOnly = false, inDialog = false }: Props) {
   const { t } = useTranslation('purchasing');
   const baseCurrency = useBaseCurrency();
   const put = usePutOrder(order.id);
-  const purchasers = useRoleHolders('purchaser').data ?? [];
+  const purchasers = useRoleHolders('purchaser', !buyerOnly).data ?? [];
   // Candidates are the current purchasers; an owner who lost the role stays listed so saving does not drop them.
   const ownerOptions = [
     ...purchasers.map((u) => ({ value: u.id, label: personName(u) })),
@@ -100,7 +120,7 @@ export function DetailsForm({ order, vendors, supported, baseDigits, headingAs =
   const submit = form.handleSubmit((v) => {
     if (locked) return;
     // Once the order is no longer a draft these two cannot change, and there is no field to see them in.
-    const body = draft ? toBody(v) : { ...toBody(v), vendorId: order.vendorId, currency: order.currency };
+    const body = buyerOnly ? toBuyerBody(v, base) : draft ? toBody(v) : { ...toBody(v), vendorId: order.vendorId, currency: order.currency };
     put.mutate({ ...body, version: base.version }, {
       onSuccess: (saved) => {
         setBase(saved);
@@ -121,7 +141,7 @@ export function DetailsForm({ order, vendors, supported, baseDigits, headingAs =
         <Card.Body>
           <form onSubmit={submit} noValidate>
             <Stack gap="3">
-              {draft && (
+              {draft && !buyerOnly && (
                 <SimpleGrid columns={{ base: 1, sm: 2 }} gap="3">
                   <Controller control={form.control} name="vendorId" render={({ field }) => (
                     <SelectField
@@ -134,32 +154,41 @@ export function DetailsForm({ order, vendors, supported, baseDigits, headingAs =
                   )} />
                 </SimpleGrid>
               )}
-              <Controller control={form.control} name="owners" render={({ field }) => (
-                <Fieldset.Root>
-                  <Fieldset.Legend textStyle="sm" fontWeight="medium">{t('details.owners')}</Fieldset.Legend>
-                  <CheckboxGroup value={field.value} onValueChange={field.onChange}>
-                    <Box maxH="40" overflowY="auto" borderWidth="1px" rounded="md" px="3" py="2">
-                      {ownerOptions.length === 0 && <Text textStyle="sm" color="fg.muted">{t('details.noOwners')}</Text>}
-                      <Stack gap="1.5">
-                        {ownerOptions.map((o) => (
-                          <Checkbox.Root key={o.value} value={o.value} size="sm">
-                            <Checkbox.HiddenInput />
-                            <Checkbox.Control />
-                            <Checkbox.Label>{o.label}</Checkbox.Label>
-                          </Checkbox.Root>
-                        ))}
-                      </Stack>
-                    </Box>
-                  </CheckboxGroup>
-                </Fieldset.Root>
-              )} />
+              {!buyerOnly && (
+                <>
+                  <Controller control={form.control} name="owners" render={({ field }) => (
+                    <Fieldset.Root>
+                      <Fieldset.Legend textStyle="sm" fontWeight="medium">{t('details.owners')}</Fieldset.Legend>
+                      <CheckboxGroup value={field.value} onValueChange={field.onChange}>
+                        <Box maxH="40" overflowY="auto" borderWidth="1px" rounded="md" px="3" py="2">
+                          {ownerOptions.length === 0 && <Text textStyle="sm" color="fg.muted">{t('details.noOwners')}</Text>}
+                          <Stack gap="1.5">
+                            {ownerOptions.map((o) => (
+                              <Checkbox.Root key={o.value} value={o.value} size="sm">
+                                <Checkbox.HiddenInput />
+                                <Checkbox.Control />
+                                <Checkbox.Label>{o.label}</Checkbox.Label>
+                              </Checkbox.Root>
+                            ))}
+                          </Stack>
+                        </Box>
+                      </CheckboxGroup>
+                    </Fieldset.Root>
+                  )} />
+                  <Controller control={form.control} name="buyers" render={({ field }) => (
+                    <BuyerPicker value={field.value} onChange={field.onChange} known={order.buyers} inDialog={inDialog} />
+                  )} />
+                </>
+              )}
               <SimpleGrid columns={{ base: 1, sm: 2 }} gap="3">
                 <FormField label={t('details.externalNo')}><Input {...form.register('externalNo')} /></FormField>
                 <FormField label={t('details.delivery')}><Input type="date" {...form.register('delivery')} /></FormField>
               </SimpleGrid>
-              <FormField label={t('details.charged', { currency: baseCurrency })} helperText={t('details.chargedHelp')} errorText={fieldError(err.charged)}>
-                <Input inputMode="decimal" {...form.register('charged')} />
-              </FormField>
+              {!(buyerOnly && draft) && (
+                <FormField label={t('details.charged', { currency: baseCurrency })} helperText={t('details.chargedHelp')} errorText={fieldError(err.charged)}>
+                  <Input inputMode="decimal" {...form.register('charged')} />
+                </FormField>
+              )}
               <FormField label={t('details.paymentNote')}><Textarea autoresize rows={2} {...form.register('note')} /></FormField>
               <ErrorAlert error={put.error} {...lock} locked={locked} />
               <HStack justify="flex-end">

@@ -29,9 +29,9 @@ import { CursorPager } from '../components/CursorPager';
 import { useDraftText } from '../hooks/useDraftText';
 
 /** The filters, each a URL parameter of the same name. */
-const FILTERS = ['status', 'vendorId', 'teamId', 'ownerId', 'completed', 'receivingState', 'accountingState'] as const;
+const FILTERS = ['status', 'vendorId', 'teamId', 'ownerId', 'buyerId', 'completed', 'receivingState', 'accountingState'] as const;
 
-/** Vendor orders the caller can see; regular users only reach the ones holding their team's lines. */
+/** Vendor orders the caller can see; regular users only reach the ones holding their team's lines and those they buy. */
 export function VendorOrdersPage() {
   const { t, i18n } = useTranslation('purchasing');
   const baseCurrency = useBaseCurrency();
@@ -84,6 +84,9 @@ export function VendorOrdersPage() {
     { key: 'owners', header: t('list.owners'), priority: 'secondary', cell: (o) => (o.owners.length === 0 ? '—' : (
       <HStack gap="1">{o.owners.map((x) => <PersonAvatar key={x.id} name={personName(x)} />)}</HStack>
     )) },
+    { key: 'buyers', header: t('list.buyers'), priority: 'secondary', cell: (o) => (o.buyers.length === 0 ? '—' : (
+      <HStack gap="1">{o.buyers.map((x) => <PersonAvatar key={x.id} name={personName(x)} />)}</HStack>
+    )) },
     { key: 'ext', header: t('details.externalNo'), priority: 'secondary', cell: (o) => o.externalOrderNo || '—' },
     { key: 'teams', header: t('list.teams'), priority: 'secondary', cell: (o) => o.teamIds.map((id) => teams.find((x) => x.id === id)?.name ?? t('common:unknownTeam')).join(', ') },
     { key: 'lines', header: t('list.lines'), numeric: true, cell: (o) => (o.restricted ? <Badge variant="outline">{t('list.visibleLines', { count: o.lineCount })}</Badge> : o.lineCount) },
@@ -110,6 +113,7 @@ export function VendorOrdersPage() {
         <FilterSelect label={t('list.vendor')} value={filters.vendorId} onChange={set('vendorId')} allLabel={t('list.all')} options={vendors.map((v) => ({ value: v.id, label: v.name }))} />
         <FilterSelect label={t('line.team')} value={filters.teamId} onChange={set('teamId')} allLabel={t('list.all')} options={teams.map((x) => ({ value: x.id, label: x.name }))} />
         <FilterSelect label={t('list.owner')} value={filters.ownerId} onChange={set('ownerId')} allLabel={t('list.all')} options={[{ value: 'me', label: t('list.ownerMine') }]} />
+        <FilterSelect label={t('list.buyer')} value={filters.buyerId} onChange={set('buyerId')} allLabel={t('list.all')} options={[{ value: 'me', label: t('list.buyerMine') }]} />
         <Switch.Root size="sm" checked={showEnded} onCheckedChange={(e) => update({ ended: e.checked ? '1' : '' })}>
           <Switch.HiddenInput />
           <Switch.Control />

@@ -25,7 +25,7 @@ const line = (n: number, over: Partial<VendorOrderLine> = {}): VendorOrderLine =
   vendorOrderVersion: 1, vendorOrderNumber: 1, problems: [], ...over,
 });
 const order = (over: Partial<VendorOrder> = {}): VendorOrder => ({
-  id: 'vo1', number: 1, vendorId: 'v1', vendorName: 'Acme', currency: 'TWD', status: 'draft', owners: [], externalOrderNo: '', placedAt: null, placedBy: null,
+  id: 'vo1', number: 1, vendorId: 'v1', vendorName: 'Acme', currency: 'TWD', status: 'draft', owners: [], buyers: [], externalOrderNo: '', placedAt: null, placedBy: null,
   chargedAmountBase: null, expectedDeliveryDate: '', paymentNote: '', teamIds: ['t1'], batchIds: [],
   totals: { linesC: '40', checkoutC: '0', originalC: '40', factor: '1', factorProvisional: false, targetBase: '40', sharedBase: '40', separateBase: '0', netBase: '40', provisional: false, incomplete: [] },
   receivingState: null, accountingState: null, completed: null, cancellation: null, createdBy: 'u1', createdAt: at, updatedAt: at, version: 3,

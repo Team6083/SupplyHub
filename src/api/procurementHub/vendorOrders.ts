@@ -25,6 +25,8 @@ export interface OrderFilters {
   teamId?: string;
   /** `me`: only orders the caller owns. */
   ownerId?: string;
+  /** `me`: only orders the caller is a buyer of. */
+  buyerId?: string;
   /** `false`: placed orders not completed yet. */
   completed?: string;
   receivingState?: string;
@@ -40,7 +42,7 @@ export function useVendorOrderPage(filters: OrderFilters, cursor?: string, enabl
     enabled,
     queryFn: ({ signal }) =>
       api.get<Page<VendorOrderSummary>>('/vendor-orders', {
-        query: { status: filters.status || undefined, vendorId: filters.vendorId || undefined, teamId: filters.teamId || undefined, ownerId: filters.ownerId || undefined, completed: filters.completed || undefined, receivingState: filters.receivingState || undefined, accountingState: filters.accountingState || undefined, q: filters.q?.trim() || undefined, cursor, limit: PAGE_SIZE },
+        query: { status: filters.status || undefined, vendorId: filters.vendorId || undefined, teamId: filters.teamId || undefined, ownerId: filters.ownerId || undefined, buyerId: filters.buyerId || undefined, completed: filters.completed || undefined, receivingState: filters.receivingState || undefined, accountingState: filters.accountingState || undefined, q: filters.q?.trim() || undefined, cursor, limit: PAGE_SIZE },
         signal,
       }),
   });
@@ -148,6 +150,8 @@ export interface OrderBody {
   vendorId: string;
   currency: string;
   ownerIds: string[];
+  /** Omitted keeps the buyers. */
+  buyerIds?: string[];
   externalOrderNo: string;
   chargedAmountBase: string | null;
   expectedDeliveryDate: string;

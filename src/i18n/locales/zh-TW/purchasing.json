@@ -27,6 +27,11 @@
     "allocation_invalid": "第 {{entry}} 筆費用的分配對不到這張訂單的任何明細。",
     "not_visible": "訂單中你看不到的部分，有金額尚未確定。"
   },
+  "access": {
+    "buyerLost": "你已沒有這張訂單的下單權限。",
+    "goneTitle": "無法查看訂單",
+    "goneBody": "這張訂單已不存在，或你已沒有權限查看。"
+  },
   "timeline": {
     "title": "時間軸",
     "empty": "還沒有紀錄",
@@ -86,6 +91,7 @@
       "note": "備註"
     },
     "ownersChanged": "負責人已變更",
+    "buyersChanged": "下單人已變更",
     "changed": "{{field}}已變更",
     "splitsReset": "費用分配已改為全部明細",
     "pricesCleared": "已清除單價",
@@ -174,6 +180,11 @@
     "owners": "負責人",
     "noLongerPurchaser": "不再是採購人員",
     "noOwners": "沒有可選的採購人員。",
+    "buyers": "下單人",
+    "buyersHelp": "下單人可以填寫這張訂單的訂購與付款資料，並按「已下單」。",
+    "addBuyer": "新增下單人",
+    "removeBuyer": "移除{{name}}",
+    "noBuyers": "還沒有下單人。",
     "deliveries": "到貨紀錄"
   },
   "actions": {
@@ -190,7 +201,7 @@
   "list": {
     "onlyEnded": "本頁只有已結束的訂單",
     "title": "廠商訂單",
-    "intro": "向廠商下的訂單。你會看到包含自己團隊明細的訂單。",
+    "intro": "向廠商下的訂單。你會看到包含自己團隊明細的訂單，以及由你下單的訂單。",
     "introAll": "向廠商下的訂單。",
     "number": "訂單",
     "vendor": "廠商",
@@ -204,6 +215,9 @@
     "owners": "負責人",
     "owner": "負責人",
     "ownerMine": "我負責的",
+    "buyers": "下單人",
+    "buyer": "下單人",
+    "buyerMine": "我下單的",
     "new": "新增訂單"
   },
   "queue": {
@@ -341,6 +355,7 @@
     "lineCount": "{{count}} 筆",
     "manualAmounts": "每筆明細金額（{{currency}}）",
     "remaining": "尚未分配：{{amount}} {{currency}}",
+    "buyerSeparate": "這筆費用現在是另外付款，只有採購人員可以修改。",
     "editAudit": "修改會記錄在時間軸，金額也會重新計算。",
     "allocationsReset": "費用原本分給的某些團隊或明細已不存在，這些費用現在改為分給全部明細。請檢查費用與調整表。",
     "errors": {

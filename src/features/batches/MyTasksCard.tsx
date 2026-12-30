@@ -23,8 +23,8 @@ interface Task {
 }
 
 /**
- * The home page's tasks, one list: batch work (proposals, reviews, returned items) and, for purchasers and receivers,
- * the purchasing and receiving work. The page header already says 首頁, so the list carries no title of its own.
+ * The home page's tasks, one list: batch work (proposals, reviews, returned items), the vendor orders the user is to
+ * buy and, for purchasers and receivers, the purchasing and receiving work. The page header already says 首頁, so the list carries no title of its own.
  */
 export function MyTasksCard() {
   const { t } = useTranslation('teams');
@@ -37,7 +37,7 @@ export function MyTasksCard() {
 
   const attention = (text: string) => <StatusBadge tone="attention">{text}</StatusBadge>;
   const batchTask = (kind: string, b: Batch, badges?: ReactNode): Task => ({ key: `${kind}:${b.id}`, to: paths.batch(b.id), label: batchLabel(b), kind: tb(`tasks.${kind}`), badges });
-  /** A task that is only a count (purchasing and receiving work): one row linking to where it is done. */
+  /** A task that is only a count (buying, purchasing and receiving work): one row linking to where it is done. */
   const countTask = (kind: string, to: string, count: number | undefined, mine?: number): Task[] =>
     count
       ? [{
@@ -67,6 +67,7 @@ export function MyTasksCard() {
         </>
       ),
     })),
+    ...countTask('ordersToBuy', `${paths.vendorOrders}?buyerId=me&status=draft`, d?.vendorOrdersToBuy?.count),
     ...countTask('draftOrders', `${paths.vendorOrders}?status=draft`, d?.draftVendorOrders?.count, d?.draftVendorOrders?.mine),
     ...countTask('problems', paths.receiving, d?.openProblems?.count, d?.openProblems?.mine),
     ...countTask('linesToClose', paths.receiving, d?.linesToClose?.count, d?.linesToClose?.mine),

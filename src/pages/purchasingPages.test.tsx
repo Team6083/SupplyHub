@@ -30,7 +30,7 @@ const base: Routes = {
   'GET /teams': { items: [{ id: 't1', slug: 'robotics', name: 'Robotics', description: 'Robot team', archived: false }], nextCursor: null },
   'GET /teams/t1': team(),
   'GET /teams/t1/members': { items: [member('u1', 'Alice'), member('u2', 'Bob')], nextCursor: null },
-  'GET /me/tasks': { proposalsToHandle: [], itemsToReview: [{ batch: batch(), count: 2 }], returnedItems: [], reviewsToConfirm: [] },
+  'GET /me/tasks': { proposalsToHandle: [], itemsToReview: [{ batch: batch(), count: 2 }], returnedItems: [], reviewsToConfirm: [], vendorOrdersToBuy: { count: 0 } },
   'GET /batches': { items: [batch()], nextCursor: null },
   'GET /batches/b1': batch(),
   'GET /batches/b1/items': {
@@ -74,7 +74,7 @@ describe('purchasing pages render with Chakra and API data', () => {
 
   it('vendor orders list hides ended orders until the toggle is on', async () => {
     const order = (id: string, number: number, over: Record<string, unknown>) => ({
-      id, number, vendorId: 'v1', vendorName: 'Acme', currency: 'TWD', status: 'placed', owners: [], externalOrderNo: '', placedAt: null, expectedDeliveryDate: null,
+      id, number, vendorId: 'v1', vendorName: 'Acme', currency: 'TWD', status: 'placed', owners: [], buyers: [], externalOrderNo: '', placedAt: null, expectedDeliveryDate: null,
       lineCount: 1, teamIds: ['t1'], netBase: '10', provisional: false, incomplete: [], receivingState: null, accountingState: null, completed: false, restricted: false,
       createdAt: '2026-01-01T00:00:00Z', version: 1, ...over,
     });

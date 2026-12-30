@@ -314,6 +314,7 @@
     "purchase": "待採購的品項",
     "purchaseCount": "{{count}} 項",
     "purchaseMine": "你負責的申請有 {{count}} 項",
+    "ordersToBuyLink": "要由我下單的廠商訂單",
     "draftOrdersLink": "草稿狀態的廠商訂單",
     "problemsLink": "待處理的到貨問題",
     "linesToCloseLink": "已到貨但數量短少的明細",

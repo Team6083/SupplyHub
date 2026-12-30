@@ -53,10 +53,14 @@ export interface EntryValues {
   manual: Record<string, string>;
 }
 
-export const emptyValues = (order: Pick<VendorOrder, 'currency' | 'status'>): EntryValues => ({
-  type: order.status === 'placed' ? 'refund' : 'shipping', settlement: order.status === 'placed' ? 'separate' : 'with_checkout', currency: order.currency,
-  amount: '', actual: '', refundMethod: 'cash', note: '', mode: 'all', teamIds: [], lineIds: [], manual: {},
-});
+/** A new entry: a refund once placed, except for a buyer, who only enters costs paid with the goods. */
+export function emptyValues(order: Pick<VendorOrder, 'currency' | 'status'>, buyerOnly = false): EntryValues {
+  const refund = order.status === 'placed' && !buyerOnly;
+  return {
+    type: refund ? 'refund' : 'shipping', settlement: refund ? 'separate' : 'with_checkout', currency: order.currency,
+    amount: '', actual: '', refundMethod: 'cash', note: '', mode: 'all', teamIds: [], lineIds: [], manual: {},
+  };
+}
 
 export function valuesOf(e: CostEntry): EntryValues {
   const a = e.allocation;

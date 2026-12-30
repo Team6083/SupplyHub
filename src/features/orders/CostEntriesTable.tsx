@@ -19,6 +19,8 @@ interface Props {
   baseDigits: number;
   teamName: (id: string) => string;
   canWrite: boolean;
+  /** A buyer who is not a purchaser: only costs paid with the goods are theirs to add and change. */
+  buyerOnly?: boolean;
   headingAs: 'h2' | 'h3';
 }
 
@@ -26,7 +28,7 @@ interface Props {
  * The "costs and adjustments" table: every amount on the order besides the goods. Rows are
  * numbered like the server's `entryNo`, so the reasons under the calculation can point at a row.
  */
-export function CostEntriesTable({ order, baseCurrency, baseDigits, teamName, canWrite, headingAs }: Props) {
+export function CostEntriesTable({ order, baseCurrency, baseDigits, teamName, canWrite, buyerOnly = false, headingAs }: Props) {
   const { t, i18n } = useTranslation('purchasing');
   const [form, setForm] = useState<CostEntry | 'new' | null>(null);
   // Each with the order version the user saw when asking (Load latest replaces it).
@@ -104,7 +106,7 @@ export function CostEntriesTable({ order, baseCurrency, baseDigits, teamName, ca
 
   const rowActions = (e: CostEntry): RowAction[] => {
     const out: RowAction[] = [];
-    if (e.voided) return out;
+    if (e.voided || (buyerOnly && e.settlement === 'separate')) return out;
     out.push({ value: 'edit', icon: <LuPencil />, label: t('costs.edit'), onSelect: () => setForm(e) });
     if (draft) out.push({ value: 'delete', icon: <LuTrash2 />, label: t('costs.delete'), danger: true, onSelect: () => { del.reset(); setDeleting({ entry: e, version: order.version }); } });
     // An entry of a problem resolution or a closure is voided by undoing that action.
@@ -121,7 +123,7 @@ export function CostEntriesTable({ order, baseCurrency, baseDigits, teamName, ca
         empty={<EmptyState icon={<LuReceipt />} title={t('costs.empty')} />}
       />
       <CostEntryModal
-        order={order} teamName={teamName} baseDigits={baseDigits} entry={form && form !== 'new' ? form : null} open={form !== null} onClose={() => setForm(null)}
+        order={order} teamName={teamName} baseDigits={baseDigits} buyerOnly={buyerOnly} entry={form && form !== 'new' ? form : null} open={form !== null} onClose={() => setForm(null)}
       />
       <ReasonModal
         open={!!deleting} danger title={t('costs.delete')} body={t('costs.deleteHelp')} confirmLabel={t('costs.delete')}

@@ -9,7 +9,8 @@ import { FormField } from './ui/field';
 
 interface Props {
   value: string | null;
-  onChange: (userId: string | null) => void;
+  /** `user` is the one picked, for a caller that shows names. */
+  onChange: (userId: string | null, user?: User) => void;
   label: string;
   error?: string;
   required?: boolean;
@@ -21,12 +22,14 @@ interface Props {
    * (aria-hidden) and so would hide the options too.
    */
   inDialog?: boolean;
+  /** For adding several in turn: the field is emptied after each pick. */
+  clearOnPick?: boolean;
 }
 
 const userLabel = (u: User) => `${personName(u)} (${u.email || u.username})`;
 
 /** Searchable user picker backed by GET /users?q= (needs at least 2 characters). */
-export function UserSearchSelect({ value, onChange, label, error, required, excludeIds = [], inDialog = false }: Props) {
+export function UserSearchSelect({ value, onChange, label, error, required, excludeIds = [], inDialog = false, clearOnPick = false }: Props) {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
   const debounced = useDebouncedValue(search, 250);
@@ -46,9 +49,12 @@ export function UserSearchSelect({ value, onChange, label, error, required, excl
         }}
         onValueChange={(e) => {
           const id = e.value[0] ?? null;
-          setPicked(options.find((u) => u.id === id) ?? null);
-          onChange(id);
+          const user = options.find((u) => u.id === id);
+          setPicked(user ?? null);
+          if (clearOnPick) setSearch('');
+          onChange(id, user);
         }}
+        selectionBehavior={clearOnPick ? 'clear' : 'replace'}
         openOnClick
         invalid={!!error}
       >

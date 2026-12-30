@@ -321,6 +321,7 @@
     "purchaseCount_one": "{{count}} item",
     "purchaseCount_other": "{{count}} items",
     "purchaseMine": "{{count}} in your batches",
+    "ordersToBuyLink": "Vendor orders for me to buy",
     "draftOrdersLink": "Draft vendor orders",
     "problemsLink": "Delivery problems to resolve",
     "linesToCloseLink": "Lines that arrived short",

@@ -8,7 +8,8 @@ import { paths } from '../paths';
 
 /**
  * The Purchasing section: batches, the queue (purchasers), vendor orders and receiving (those who may see it) as
- * URL-routed tabs. Members who are not purchasers get only the vendor orders holding their lines.
+ * URL-routed tabs. Those without a role that reads every order (purchaser, receiver, system admin) get only the vendor
+ * orders holding their team's lines and those they are a buyer of.
  */
 export function PurchasingLayout() {
   const { t } = useTranslation(['purchasing', 'receiving']);

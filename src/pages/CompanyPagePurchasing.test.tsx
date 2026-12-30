@@ -17,7 +17,7 @@ const vendor = (over = {}) => ({
   id: 'v1', version: 2, name: 'Acme', aliases: [], defaultCurrency: 'USD', website: '', notes: 'Pay by card', active: true, partbookCompanyId: 'c1', createdAt: at, updatedAt: at, ...over,
 });
 const order = (number: number, over = {}) => ({
-  id: `o${number}`, number, vendorId: 'v1', vendorName: 'Acme', currency: 'TWD', status: 'placed', owners: [], externalOrderNo: '', placedAt: null, expectedDeliveryDate: '',
+  id: `o${number}`, number, vendorId: 'v1', vendorName: 'Acme', currency: 'TWD', status: 'placed', owners: [], buyers: [], externalOrderNo: '', placedAt: null, expectedDeliveryDate: '',
   lineCount: 3, teamIds: ['t1'], netBase: '1234', provisional: false, incomplete: [], receivingState: 'none', accountingState: 'final', completed: false, restricted: false,
   createdAt: at, version: 1, ...over,
 });
