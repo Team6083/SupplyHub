@@ -1,9 +1,12 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
 import { apiError, meAnswer, noAccessAnswer, renderWithApi } from '../test/fakeApi';
 import { CompanyPage } from './CompanyPage';
+
+// The no-access page offers to sign out.
+vi.mock('../auth/AuthGate', () => ({ useSession: () => ({ logout: () => undefined }) }));
 
 beforeAll(() => i18n.changeLanguage('en'));
 
