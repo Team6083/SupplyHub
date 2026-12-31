@@ -72,7 +72,7 @@ export function fakeApi(routes: Routes) {
   });
   const auth = {
     getToken: () => 'token',
-    renew: async () => undefined,
+    renew: async () => ({ status: 'refused' as const }),
     onAuthFailure: () => undefined,
     fetchImpl: fetchImpl as unknown as typeof fetch,
   };

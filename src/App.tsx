@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { RouterProvider } from 'react-router';
 import { ApiContext, type ApiClients } from './api/context';
 import { createPartbookClient } from './api/partbook/client';
@@ -24,7 +24,12 @@ export function App() {
   const session = useMemo(() => createSession(manager), [manager]);
   const queryClient = useMemo(() => createQueryClient(), []);
   const apis = useMemo<ApiClients>(() => {
-    const auth = { getToken: session.getToken, renew: session.renew, onAuthFailure: session.onAuthFailure };
+    const auth = {
+      getToken: session.getToken,
+      renew: session.renew,
+      onRenewUnreachable: session.retryRenewal,
+      onAuthFailure: session.onAuthFailure,
+    };
     const { partbook, procurementHub, scantally } = config.apis;
     return {
       partbook: createPartbookClient(partbook.baseUrl, auth),
@@ -32,6 +37,11 @@ export function App() {
       scantally: scantally && createScantallyClient(scantally.baseUrl, auth),
     };
   }, [config, session]);
+  // Requests refused while the identity provider could not be reached have failed: ask again once it answered.
+  useEffect(
+    () => session.onRecovered(() => void queryClient.refetchQueries({ type: 'active', predicate: (q) => q.state.status === 'error' })),
+    [session, queryClient],
+  );
   return (
     <QueryClientProvider client={queryClient}>
       <ApiContext.Provider value={apis}>

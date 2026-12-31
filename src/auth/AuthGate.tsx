@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Re
 import { useTranslation } from 'react-i18next';
 import { AuthProvider, useAuth } from 'react-oidc-context';
 import { withBase } from '../config';
-import { isCallbackPath, returnToFromState } from './oidc';
+import { isCallbackPath, isDefinitiveRenewError, returnToFromState } from './oidc';
 import { signOut } from './signOut';
 import type { Session } from './session';
 
@@ -44,16 +44,37 @@ function AuthGate({ session, children }: { session: Session; children: ReactNode
     });
   }, [session]);
 
-  // A failed background renew means the refresh token is gone: sign in again.
-  useEffect(() => auth.events.addSilentRenewError(() => startSignin()), [auth.events, startSignin]);
+  // A refused background renewal means the session is over: sign in again. One that could not reach the identity
+  // provider is retried while the page stays as it is (isAuthenticated stays true, so the children stay mounted).
+  useEffect(
+    () =>
+      auth.events.addSilentRenewError((e) => {
+        if (isDefinitiveRenewError(e)) startSignin();
+        else session.retryRenewal();
+      }),
+    [auth.events, session, startSignin],
+  );
+
+  useEffect(() => {
+    const unsubscribe = [
+      session.onRetryRefused(startSignin),
+      auth.events.addUserLoaded(session.renewalSucceeded),
+      auth.events.addUserUnloaded(session.stopRetrying),
+    ];
+    return () => {
+      unsubscribe.forEach((u) => u());
+      session.stopRetrying();
+    };
+  }, [auth.events, session, startSignin]);
 
   const needsSignin = !auth.isLoading && !auth.isAuthenticated && !auth.activeNavigator && !auth.error;
   useEffect(() => {
     if (!needsSignin) return;
     // After a reload the stored access token may have expired: the refresh token renews it without a redirect. A
     // successful renewal loads the user, which opens the gate. StrictMode's second run shares the one renewal.
-    void session.renew().then((token) => {
-      if (token === undefined) startSignin();
+    void session.renew().then(({ status }) => {
+      if (status === 'refused') startSignin();
+      else if (status === 'unreachable') session.retryRenewal(); // the sign-in status page stays meanwhile
     });
   }, [needsSignin, session, startSignin]);
 

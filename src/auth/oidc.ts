@@ -1,4 +1,4 @@
-import { UserManager, WebStorageStateStore, type SigninSilentArgs, type User } from 'oidc-client-ts';
+import { ErrorResponse, UserManager, WebStorageStateStore, type SigninSilentArgs, type User } from 'oidc-client-ts';
 import { BASE_PATH, withBase, type AppConfig } from '../config';
 import { TabStorage } from './tabStorage';
 
@@ -17,7 +17,8 @@ export const CALLBACK_PATH = '/auth/callback';
  *   does not go through the IdP. The state store keeps the library default (localStorage): it only
  *   holds the PKCE verifier and SigninState across the redirect, never tokens.
  * - automaticSilentRenew renews with the refresh token only (RefreshOnlyUserManager); a failed
- *   renew surfaces as silentRenewError and the app falls back to signinRedirect.
+ *   renew surfaces as silentRenewError. The app signs in again only when the failure is definitive
+ *   (isDefinitiveRenewError), otherwise it stays on the page and retries.
  */
 export function createUserManager(config: AppConfig, origin = window.location.origin, base = BASE_PATH): UserManager {
   return new RefreshOnlyUserManager({
@@ -47,13 +48,41 @@ export function userManagerFor(config: AppConfig): UserManager {
 /**
  * oidc-client-ts falls back to a hidden iframe (prompt=none) when the user has no refresh token.
  * The app renews with the refresh token only, so that fallback is refused here.
+ *
+ * Renewals are single-flight: the library's automatic renewal and the app's own share one request, because a second
+ * one would spend the same single-use refresh token and be refused (likely right after the computer wakes up).
  */
 export class RefreshOnlyUserManager extends UserManager {
-  override async signinSilent(args?: SigninSilentArgs): Promise<User | null> {
+  private silentRenewal: Promise<User | null> | null = null;
+
+  override signinSilent(args?: SigninSilentArgs): Promise<User | null> {
+    this.silentRenewal ??= this.refresh(args).finally(() => {
+      this.silentRenewal = null;
+    });
+    return this.silentRenewal;
+  }
+
+  private async refresh(args?: SigninSilentArgs): Promise<User | null> {
     const user = await this.getUser();
-    if (!user?.refresh_token) throw new Error('No refresh token: iframe-based silent renew is disabled');
+    if (!user?.refresh_token) throw new NoRefreshTokenError('No refresh token: iframe-based silent renew is disabled');
     return super.signinSilent(args);
   }
+}
+
+export class NoRefreshTokenError extends Error {}
+
+/** OAuth error codes that say the identity provider is having trouble, not that it refused the refresh token. */
+const TRANSIENT_OAUTH_ERRORS = new Set(['server_error', 'temporarily_unavailable', 'unknown_error']);
+
+/**
+ * Whether a failed renewal means only a new sign-in can help: there is no refresh token, or the token endpoint
+ * answered with an OAuth error (invalid_grant, ...). Anything else (no network, a timeout, a 5xx, a proxy's error
+ * page) may pass, so the renewal is worth retrying; redirecting then would lose the page, maybe to a browser's
+ * offline page.
+ */
+export function isDefinitiveRenewError(error: unknown): boolean {
+  if (error instanceof NoRefreshTokenError) return true;
+  return error instanceof ErrorResponse && !TRANSIENT_OAUTH_ERRORS.has(error.error ?? '');
 }
 
 /** The current browser location (path, query, hash), used as the post-login return target. */

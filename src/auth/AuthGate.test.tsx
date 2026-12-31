@@ -1,5 +1,5 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
-import { OidcClient, User, type UserManager } from 'oidc-client-ts';
+import { ErrorResponse, OidcClient, User, type UserManager } from 'oidc-client-ts';
 import { StrictMode } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -53,6 +53,13 @@ function mount(signinRedirect: () => Promise<void>, manager: UserManager = newMa
   return { redirect };
 }
 
+const renewed = async () => ({
+  access_token: 'a2', refresh_token: 'r2', token_type: 'Bearer', expires_at: Math.floor(Date.now() / 1000) + 300,
+}) as Awaited<ReturnType<OidcClient['useRefreshToken']>>;
+const invalidGrant = () => new ErrorResponse({ error: 'invalid_grant' });
+/** Lets the promises of a renewal settle (memory storage, mocked token request). */
+const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+
 describe('AppAuthProvider', () => {
   it('starts sign-in with the current route when there is no user', async () => {
     window.history.replaceState(null, '', '/parts/7?tab=review');
@@ -73,22 +80,66 @@ describe('AppAuthProvider', () => {
   });
 
   it('renews an expired stored user with its refresh token instead of redirecting', async () => {
-    const refresh = vi.spyOn(OidcClient.prototype, 'useRefreshToken').mockImplementation(async () => ({
-      access_token: 'a2', refresh_token: 'r2', token_type: 'Bearer', expires_at: Math.floor(Date.now() / 1000) + 300,
-    }) as Awaited<ReturnType<OidcClient['useRefreshToken']>>);
+    const refresh = vi.spyOn(OidcClient.prototype, 'useRefreshToken').mockImplementation(renewed);
     const { redirect } = mount(async () => undefined, await storedUser(-10));
     expect(await screen.findByText('secret app')).toBeTruthy();
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(redirect).not.toHaveBeenCalled();
   });
 
-  it('redirects exactly once when that renewal fails', async () => {
-    const refresh = vi.spyOn(OidcClient.prototype, 'useRefreshToken').mockRejectedValue(new Error('invalid_grant'));
+  it('redirects exactly once when that renewal is refused', async () => {
+    const refresh = vi.spyOn(OidcClient.prototype, 'useRefreshToken').mockRejectedValue(invalidGrant());
     const { redirect } = mount(async () => undefined, await storedUser(-10));
     await act(async () => {});
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(redirect).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('secret app')).toBeNull();
+  });
+
+  it('keeps the children mounted and does not redirect when a background renewal cannot reach the provider', async () => {
+    const manager = await storedUser(300);
+    const { redirect } = mount(async () => undefined, manager);
+    const child = await screen.findByText('secret app');
+    await act(() => manager.events._raiseSilentRenewError(new TypeError('Failed to fetch')));
+    expect(redirect).not.toHaveBeenCalled();
+    expect(screen.getByText('secret app')).toBe(child);
+  });
+
+  it('redirects exactly once when a background renewal is refused', async () => {
+    const manager = await storedUser(300);
+    const { redirect } = mount(async () => undefined, manager);
+    await screen.findByText('secret app');
+    await act(() => manager.events._raiseSilentRenewError(invalidGrant()));
+    await act(() => manager.events._raiseSilentRenewError(invalidGrant()));
+    expect(redirect).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits on the status page after a reload without network, and recovers when back online', async () => {
+    const refresh = vi.spyOn(OidcClient.prototype, 'useRefreshToken')
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockImplementation(renewed);
+    const { redirect } = mount(async () => undefined, await storedUser(-10));
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    await settle();
+    expect(screen.getByText('Signing you in…')).toBeTruthy();
+    act(() => void window.dispatchEvent(new Event('online')));
+    expect(await screen.findByText('secret app')).toBeTruthy();
+    expect(refresh).toHaveBeenCalledTimes(2);
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it('redirects once when the retry reaches the provider and is refused', async () => {
+    const refresh = vi.spyOn(OidcClient.prototype, 'useRefreshToken')
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockRejectedValue(invalidGrant());
+    const { redirect } = mount(async () => undefined, await storedUser(-10));
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    await settle();
+    expect(redirect).not.toHaveBeenCalled();
+    act(() => void window.dispatchEvent(new Event('online')));
+    await vi.waitFor(() => expect(redirect).toHaveBeenCalledTimes(1));
+    await settle();
+    expect(redirect).toHaveBeenCalledTimes(1);
   });
 
   it('shows the sign-in error page when the identity provider is unreachable', async () => {

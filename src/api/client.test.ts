@@ -1,6 +1,6 @@
 import { ApiError } from '@team6083/ui';
 import { describe, expect, it, vi } from 'vitest';
-import { createApiClient, sendJson } from './client';
+import { createApiClient, sendJson, type RenewResult } from './client';
 import { createPartbookClient } from './partbook/client';
 import { createProcurementHubClient } from './procurementHub/client';
 import { getGetMeQueryKey, getListCompaniesQueryKey, getListPartsQueryKey, listCompanies, updateCompany } from './partbook/generated/endpoints';
@@ -16,10 +16,11 @@ function setup(responses: Response[]) {
     return r;
   });
   const onAuthFailure = vi.fn();
-  const renew = vi.fn(async () => 'new-token' as string | undefined);
-  const auth = { getToken: () => 'old-token', renew, onAuthFailure, fetchImpl: fetchImpl as unknown as typeof fetch };
+  const onRenewUnreachable = vi.fn();
+  const renew = vi.fn(async (): Promise<RenewResult> => ({ status: 'renewed', token: 'new-token' }));
+  const auth = { getToken: () => 'old-token', renew, onAuthFailure, onRenewUnreachable, fetchImpl: fetchImpl as unknown as typeof fetch };
   const client = createPartbookClient('https://partbook.example.org', auth); // also the client the generated code sends through
-  return { client, fetchImpl, renew, onAuthFailure };
+  return { client, fetchImpl, renew, onAuthFailure, onRenewUnreachable };
 }
 const headersOf = (fetchImpl: ReturnType<typeof setup>['fetchImpl'], n = 0) => fetchImpl.mock.calls[n]![1]!.headers as Record<string, string>;
 
@@ -61,9 +62,18 @@ describe('api client', () => {
     expect(onAuthFailure).toHaveBeenCalledTimes(1);
   });
 
-  it('signs in again when renewal fails', async () => {
+  it('only fails the request when the renewal could not reach the identity provider', async () => {
+    const { client, renew, onAuthFailure, onRenewUnreachable, fetchImpl } = setup([unauthenticated()]);
+    renew.mockResolvedValueOnce({ status: 'unreachable' });
+    await expect(sendJson(client, '/x', {})).rejects.toMatchObject({ status: 401 });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(onAuthFailure).not.toHaveBeenCalled();
+    expect(onRenewUnreachable).toHaveBeenCalledTimes(1);
+  });
+
+  it('signs in again when renewal is refused', async () => {
     const { client, renew, onAuthFailure, fetchImpl } = setup([unauthenticated()]);
-    renew.mockResolvedValueOnce(undefined);
+    renew.mockResolvedValueOnce({ status: 'refused' });
     await expect(sendJson(client, '/x', {})).rejects.toBeInstanceOf(ApiError);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect(onAuthFailure).toHaveBeenCalledTimes(1);
@@ -78,7 +88,7 @@ describe('api client', () => {
   it('does not share state between clients: each has its own base URL over the shared auth', async () => {
     const a = vi.fn(async (_u: RequestInfo | URL) => json(200, {}));
     const b = vi.fn(async (_u: RequestInfo | URL) => json(200, {}));
-    const auth = { getToken: () => 't', renew: async () => undefined, onAuthFailure: vi.fn() };
+    const auth = { getToken: () => 't', renew: async (): Promise<RenewResult> => ({ status: 'refused' }), onAuthFailure: vi.fn() };
     const ca = createApiClient({ ...auth, baseUrl: 'https://a.example.org', fetchImpl: a as unknown as typeof fetch });
     const cb = createApiClient({ ...auth, baseUrl: 'https://b.example.org', fetchImpl: b as unknown as typeof fetch });
     await sendJson(ca, '/x', {});
@@ -89,24 +99,24 @@ describe('api client', () => {
 });
 
 describe('a 401 from the optional purchasing backend', () => {
-  function hub(responses: Response[], renewed: string | undefined) {
+  function hub(responses: Response[], renewal: RenewResult) {
     const onAuthFailure = vi.fn();
     const fetchImpl = vi.fn(async () => responses.shift()!);
     const client = createProcurementHubClient('https://hub.example.org', {
-      getToken: () => 'old-token', renew: async () => renewed, onAuthFailure, fetchImpl: fetchImpl as unknown as typeof fetch,
+      getToken: () => 'old-token', renew: async () => renewal, onAuthFailure, fetchImpl: fetchImpl as unknown as typeof fetch,
     });
     return { client, onAuthFailure, fetchImpl };
   }
 
   it('only fails the request when a renewed token is still refused', async () => {
-    const { client, onAuthFailure, fetchImpl } = hub([unauthenticated(), unauthenticated()], 'new-token');
+    const { client, onAuthFailure, fetchImpl } = hub([unauthenticated(), unauthenticated()], { status: 'renewed', token: 'new-token' });
     await expect(sendJson(client, '/me', {})).rejects.toMatchObject({ status: 401 });
     expect(fetchImpl).toHaveBeenCalledTimes(2);
     expect(onAuthFailure).not.toHaveBeenCalled();
   });
 
-  it('signs in again when renewal fails', async () => {
-    const { client, onAuthFailure } = hub([unauthenticated()], undefined);
+  it('signs in again when renewal is refused', async () => {
+    const { client, onAuthFailure } = hub([unauthenticated()], { status: 'refused' });
     await expect(sendJson(client, '/me', {})).rejects.toMatchObject({ status: 401 });
     expect(onAuthFailure).toHaveBeenCalledTimes(1);
   });

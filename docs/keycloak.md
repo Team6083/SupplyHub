@@ -78,7 +78,7 @@ ScanTally must use the same realm (`OIDC_ISSUER`). The role lets its holder read
 
 ## 4. Token lifetimes
 
-- **Access token lifespan: 5 minutes.** The SPA renews in the background with the refresh token (no iframe), also after a reload that finds the access token expired; when renewal fails it signs in again once, never in a loop.
+- **Access token lifespan: 5 minutes.** The SPA renews in the background with the refresh token (no iframe), also after a reload that finds the access token expired. When Keycloak refuses the renewal (an OAuth error such as `invalid_grant`) or there is no refresh token, it signs in again once, never in a loop. When the renewal fails for a passing reason (no network, for example right after the computer wakes up, a timeout, a 5xx or a proxy's error page, `server_error`, `temporarily_unavailable` or `unknown_error`), it does not redirect: the page stays as it is, and it retries when the browser is back online and at growing intervals (5 to 60 seconds).
 - **Refresh token rotation on** (*Revoke Refresh Token* on, *Refresh Token Max Reuse* = 0).
 - No `offline_access`.
 - Idle time is governed by the realm's **SSO Session Idle** and **SSO Session Max**.

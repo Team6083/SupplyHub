@@ -24,7 +24,7 @@ describe('backend builds', () => {
   it('is fed by the client for every response, errors included', async () => {
     const seen = vi.fn();
     const f = vi.fn(async () => new Response('{"error":{"code":"x","message":"m"}}', { status: 500, headers: { 'X-App-Commit': 'zzz' } }));
-    const c = createApiClient({ baseUrl: 'https://a.example.org', getToken: () => 't', renew: async () => undefined, onAuthFailure: vi.fn(), fetchImpl: f as unknown as typeof fetch, onResponse: seen });
+    const c = createApiClient({ baseUrl: 'https://a.example.org', getToken: () => 't', renew: async () => ({ status: 'refused' }), onAuthFailure: vi.fn(), fetchImpl: f as unknown as typeof fetch, onResponse: seen });
     await sendJson(c, '/x', {}).catch(() => undefined);
     expect(seen).toHaveBeenCalledTimes(1);
   });

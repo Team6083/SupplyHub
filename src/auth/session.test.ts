@@ -1,6 +1,6 @@
-import type { User } from 'oidc-client-ts';
-import { describe, expect, it, vi } from 'vitest';
-import { createSession, REDIRECT_AT_KEY, REDIRECT_COOLDOWN_MS } from './session';
+import { ErrorResponse, type User } from 'oidc-client-ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createSession, REDIRECT_AT_KEY, REDIRECT_COOLDOWN_MS, RETRY_FIRST_MS } from './session';
 
 function memoryStorage() {
   const m = new Map<string, string>();
@@ -28,20 +28,22 @@ describe('session', () => {
   it('renews once for concurrent callers', async () => {
     const { manager, session } = setup();
     const [a, b] = await Promise.all([session.renew(), session.renew()]);
-    expect([a, b]).toEqual(['a2', 'a2']);
+    expect([a, b]).toEqual([{ status: 'renewed', token: 'a2' }, { status: 'renewed', token: 'a2' }]);
     expect(manager.signinSilent).toHaveBeenCalledTimes(1);
   });
 
   it('renews only with a refresh token (never an iframe)', async () => {
     const { manager, session } = setup({ access_token: 'a1' });
-    expect(await session.renew()).toBeUndefined();
+    expect(await session.renew()).toEqual({ status: 'refused' });
     expect(manager.signinSilent).not.toHaveBeenCalled();
   });
 
-  it('reports a failed renew as undefined', async () => {
+  it('tells a refused renewal from one that could not reach the identity provider', async () => {
     const { manager, session } = setup();
-    manager.signinSilent.mockRejectedValueOnce(new Error('invalid_grant'));
-    expect(await session.renew()).toBeUndefined();
+    manager.signinSilent.mockRejectedValueOnce(new ErrorResponse({ error: 'invalid_grant' }));
+    expect(await session.renew()).toEqual({ status: 'refused' });
+    manager.signinSilent.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    expect(await session.renew()).toEqual({ status: 'unreachable' });
   });
 
   it('signs in again with the current route in state', async () => {
@@ -70,5 +72,58 @@ describe('session', () => {
     advance(REDIRECT_COOLDOWN_MS + 1);
     await session.onAuthFailure();
     expect(manager.signinRedirect).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('renewal retries', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function offline() {
+    vi.useFakeTimers();
+    const { manager, session } = setup();
+    manager.signinSilent.mockRejectedValue(new TypeError('Failed to fetch'));
+    const recovered = vi.fn();
+    const refused = vi.fn();
+    session.onRecovered(recovered);
+    session.onRetryRefused(refused);
+    session.retryRenewal();
+    session.retryRenewal(); // one loop only
+    return { manager, session, recovered, refused };
+  }
+
+  it('retries with backoff until the renewal succeeds, then stops', async () => {
+    const { manager, recovered, refused } = offline();
+    await vi.advanceTimersByTimeAsync(RETRY_FIRST_MS);
+    expect(manager.signinSilent).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(RETRY_FIRST_MS);
+    expect(manager.signinSilent).toHaveBeenCalledTimes(1);
+    manager.signinSilent.mockResolvedValue({ access_token: 'a2' } as User);
+    await vi.advanceTimersByTimeAsync(RETRY_FIRST_MS);
+    expect(manager.signinSilent).toHaveBeenCalledTimes(2);
+    expect(recovered).toHaveBeenCalledTimes(1);
+    expect(refused).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(10 * RETRY_FIRST_MS);
+    expect(manager.signinSilent).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries at once when back online, and reports a refusal once', async () => {
+    const { manager, recovered, refused } = offline();
+    manager.signinSilent.mockRejectedValue(new ErrorResponse({ error: 'invalid_grant' }));
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(10 * RETRY_FIRST_MS);
+    expect(manager.signinSilent).toHaveBeenCalledTimes(1);
+    expect(refused).toHaveBeenCalledTimes(1);
+    expect(recovered).not.toHaveBeenCalled();
+  });
+
+  it('can be stopped', async () => {
+    const { manager, session } = offline();
+    session.stopRetrying();
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(10 * RETRY_FIRST_MS);
+    expect(manager.signinSilent).not.toHaveBeenCalled();
   });
 });

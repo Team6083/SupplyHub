@@ -8,7 +8,7 @@ import { setScantallyClient } from './mutator';
  * that survives the renewal never starts a new sign-in: the request just fails and the feature shows the error.
  */
 export function createScantallyClient(baseUrl: string, auth: SharedAuth & { fetchImpl?: typeof fetch }) {
-  const client = createApiClient({ ...auth, onAuthFailure: () => undefined, baseUrl, onResponse: (res) => recordBuild('scantally', res) });
+  const client = createApiClient({ ...auth, onAuthFailure: () => undefined, onRenewUnreachable: undefined, baseUrl, onResponse: (res) => recordBuild('scantally', res) });
   setScantallyClient(client);
   return client;
 }

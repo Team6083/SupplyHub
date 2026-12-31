@@ -1,7 +1,10 @@
-import { OidcClient, User } from 'oidc-client-ts';
-import { describe, expect, it } from 'vitest';
+import { ErrorResponse, ErrorTimeout, OidcClient, User } from 'oidc-client-ts';
+import { describe, expect, it, vi } from 'vitest';
 import type { AppConfig } from '../config';
-import { createUserManager, currentRoute, isCallbackPath, returnToFromState, safeReturnTo, userManagerFor } from './oidc';
+import {
+  createUserManager, currentRoute, isCallbackPath, isDefinitiveRenewError, NoRefreshTokenError, returnToFromState, safeReturnTo,
+  userManagerFor,
+} from './oidc';
 import { TabStorage } from './tabStorage';
 
 const config: AppConfig = {
@@ -53,6 +56,39 @@ describe('silent renew', () => {
     await manager.storeUser(new User({ access_token: 'a', token_type: 'Bearer', profile: { sub: 's', iss: 'i', aud: 'c', exp: 0, iat: 0 } }));
     await expect(manager.signinSilent()).rejects.toThrow(/refresh token/);
     expect(document.querySelector('iframe')).toBeNull();
+  });
+
+  it('shares one request between concurrent renewals, so the refresh token is spent once', async () => {
+    const manager = createUserManager(config, 'https://app.example.org', '/');
+    await manager.storeUser(new User({
+      access_token: 'a1', refresh_token: 'r1', token_type: 'Bearer', profile: { sub: 's', iss: 'i', aud: 'c', exp: 0, iat: 0 },
+    }));
+    const refresh = vi.spyOn(OidcClient.prototype, 'useRefreshToken').mockImplementation(async () => ({
+      access_token: 'a2', refresh_token: 'r2', token_type: 'Bearer',
+    }) as Awaited<ReturnType<OidcClient['useRefreshToken']>>);
+    const [a, b] = await Promise.all([manager.signinSilent(), manager.signinSilent()]);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(a).toBe(b);
+    await manager.signinSilent();
+    expect(refresh).toHaveBeenCalledTimes(2);
+    refresh.mockRestore();
+  });
+});
+
+describe('isDefinitiveRenewError', () => {
+  it.each<[string, unknown, boolean]>([
+    ['no refresh token', new NoRefreshTokenError('x'), true],
+    ['invalid_grant', new ErrorResponse({ error: 'invalid_grant' }), true],
+    ['invalid_client', new ErrorResponse({ error: 'invalid_client' }), true],
+    ['server_error', new ErrorResponse({ error: 'server_error' }), false],
+    ['temporarily_unavailable', new ErrorResponse({ error: 'temporarily_unavailable' }), false],
+    ['unknown_error', new ErrorResponse({ error: 'unknown_error' }), false],
+    ['no network', new TypeError('Failed to fetch'), false],
+    ['a timeout', new ErrorTimeout('Network timed out'), false],
+    ['a 5xx without an OAuth error', new Error('Bad Gateway (502)'), false],
+    ["a proxy's page", new Error('Invalid response Content-Type: text/html'), false],
+  ])('%s', (_name, error, definitive) => {
+    expect(isDefinitiveRenewError(error)).toBe(definitive);
   });
 });
 

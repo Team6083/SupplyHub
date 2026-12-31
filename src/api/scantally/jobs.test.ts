@@ -1,12 +1,13 @@
 import { ApiError } from '@team6083/ui';
 import { describe, expect, it, vi } from 'vitest';
+import type { RenewResult } from '../client';
 import { createScantallyClient } from './client';
 import { getJobs } from './generated/endpoints';
 import { fetchClosedJobs } from './jobs';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-function setup(answer: (url: URL) => Response, renewed?: string) {
+function setup(answer: (url: URL) => Response, renewal: RenewResult = { status: 'refused' }) {
   const urls: URL[] = [];
   const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
     const url = new URL(String(input));
@@ -14,9 +15,10 @@ function setup(answer: (url: URL) => Response, renewed?: string) {
     return answer(url);
   });
   const onAuthFailure = vi.fn();
-  const renew = vi.fn(async () => renewed);
-  createScantallyClient('https://scan.example.org', { getToken: () => 'token', renew, onAuthFailure, fetchImpl: fetchImpl as unknown as typeof fetch });
-  return { urls, renew, onAuthFailure, fetchImpl };
+  const renew = vi.fn(async () => renewal);
+  const onRenewUnreachable = vi.fn();
+  createScantallyClient('https://scan.example.org', { getToken: () => 'token', renew, onAuthFailure, onRenewUnreachable, fetchImpl: fetchImpl as unknown as typeof fetch });
+  return { urls, renew, onAuthFailure, onRenewUnreachable, fetchImpl };
 }
 
 describe('fetchClosedJobs', () => {
@@ -50,12 +52,13 @@ describe('fetchClosedJobs', () => {
 describe('a refused token', () => {
   const refused = () => json(401, { error: { code: 'unauthenticated', message: 'x' } });
 
-  it.each([undefined, 'new-token'])('is renewed once (renewal gives %s), then fails without starting a sign-in', async (renewed) => {
-    const { renew, onAuthFailure } = setup(refused, renewed);
+  it.each<RenewResult>([{ status: 'refused' }, { status: 'unreachable' }, { status: 'renewed', token: 'new-token' }])('is renewed once (renewal: $status), then fails without starting a sign-in', async (renewal) => {
+    const { renew, onAuthFailure, onRenewUnreachable } = setup(refused, renewal);
     const err = await getJobs({ limit: '1' }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect(err).toMatchObject({ status: 401 });
     expect(renew).toHaveBeenCalledTimes(1);
     expect(onAuthFailure).not.toHaveBeenCalled();
+    expect(onRenewUnreachable).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,6 @@
 import type { User, UserManager } from 'oidc-client-ts';
-import { currentRoute, type SigninState } from './oidc';
+import type { RenewResult } from '../api/client';
+import { currentRoute, isDefinitiveRenewError, type SigninState } from './oidc';
 
 /**
  * A 401 that survives one renew + retry starts a new sign-in. If the API keeps rejecting fresh
@@ -8,6 +9,10 @@ import { currentRoute, type SigninState } from './oidc';
  */
 export const REDIRECT_COOLDOWN_MS = 60_000;
 export const REDIRECT_AT_KEY = 'sh.authRedirectAt';
+
+/** Delay before the first retry of a renewal that could not reach the identity provider; it doubles up to the maximum. */
+export const RETRY_FIRST_MS = 5_000;
+export const RETRY_MAX_MS = 60_000;
 
 type Manager = Pick<UserManager, 'getUser' | 'signinSilent' | 'signinRedirect'>;
 
@@ -22,13 +27,89 @@ export function createSession(manager: Manager, deps: SessionDeps = {}) {
   const now = deps.now ?? Date.now;
   const location = deps.location ?? (() => currentRoute());
   const storage = deps.storage === undefined ? safeSessionStorage() : deps.storage;
-  let renewing: Promise<string | undefined> | null = null;
+  let renewing: Promise<RenewResult> | null = null;
+  let stopLoop: (() => void) | null = null;
   let rejected = false;
   const listeners = new Set<() => void>();
+  const recoveredListeners = new Set<() => void>();
+  const refusedListeners = new Set<() => void>();
 
   function signinRedirect(returnTo = location()): Promise<void> {
     const state: SigninState = { returnTo };
     return manager.signinRedirect({ state });
+  }
+
+  /** One refresh-token renewal shared by every concurrent caller; never rejects. */
+  function renew(): Promise<RenewResult> {
+    renewing ??= (async (): Promise<RenewResult> => {
+      const user: User | null = await manager.getUser();
+      if (!user?.refresh_token) return { status: 'refused' }; // never fall back to an iframe
+      const token = (await manager.signinSilent())?.access_token;
+      return token ? { status: 'renewed', token } : { status: 'refused' };
+    })()
+      .catch((e: unknown): RenewResult => ({ status: isDefinitiveRenewError(e) ? 'refused' : 'unreachable' }))
+      .finally(() => {
+        renewing = null;
+      });
+    return renewing;
+  }
+
+  /**
+   * Renews again on the `online` event and at growing intervals, until that succeeds or is refused. Call it after an
+   * 'unreachable' renewal; while a loop runs, further calls do nothing.
+   */
+  function retryRenewal(): void {
+    if (stopLoop) return;
+    let delay = RETRY_FIRST_MS;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const schedule = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        delay = Math.min(delay * 2, RETRY_MAX_MS);
+        void attempt();
+      }, delay);
+    };
+    const attempt = async () => {
+      clearTimeout(timer);
+      const { status } = await renew();
+      if (stopLoop !== stop) return; // stopped meanwhile
+      if (status === 'unreachable') schedule();
+      else if (status === 'renewed') renewalSucceeded();
+      else {
+        stop();
+        refusedListeners.forEach((l) => l());
+      }
+    };
+    const onOnline = () => {
+      delay = RETRY_FIRST_MS;
+      void attempt();
+    };
+    const stop = () => {
+      clearTimeout(timer);
+      window.removeEventListener('online', onOnline);
+      stopLoop = null;
+    };
+    stopLoop = stop;
+    window.addEventListener('online', onOnline);
+    schedule();
+  }
+
+  function stopRetrying(): void {
+    stopLoop?.();
+  }
+
+  /** Also called when the library's own renewal succeeds: the loop has nothing left to do. */
+  function renewalSucceeded(): void {
+    if (!stopLoop) return;
+    stopLoop();
+    recoveredListeners.forEach((l) => l());
+  }
+
+  function listen(set: Set<() => void>, listener: () => void): () => void {
+    set.add(listener);
+    return () => {
+      set.delete(listener);
+    };
   }
 
   return {
@@ -37,19 +118,14 @@ export function createSession(manager: Manager, deps: SessionDeps = {}) {
       return (await manager.getUser())?.access_token;
     },
 
-    /** One refresh-token renewal shared by every concurrent caller; undefined on failure. */
-    renew(): Promise<string | undefined> {
-      renewing ??= (async () => {
-        const user: User | null = await manager.getUser();
-        if (!user?.refresh_token) return undefined; // never fall back to an iframe
-        return (await manager.signinSilent())?.access_token ?? undefined;
-      })()
-        .catch(() => undefined)
-        .finally(() => {
-          renewing = null;
-        });
-      return renewing;
-    },
+    renew,
+    retryRenewal,
+    stopRetrying,
+    renewalSucceeded,
+    /** A renewal succeeded after the retry loop had started. */
+    onRecovered: (listener: () => void) => listen(recoveredListeners, listener),
+    /** The retry loop reached the identity provider and was refused: only a new sign-in can help. */
+    onRetryRefused: (listener: () => void) => listen(refusedListeners, listener),
 
     signinRedirect,
 
