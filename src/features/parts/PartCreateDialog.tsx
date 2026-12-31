@@ -32,6 +32,8 @@ const SUPPLIER_INPUT = { sku: 'sku', productUrl: 'url', gtin: 'gtin' } as const;
 interface Props {
   /** The template part to make a variant of; its category is kept. */
   templatePart?: Part | null;
+  /** A refetch of the template part failed; the dialog goes on with the one it has. */
+  templateError?: unknown;
   onClose: () => void;
   /** Called with the new part. */
   onCreated: (part: Part) => void;
@@ -43,7 +45,7 @@ interface Props {
  *
  * With a product lookup it can also create a supplier part, in a second request once the part is there.
  */
-export function PartCreateDialog({ templatePart, onClose, onCreated }: Props) {
+export function PartCreateDialog({ templatePart, templateError, onClose, onCreated }: Props) {
   const { t } = useTranslation('parts');
   // The part, once it exists while its supplier part does not yet.
   const [created, setCreated] = useState<Part | null>(null);
@@ -60,19 +62,19 @@ export function PartCreateDialog({ templatePart, onClose, onCreated }: Props) {
   };
   return (
     <AppDialog open onClose={close} title={templatePart ? t('newVariantOf', { name: templatePart.name }) : t('newPart')} size="lg">
-      <PartCreateForm templatePart={templatePart} created={created} onPartCreated={setCreated} onSaving={setSaving} onDone={done} />
+      <PartCreateForm templatePart={templatePart} templateError={templateError} created={created} onPartCreated={setCreated} onSaving={setSaving} onDone={done} />
     </AppDialog>
   );
 }
 
-interface FormProps extends Pick<Props, 'templatePart'> {
+interface FormProps extends Pick<Props, 'templatePart' | 'templateError'> {
   created: Part | null;
   onPartCreated: (part: Part) => void;
   onSaving: (saving: boolean) => void;
   onDone: (part: Part) => void;
 }
 
-function PartCreateForm({ templatePart, created, onPartCreated, onSaving, onDone }: FormProps) {
+function PartCreateForm({ templatePart, templateError, created, onPartCreated, onSaving, onDone }: FormProps) {
   const { t } = useTranslation('parts');
   const create = useCreatePart();
   const link = useCreateSupplierPartOf();
@@ -212,6 +214,7 @@ function PartCreateForm({ templatePart, created, onPartCreated, onSaving, onDone
     <form onSubmit={(e) => void submit(e)} noValidate>
       <Dialog.Body>
         <Stack gap="3">
+          <ErrorAlert error={templateError} />
           {canLookUp && (
             <PartStoreLookup disabled={!!created} filled={nameFill.has('store') || supplierFill.has('store')} onFound={onFound}>
               {/* Its fields are at the end, out of sight: what else will be created is said here. */}

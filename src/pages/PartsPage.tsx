@@ -44,7 +44,7 @@ import {
 import { useCategories, useCategoryTemplates } from '../features/catalog/reference';
 
 /** The part search (/parts): every filter, the sort and the search text live in the URL query string. */
-export function PartsPage({ creating = false, templatePart = null }: { creating?: boolean; templatePart?: Part | null }) {
+export function PartsPage({ creating = false, templatePart = null, templateError }: { creating?: boolean; templatePart?: Part | null; templateError?: unknown }) {
   const { t } = useTranslation('parts');
   const canEdit = useCanWrite('partbook');
   const [search, setSearch] = useSearchParams();
@@ -179,7 +179,7 @@ export function PartsPage({ creating = false, templatePart = null }: { creating?
         </Stack>
       </Flex>
       {creating && (
-        <PartCreateDialog templatePart={templatePart} onClose={() => void navigate(paths.parts)} onCreated={(part) => void navigate(paths.part(part.id))} />
+        <PartCreateDialog templatePart={templatePart} templateError={templateError} onClose={() => void navigate(paths.parts)} onCreated={(part) => void navigate(paths.part(part.id))} />
       )}
     </Stack>
   );

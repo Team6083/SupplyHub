@@ -7,6 +7,7 @@ import { useListPartManufacturerParts, useListPartSupplierParts } from '../../ap
 import type { ManufacturerPart, Part, SupplierPart } from '../../api/partbook/generated/model';
 import { manufacturerPartKey, supplierPartKey, useManufacturerPartWrite, useSupplierPartWrite } from '../../api/partbook/mutations';
 import { ALL_STATUSES } from '../../api/partbook/cache';
+import { latestOf } from '../../api/useLoadLatest';
 import { unlockConflict, useConflictLockedKeys } from '../../api/versioned';
 import { useCanWrite } from '../../auth/useAccess';
 import { ShowInactiveSwitch } from '../catalog/ShowInactiveSwitch';
@@ -125,7 +126,7 @@ export function ManufacturerPartsSection({ part }: { part: Part }) {
       {dialog && (dialog.id === null || editing) && (
         <ManufacturerPartDialog
           open onClose={() => setDialog(null)} part={part} row={editing}
-          reloadRow={async (id) => (await list.refetch()).data?.items.find((m) => m.id === id)}
+          reloadRow={async (id) => (await latestOf(list.refetch()))?.items.find((m) => m.id === id)}
         />
       )}
       {supplierFrom && <SupplierFromManufacturerDialog part={part} from={supplierFrom} onClose={() => setSupplierFrom(null)} />}
@@ -196,7 +197,7 @@ export function SupplierPartsSection({ part }: { part: Part }) {
       {dialog && (dialog.id === null || editing) && (
         <SupplierPartDialog
           open onClose={() => setDialog(null)} part={part} row={editing}
-          reloadRow={async (id) => (await list.refetch()).data?.items.find((s) => s.id === id)}
+          reloadRow={async (id) => (await latestOf(list.refetch()))?.items.find((s) => s.id === id)}
         />
       )}
       {suggesting && (

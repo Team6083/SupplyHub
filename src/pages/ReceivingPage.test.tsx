@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { RouterProvider, createMemoryRouter } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import i18n from '../i18n';
@@ -22,7 +22,7 @@ const problem: Problem = {
 
 /** A problem someone else changes: a write with an older version is refused, a current one is accepted. */
 function show(start: Problem) {
-  const server = { problem: start };
+  const server = { problem: start, down: false };
   const write = (_body: unknown, _url: URL, headers: Record<string, string>) =>
     headers['if-match'] === `"${server.problem.version}"` ? server.problem : apiError(412, 'version_conflict');
   const router = createMemoryRouter([{ path: '/receiving', element: <ReceivingPage /> }], { initialEntries: ['/receiving'] });
@@ -31,7 +31,9 @@ function show(start: Problem) {
     'GET /meta': { build: { version: null, commit: null, builtAt: null }, baseCurrency: 'TWD', supportedCurrencies: ['TWD'], lookupEnabled: false, emailEnabled: false },
     'GET /delivery-lines': { items: [] },
     'GET /vendor-order-lines': { items: [] },
-    'GET /problems': (_b: unknown, url: URL) => ({ items: (url.searchParams.get('status') === 'open') === !server.problem.resolution ? [server.problem] : [] }),
+    'GET /problems': (_b: unknown, url: URL) => (server.down
+      ? apiError(500, 'internal_error')
+      : { items: (url.searchParams.get('status') === 'open') === !server.problem.resolution ? [server.problem] : [] }),
     'POST /problems/p1/resolve': write,
     'POST /problems/p1/unresolve': write,
   });
@@ -81,6 +83,23 @@ describe('ReceivingPage after someone else changed a problem', () => {
     server.problem = { ...settled, version: 7 };
     await conflictThenLoadLatest(dialog, 'Undo settlement', reason);
     expect(writes(calls)).toEqual(['"3"', '"7"']);
+  });
+});
+
+describe('ReceivingPage when a refetch of the problems fails', () => {
+  it('keeps the table and the open dialog, with the error', async () => {
+    const { qc, server } = show(problem);
+    await screen.findByRole('link', { name: 'VO-12 #1 Motor' });
+    await openRowMenu(rowWith('Motor'));
+    await chooseMenuItem('Settle problem');
+    const note = within(await screen.findByRole('dialog')).getByLabelText<HTMLTextAreaElement>('Note');
+    fireEvent.change(note, { target: { value: 'Cracked' } });
+    server.down = true;
+    await act(async () => { await qc.invalidateQueries(); });
+    expect(await screen.findByRole('alert', { hidden: true })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'VO-12 #1 Motor', hidden: true })).toBeTruthy();
+    expect(note.isConnected).toBe(true);
+    expect(note.value).toBe('Cracked');
   });
 });
 

@@ -1,13 +1,15 @@
 import { Stack } from '@chakra-ui/react';
 import { useParams } from 'react-router';
 import { useGetCompany } from '../api/partbook/generated/endpoints';
+import { latestOf } from '../api/useLoadLatest';
 import { BackendSection } from '../auth/BackendSection';
+import { ErrorAlert } from '../components/ErrorAlert';
 import { PageSkeleton } from '../components/PageStates';
 import { NoCatalogAccess } from '../features/catalog/NoCatalogAccess';
 import { CompanyManufacturerParts, CompanySupplierParts } from '../features/companies/CompanyPartSections';
 import { CompanyPurchasing } from '../features/companies/CompanyPurchasing';
 import { CompanySummary } from '../features/companies/CompanySummary';
-import { LoadError } from './NotFound';
+import { LoadError, replacesPage } from './NotFound';
 
 /**
  * One company (/companies/:id). The company itself is the page's primary data (denied: the whole page says so); what
@@ -18,11 +20,12 @@ export function CompanyPage() {
   const q = useGetCompany(id, { query: { enabled: !!id } });
 
   if (q.isPending) return <PageSkeleton />;
-  if (q.error || !q.data) return <LoadError error={q.error} noAccess={<NoCatalogAccess />} />;
+  if (!q.data || replacesPage(q.error)) return <LoadError error={q.error} noAccess={<NoCatalogAccess />} />;
 
   return (
     <Stack gap="6">
-      <CompanySummary company={q.data} reload={async () => (await q.refetch()).data} />
+      <ErrorAlert error={q.error} />
+      <CompanySummary company={q.data} reload={() => latestOf(q.refetch())} />
       <BackendSection service="partbook">
         <CompanyManufacturerParts companyId={id} />
         <CompanySupplierParts companyId={id} />

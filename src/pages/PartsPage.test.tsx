@@ -170,7 +170,7 @@ describe('PartsPage', () => {
 });
 
 describe('the create dialog opened by URL', () => {
-  const open = (url: string) =>
+  const open = (url: string, over: Record<string, unknown> = {}) =>
     renderWithApi(
       <MemoryRouter initialEntries={[url]}>
         <Routes><Route path="/parts/new" element={<PartNewPage />} /></Routes>
@@ -181,8 +181,39 @@ describe('the create dialog opened by URL', () => {
         'GET /parts': { items: [], nextCursor: null },
         'GET /parts/p1': { ...part('p1', 'Screw template'), isTemplate: true, variantParameters: [TPL] },
         [`GET /categories/${SUB}/parameters`]: { items: [{ templateId: TPL, required: true }] },
+        ...over,
       },
     );
+
+  /** The variant dialog open with a typed name; `refetch` then asks for everything again, the template answering `next`. */
+  async function typing() {
+    const template = { ...part('p1', 'Screw template'), isTemplate: true, variantParameters: [TPL] };
+    let answer: unknown = template;
+    const { qc } = open('/parts/new?variantOf=p1', { 'GET /parts/p1': () => answer });
+    const dialog = await screen.findByRole('dialog');
+    const name = within(dialog).getByLabelText<HTMLInputElement>(/^Name/);
+    fireEvent.change(name, { target: { value: 'Mine' } });
+    const refetch = (next: unknown) => act(async () => { answer = next; await qc.invalidateQueries(); });
+    return { dialog, name, refetch };
+  }
+
+  it('keeps the variant dialog, with the error in it, when a refetch of the template part fails', async () => {
+    const { dialog, name, refetch } = await typing();
+    await refetch(apiError(500, 'internal_error'));
+    expect(await within(dialog).findByRole('alert')).toBeTruthy();
+    expect(name.isConnected).toBe(true);
+    expect(name.value).toBe('Mine');
+  });
+
+  it.each([
+    ['is gone', apiError(404, 'not_found'), 'Page not found'],
+    ['may no longer be seen', apiError(403, 'missing_role'), 'No access to the part catalog'],
+  ])('replaces the page when the template part %s', async (_, answer, title) => {
+    const { name, refetch } = await typing();
+    await refetch(answer);
+    expect(await screen.findByText(title)).toBeTruthy();
+    expect(name.isConnected).toBe(false);
+  });
 
   it('asks a variant for what its template part lists', async () => {
     open('/parts/new?variantOf=p1');

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
@@ -240,6 +240,64 @@ describe('PartPage', () => {
   it('shows "not found" for an unknown part', async () => {
     page({ 'GET /parts/p1': apiError(404, 'not_found') });
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeTruthy();
+  });
+});
+
+describe('PartPage when a refetch of the part fails', () => {
+  /** The edit dialog open with a typed name; `refetch` then asks for everything again, the part answering `next`. */
+  async function typing() {
+    let answer: unknown = base;
+    const { qc } = page({ 'GET /parts/p1': () => answer });
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const name = await screen.findByLabelText<HTMLInputElement>(/^Name/);
+    fireEvent.change(name, { target: { value: 'Mine' } });
+    const refetch = (next: unknown) => act(async () => { answer = next; await qc.invalidateQueries(); });
+    return { name, refetch };
+  }
+
+  it('keeps the page and the open form, with the error, until a refetch succeeds', async () => {
+    const { name, refetch } = await typing();
+    await refetch(apiError(500, 'internal_error'));
+    expect(await screen.findByRole('alert', { hidden: true })).toBeTruthy();
+    expect(name.isConnected).toBe(true);
+    expect(name.value).toBe('Mine');
+    await refetch(base);
+    await waitFor(() => expect(screen.queryByRole('alert', { hidden: true })).toBeNull());
+    expect(name.isConnected).toBe(true);
+    expect(name.value).toBe('Mine');
+  });
+
+  it('replaces the page when the part is gone', async () => {
+    const { name, refetch } = await typing();
+    await refetch(apiError(404, 'not_found'));
+    expect(await screen.findByRole('heading', { name: 'Page not found', hidden: true })).toBeTruthy();
+    expect(name.isConnected).toBe(false);
+  });
+
+  it('replaces the page when the user lost access', async () => {
+    const { name, refetch } = await typing();
+    await refetch(apiError(403, 'missing_role'));
+    expect(await screen.findByText('No access to the part catalog')).toBeTruthy();
+    expect(name.isConnected).toBe(false);
+  });
+
+  it('keeps the input and the lock when Load latest cannot fetch the part', async () => {
+    let answer: unknown = base;
+    const { calls, qc } = page({ 'GET /parts/p1': () => answer, 'PATCH /parts/p1': () => apiError(412, 'version_conflict') });
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const name = await screen.findByLabelText<HTMLInputElement>(/^Name/);
+    fireEvent.change(name, { target: { value: 'Mine' } });
+    answer = apiError(500, 'internal_error');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const load = await within(screen.getByRole('dialog', { name: 'Edit part' })).findByRole('button', { name: 'Load latest' });
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
+    const gets = () => calls.filter((c) => c.method === 'GET' && c.path === '/parts/p1').length;
+    const before = gets();
+    await act(async () => { fireEvent.click(load); });
+    await waitFor(() => expect(gets()).toBeGreaterThan(before));
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
+    expect(name.value).toBe('Mine');
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
 

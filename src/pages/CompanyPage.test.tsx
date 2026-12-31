@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeAll, describe, expect, it } from 'vitest';
 import i18n from '../i18n';
@@ -192,5 +192,38 @@ describe('CompanyPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/three capital letters/i)).toBeTruthy();
     expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
+  });
+
+  /** The edit dialog open with a typed name; `refetch` then asks for everything again, the company answering `next`. */
+  async function typing() {
+    let answer: unknown = company();
+    const { qc } = page({ 'GET /companies/c1': () => answer });
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const name = (await screen.findByLabelText(/^Name/)) as HTMLInputElement;
+    fireEvent.change(name, { target: { value: 'Mine' } });
+    const refetch = (next: unknown) => act(async () => { answer = next; await qc.invalidateQueries(); });
+    return { name, refetch };
+  }
+
+  it('keeps the page and the open form when a refetch of the company fails', async () => {
+    const { name, refetch } = await typing();
+    await refetch(apiError(500, 'internal_error'));
+    expect(await screen.findByRole('alert', { hidden: true })).toBeTruthy();
+    expect(name.isConnected).toBe(true);
+    expect(name.value).toBe('Mine');
+  });
+
+  it('replaces the page when a refetch says the company is gone', async () => {
+    const { name, refetch } = await typing();
+    await refetch(apiError(404, 'not_found'));
+    expect(await screen.findByRole('heading', { name: 'Page not found', hidden: true })).toBeTruthy();
+    expect(name.isConnected).toBe(false);
+  });
+
+  it('replaces the page when a refetch says the user lost access', async () => {
+    const { name, refetch } = await typing();
+    await refetch(apiError(403, 'missing_role'));
+    expect(await screen.findByText('No access to the part catalog')).toBeTruthy();
+    expect(name.isConnected).toBe(false);
   });
 });

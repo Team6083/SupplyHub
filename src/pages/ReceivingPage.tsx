@@ -73,12 +73,16 @@ function ProblemTable({ status, canPurchase, onResolve, onUnresolve }: { status:
       ? [{ value: 'unresolve', icon: <LuUndo2 />, label: t('problem.unresolve'), onSelect: () => onUnresolve(p) }]
       : [{ value: 'resolve', icon: <LuCircleCheck />, label: t('problem.resolve'), onSelect: () => onResolve(p) }];
   if (q.isPending) return <ListSkeleton rows={2} />;
-  if (q.error) return <ErrorAlert error={q.error} />;
   return (
-    <DataTable
-      aria-label={`${t('problem.title')}: ${t(`problem.${status}Title`)}`} rows={q.data} columns={columns} getRowId={(p) => p.id}
-      rowActions={canPurchase ? rowActions : undefined} empty={emptyState(t(`problem.${status}Empty`))}
-    />
+    <Stack gap="2">
+      <ErrorAlert error={q.error} />
+      {q.data && (
+        <DataTable
+          aria-label={`${t('problem.title')}: ${t(`problem.${status}Title`)}`} rows={q.data} columns={columns} getRowId={(p) => p.id}
+          rowActions={canPurchase ? rowActions : undefined} empty={emptyState(t(`problem.${status}Empty`))}
+        />
+      )}
+    </Stack>
   );
 }
 

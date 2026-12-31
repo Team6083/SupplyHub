@@ -20,6 +20,12 @@ export function NotFound() {
 export const isNotFound = (err: unknown) => err instanceof ApiError && err.status === 404;
 
 /**
+ * Whether a failed refetch takes the place of a page that already has its primary data: the record is gone, or the
+ * user may no longer see it. Any other failure keeps the page (and what is typed in it), with the error above.
+ */
+export const replacesPage = (err: unknown) => isNotFound(err) || isNoAccess(err);
+
+/**
  * A page's primary data failed to load: NotFound for a 404, `noAccess` (that data's own "no access" page) when its
  * backend denies the user, otherwise the error.
  */

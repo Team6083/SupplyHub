@@ -4,7 +4,7 @@ import { NoCatalogAccess } from '../features/catalog/NoCatalogAccess';
 import { RequireMaintainer } from '../features/catalog/RequireMaintainer';
 import { usePartLookup } from '../features/catalog/reference';
 import { paths } from '../paths';
-import { LoadError } from './NotFound';
+import { LoadError, replacesPage } from './NotFound';
 import { PartsPage } from './PartsPage';
 
 /**
@@ -16,10 +16,10 @@ export function PartNewPage() {
   const variantOf = search.get('variantOf') ?? '';
   const template = usePartLookup(variantOf || undefined);
   if (variantOf && template.isPending) return <PageSkeleton />;
-  if (variantOf && (template.error || !template.data)) return <LoadError error={template.error} noAccess={<NoCatalogAccess />} />;
+  if (variantOf && (!template.data || replacesPage(template.error))) return <LoadError error={template.error} noAccess={<NoCatalogAccess />} />;
   return (
     <RequireMaintainer backTo={paths.parts}>
-      <PartsPage creating templatePart={template.data ?? null} />
+      <PartsPage creating templatePart={template.data ?? null} templateError={template.error} />
     </RequireMaintainer>
   );
 }

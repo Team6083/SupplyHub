@@ -25,6 +25,15 @@ export function useLoadLatest<T>(key: string, reload: () => Promise<T | undefine
   return { locked, loading, loadLatest };
 }
 
+/**
+ * The data of a `refetch()`, for `reload`: nothing when it failed, because its result then still carries the old data,
+ * which must not pass for the latest.
+ */
+export async function latestOf<T>(refetch: Promise<{ data: T | undefined; isError: boolean }>): Promise<T | undefined> {
+  const result = await refetch;
+  return result.isError ? undefined : result.data;
+}
+
 /** For a form that is part of its page (no dialog or Cancel to release the lock): leaving it releases the lock. */
 export function useUnlockOnLeave(key: string): void {
   useEffect(() => () => unlockConflict(key), [key]);
