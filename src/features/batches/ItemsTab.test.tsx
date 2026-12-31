@@ -36,9 +36,20 @@ function show(c = caller(), b = ordering, routes = {}) {
 }
 
 describe('ItemsTab status filter', () => {
+  it.each([['a purchaser', 'u1'], ['another member', 'someone']])('defaults to approved items while purchasing, for %s', async (_who, userId) => {
+    show(caller('member', userId));
+    expect((await statusChecks()).checked()).toEqual(['Approved']);
+    expect(rowWith('Wheel')).toBeTruthy();
+    // Approved with nothing left to purchase is listed too.
+    expect(rowWith('Gear')).toBeTruthy();
+    expect(screen.queryByText('Old')).toBeNull();
+    await showAllStatuses();
+    expect(rowWith('Old')).toBeTruthy();
+  });
+
   it('does not apply the to-purchase default when nothing is left to purchase, so the select and the list agree', async () => {
     const bought = [item(1, { name: 'Wheel', status: 'approved', toPurchaseQuantity: 0 }), item(2, { name: 'Old', status: 'rejected' })];
-    renderWithHub(<ItemsTab batch={ordering} team={team()} caller={caller()} items={bought} nameOf={() => 'Alice'} defaultSubgroupId="g1" />, {});
+    renderWithHub(<ItemsTab batch={batch({ ...ordering, status: 'receiving' })} team={team()} caller={caller()} items={bought} nameOf={() => 'Alice'} defaultSubgroupId="g1" />, {});
     expect((await statusChecks()).checked()).toEqual([]);
     expect(rowWith('Wheel')).toBeTruthy();
     expect(rowWith('Old')).toBeTruthy();
