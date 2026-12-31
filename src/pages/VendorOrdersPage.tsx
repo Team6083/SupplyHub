@@ -80,7 +80,7 @@ export function VendorOrdersPage() {
     { key: 'no', header: t('list.number'), priority: 'primary', cell: (o) => <RouteAnchor to={paths.vendorOrder(o.id)}>{orderLabel(o.number)}</RouteAnchor> },
     { key: 'vendor', header: t('list.vendor'), cell: (o) => o.vendorName },
     { key: 'status', header: t('line.status'), cell: (o) => <HStack gap="2"><OrderStatusBadge status={o.status} />{o.provisional && <ProvisionalTip />}</HStack> },
-    { key: 'progress', header: t('progress.title'), cell: (o) => <HStack gap="2" wrap="wrap"><OrderProgressBadges order={o} /></HStack> },
+    { key: 'progress', header: t('progress.title'), cell: (o) => <HStack gap="2" wrap={{ base: 'wrap', md: 'nowrap' }}><OrderProgressBadges order={o} /></HStack> },
     { key: 'owners', header: t('list.owners'), priority: 'secondary', cell: (o) => (o.owners.length === 0 ? '—' : (
       <HStack gap="1">{o.owners.map((x) => <PersonAvatar key={x.id} name={personName(x)} />)}</HStack>
     )) },
