@@ -132,6 +132,7 @@
       "sku": "SKU",
       "productUrl": "Product URL",
       "price": "Unit price",
+      "unitsPerPack": "Units per pack",
       "gtin": "Barcode"
     }
   },

@@ -18,6 +18,7 @@ interface Row {
   vendorOrderNumber: number;
   lineNo: number;
   name: string;
+  unitsPerPack: number;
   /** Units this row can hold: what the line still lacks plus what this delivery line already gave it. */
   max: number;
 }
@@ -28,12 +29,12 @@ function buildRows(line: DeliveryLine, candidates: Candidate[]): { rows: Row[]; 
   const start: Record<string, { good: string; problem: string }> = {};
   for (const m of line.matches) {
     const c = candidates.find((x) => x.vendorOrderLineId === m.vendorOrderLineId);
-    rows.push({ vendorOrderLineId: m.vendorOrderLineId, candidate: c, vendorOrderNumber: m.vendorOrderNumber, lineNo: m.lineNo, name: m.lineName, max: m.goodQuantity + m.problemQuantity + (c?.capacity ?? 0) });
+    rows.push({ vendorOrderLineId: m.vendorOrderLineId, candidate: c, vendorOrderNumber: m.vendorOrderNumber, lineNo: m.lineNo, name: m.lineName, unitsPerPack: m.unitsPerPack, max: m.goodQuantity + m.problemQuantity + (c?.capacity ?? 0) });
     start[m.vendorOrderLineId] = { good: String(m.goodQuantity + (c?.suggestedGoodQuantity ?? 0)), problem: String(m.problemQuantity + (c?.suggestedProblemQuantity ?? 0)) };
   }
   for (const c of candidates) {
     if (start[c.vendorOrderLineId]) continue;
-    rows.push({ vendorOrderLineId: c.vendorOrderLineId, candidate: c, vendorOrderNumber: c.vendorOrderNumber, lineNo: c.lineNo, name: c.name, max: c.capacity });
+    rows.push({ vendorOrderLineId: c.vendorOrderLineId, candidate: c, vendorOrderNumber: c.vendorOrderNumber, lineNo: c.lineNo, name: c.name, unitsPerPack: c.unitsPerPack, max: c.capacity });
     start[c.vendorOrderLineId] = { good: String(c.suggestedGoodQuantity), problem: String(c.suggestedProblemQuantity) };
   }
   return { rows, start };
@@ -87,7 +88,7 @@ function Form({ line, candidates, restReason, onRestReason, saving, error, locke
               <Stack key={r.vendorOrderLineId} gap="2">
                 {i > 0 && <Separator />}
                 <CandidateLabel
-                  vendorOrderNumber={r.vendorOrderNumber} vendorName={r.candidate?.vendorName} lineNo={r.lineNo} name={r.name} sku={r.candidate?.sku}
+                  vendorOrderNumber={r.vendorOrderNumber} vendorName={r.candidate?.vendorName} lineNo={r.lineNo} name={r.name} sku={r.candidate?.sku} unitsPerPack={r.unitsPerPack}
                   capacity={r.max} matchedBy={r.candidate?.matchedBy}
                 />
                 <HStack gap="3" align="flex-start">

@@ -10,7 +10,7 @@ import type { UserKey } from './env';
 type Api = ReturnType<typeof apiAs>;
 type Rec = { id: string; name: string; slug: string; title: string; status: string };
 type Order = { id: string; number: number; lines: Line[] };
-type Line = { id: string; teamId: string; name: string; quantity: number; itemId: string | null };
+type Line = { id: string; teamId: string; name: string; quantity: number; unitsPerPack: number; itemId: string | null };
 type Delivery = { id: string };
 
 export interface PurchasingSeed {
@@ -122,7 +122,7 @@ export async function seedPurchasing(browser: Browser, request: APIRequestContex
     let order = await pat<Order>('POST', '/vendor-orders', { vendorId: acme, currency: 'USD', itemIds: spring.itemIds });
     const prices = ['1.65', '6.20', '9.40'];
     for (const [i, line] of order.body.lines.entries()) {
-      order = await pat<Order>('PUT', `/vendor-order-lines/${line.id}`, { teamId: line.teamId, name: line.name, quantity: line.quantity, unitPrice: prices[i % 3] }, order.etag);
+      order = await pat<Order>('PUT', `/vendor-order-lines/${line.id}`, { teamId: line.teamId, name: line.name, quantity: line.quantity, unitsPerPack: line.unitsPerPack, unitPrice: prices[i % 3] }, order.etag);
     }
     order = await pat<Order>('PUT', `/vendor-orders/${order.body.id}`, { vendorId: acme, currency: 'USD', externalOrderNo: 'AF-2041', paymentNote: 'Team card', chargedAmountBase: null, expectedDeliveryDate: null, ownerIds: [] }, order.etag);
     order = await pat<Order>('POST', `/vendor-orders/${order.body.id}/cost-entries`, { type: 'shipping', settlement: 'with_checkout', currency: 'USD', amount: '12', note: 'Air freight' }, order.etag);
@@ -130,7 +130,10 @@ export async function seedPurchasing(browser: Browser, request: APIRequestContex
     await pat('POST', `/vendor-orders/${order.body.id}/cost-entries`, { type: 'fee', settlement: 'separate', currency: 'TWD', amount: '180', note: 'Customs' }, order.etag);
 
     // A draft order, still without prices.
-    await pat('POST', '/vendor-orders', { vendorId: digi, itemIds: elec.itemIds.slice(0, 2) });
+    const draftOrder = await pat<Order>('POST', '/vendor-orders', { vendorId: digi, itemIds: elec.itemIds.slice(0, 2) });
+    // The six motors are bought as three packs of two.
+    const motors = draftOrder.body.lines[0]!;
+    await pat('PUT', `/vendor-order-lines/${motors.id}`, { teamId: motors.teamId, name: motors.name, quantity: 3, unitsPerPack: 2, unitPrice: null }, draftOrder.etag);
 
     const [bearing, screws] = order.body.lines as [Line, Line, Line];
     const box = (source: string, note: string, lines: unknown[]) => rita<Delivery>('POST', '/deliveries', { source, note, lines });

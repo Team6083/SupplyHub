@@ -58,6 +58,8 @@ const stored = z.object({
         lineNo: z.number(),
         name: z.string(),
         sku: z.string(),
+        // Absent in drafts stored by an earlier version of the app.
+        unitsPerPack: z.number().default(1),
         capacity: z.number(),
         good: z.string(),
         fromScan: z.boolean(),

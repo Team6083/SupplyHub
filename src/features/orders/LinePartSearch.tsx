@@ -11,7 +11,7 @@ interface Props {
   /** The company of the order's vendor: only its supplier parts are offered. */
   companyId: string;
   fill: ReturnType<typeof useLinePartFill>;
-  form: UseFormReturn<{ teamId: string; name: string; sku: string; quantity: string; price: string }>;
+  form: UseFormReturn<{ teamId: string; name: string; sku: string; quantity: string; unitsPerPack: string; price: string }>;
 }
 
 /** The search of a new line: the vendor's parts in the catalog, and how filling the line from the chosen one went. */

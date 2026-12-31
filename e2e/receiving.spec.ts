@@ -58,7 +58,7 @@ test('setup: a placed vendor order line for 3 units', async ({ browser }) => {
   const vendor = await pat.api('POST', '/vendors', { name: `Vendor ${id}`, aliases: [], defaultCurrency: base });
   let o = await pat.api('POST', '/vendor-orders', { vendorId: vendor.body.id, itemIds: [item.body.id] });
   const line = (o.body.lines as Record<string, unknown>[])[0]!;
-  o = await pat.api('PUT', `/vendor-order-lines/${line.id as string}`, { teamId: line.teamId, name: line.name, quantity: line.quantity, unitPrice: '10' }, o.etag);
+  o = await pat.api('PUT', `/vendor-order-lines/${line.id as string}`, { teamId: line.teamId, name: line.name, quantity: line.quantity, unitsPerPack: line.unitsPerPack, unitPrice: '10' }, o.etag);
   await pat.api('POST', `/vendor-orders/${o.body.id as string}/place`, undefined, o.etag);
 });
 

@@ -132,6 +132,8 @@ export interface LineBody {
   name: string;
   sku: string;
   quantity: number;
+  /** A PUT replaces the line and an omitted value means 1, so every one sends the current value. */
+  unitsPerPack: number;
   unitPrice: string | null;
 }
 

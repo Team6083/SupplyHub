@@ -141,7 +141,15 @@ function LinesToClose({ canPurchase, baseDigits }: { canPurchase: boolean; baseD
       key: 'line', header: t('problem.line'), priority: 'primary',
       cell: (l) => <RouteAnchor to={paths.vendorOrder(l.vendorOrderId)}>{`${orderLabel(l.vendorOrderNumber)} #${l.lineNo} ${l.name}`}</RouteAnchor>,
     },
-    { key: 'received', header: t('toClose.received'), numeric: true, cell: (l) => `${l.receivedQuantity} / ${l.expectedQuantity}` },
+    {
+      key: 'received', header: t('toClose.received'), numeric: true,
+      cell: (l) => (
+        <Stack gap="0" align="flex-end">
+          <span>{`${l.receivedQuantity} / ${l.expectedQuantity}`}</span>
+          {l.unitsPerPack > 1 && <Text textStyle="xs" color="fg.muted">{t('common:partSearch.pack', { size: l.unitsPerPack })}</Text>}
+        </Stack>
+      ),
+    },
     { key: 'missing', header: t('toClose.missing'), numeric: true, cell: (l) => <StatusBadge tone="attention">{l.expectedQuantity - l.receivedQuantity}</StatusBadge> },
   ];
   const rowActions = (l: VendorOrderLine): RowAction[] => [

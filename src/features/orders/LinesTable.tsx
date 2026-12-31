@@ -58,7 +58,7 @@ function PriceCell({ order, line, prices }: { order: VendorOrder; line: VendorOr
     // server refuses. Other changes to the order do not stand in the way.
     const seen = edit?.typedOn;
     const version = seen && (seen.price !== line.unitPrice || seen.currency !== order.currency) ? seen.version : order.version;
-    prices.save(line, { teamId: line.teamId, name: line.name, sku: line.sku, quantity: line.quantity, unitPrice: next || null }, version);
+    prices.save(line, { teamId: line.teamId, name: line.name, sku: line.sku, quantity: line.quantity, unitsPerPack: line.unitsPerPack, unitPrice: next || null }, version);
   };
   const est = line.estimatedUnitPrice;
   // An empty price reads "not set" (grey), so it is never mistaken for a price; the item's estimate is only the hint
@@ -133,7 +133,17 @@ export function LinesTable({ order, baseCurrency, teamName, canManage, canBuy, l
       ),
     },
     { key: 'team', header: t('line.team'), priority: 'secondary', cell: (l) => teamName(l.teamId) },
-    { key: 'qty', header: t('line.quantity'), numeric: true, cell: (l) => l.quantity },
+    {
+      key: 'qty', header: t('line.quantity'), numeric: true,
+      cell: (l) => (l.unitsPerPack > 1
+        ? (
+          <Stack gap="0" align="flex-end">
+            <span>{l.quantity}</span>
+            <Text textStyle="xs" color="fg.muted">{t('common:partSearch.pack', { size: l.unitsPerPack })}</Text>
+          </Stack>
+        )
+        : l.quantity),
+    },
     {
       key: 'price', header: t('line.unitPriceShort'), numeric: true,
       cell: (l) => (priceable ? <PriceCell order={order} line={l} prices={prices} /> : formatMoney(l.unitPrice, order.currency, i18n.language)),

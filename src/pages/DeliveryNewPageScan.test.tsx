@@ -92,7 +92,7 @@ describe('filling a new delivery from scan results', () => {
     }));
     const offered = {
       vendorOrderLineId: 'vol1', vendorOrderId: 'vo1', vendorOrderNumber: 12, vendorName: 'Acme', placedAt: null, lineNo: 1, name: 'Servo', sku: 'SRV-1',
-      quantity: 3, receivedQuantity: 0, capacity: 3, matchedBy: 'order', score: 0, suggestedGoodQuantity: 0, suggestedProblemQuantity: 0,
+      quantity: 3, unitsPerPack: 1, receivedQuantity: 0, capacity: 3, matchedBy: 'order', score: 0, suggestedGoodQuantity: 0, suggestedProblemQuantity: 0,
     };
     const { calls } = open({ 'GET /purchasing/match-candidates': (_b: unknown, url: URL) => ({ items: url.searchParams.has('sku') || url.searchParams.has('name') ? [] : [offered] }) });
     const row = () => screen.getByRole('textbox', { name: 'Received from VO-12 #1' }) as HTMLInputElement;

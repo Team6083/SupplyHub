@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SupplierPart } from '../../api/partbook/generated/model';
-import { catalogProduct, exactOffers, packSize } from './partDetails';
+import { catalogProduct, exactOffers, packSize, unitsPerPack } from './partDetails';
 
 const supplierPart = (over: Partial<SupplierPart> = {}) =>
   ({ id: 's1', companyId: 'c1', sku: 'A-100', url: 'https://acme.example.org/a100', gtin: '4006381333931', packQuantity: '1', packUnit: null, ...over }) as SupplierPart;
@@ -31,6 +31,18 @@ describe('packSize', () => {
     expect(packSize(supplierPart({ packQuantity: '100' }), null)).toBe('100');
     expect(packSize(supplierPart({ packQuantity: '5' }), 'm')).toBe('5 m');
     expect(packSize(supplierPart({ packQuantity: '1/2', packUnit: 'kg' }), 'g')).toBe('1/2 kg');
+  });
+});
+
+describe('unitsPerPack', () => {
+  it("is a whole number above 1 in the part's own unit", () => {
+    const of = (packQuantity: string, packUnit: string | null = null, partUnit: string | null = null) => unitsPerPack(supplierPart({ packQuantity, packUnit }), partUnit);
+    expect(of('100')).toBe('100');
+    expect(of('30.0')).toBe('30');
+    expect(of('5', 'm', 'm')).toBe('5');
+    expect(of('5', null, 'm')).toBe('5');
+    expect([of('1'), of('1.0'), of('0'), of('2.5'), of('1/2'), of('1 1/2'), of('1000001')]).toEqual([null, null, null, null, null, null, null]);
+    expect([of('5', 'cm', 'm'), of('5', 'kg')]).toEqual([null, null]);
   });
 });
 

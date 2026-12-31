@@ -104,6 +104,19 @@ describe('ReceivingPage when a refetch of the problems fails', () => {
 });
 
 describe('ReceivingPage closing a short line', () => {
+  it('shows the pack size beside the counts, which are packs', async () => {
+    const line = { id: 'vol1', vendorOrderId: 'vo1', vendorOrderNumber: 12, lineNo: 1, name: 'Motor', unitsPerPack: 30, receivedQuantity: 1, expectedQuantity: 3, vendorOrderVersion: 3 };
+    const router = createMemoryRouter([{ path: '/receiving', element: <ReceivingPage /> }], { initialEntries: ['/receiving'] });
+    renderWithHub(<RouterProvider router={router} />, {
+      'GET /me': me({ isPurchaser: true }),
+      'GET /meta': { build: { version: null, commit: null, builtAt: null }, baseCurrency: 'TWD', supportedCurrencies: ['TWD'], lookupEnabled: false, emailEnabled: false },
+      'GET /delivery-lines': { items: [] },
+      'GET /problems': { items: [] },
+      'GET /vendor-order-lines': { items: [line] },
+    });
+    expect(await screen.findByText('pack of 30')).toBeTruthy();
+  });
+
   it("sends the order's version; after a conflict it locks, keeps the reason, and after Load latest sends the new one", async () => {
     const line = { id: 'vol1', vendorOrderId: 'vo1', vendorOrderNumber: 12, lineNo: 1, name: 'Motor', receivedQuantity: 1, expectedQuantity: 3, vendorOrderVersion: 3 };
     const server = { version: 3 };

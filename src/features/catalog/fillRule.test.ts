@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compact, isSame, offerFor, planFill, storeFilled, type Field, type Fields, type Origins, type Sources } from './fillRule';
 
-const blank: Fields = { name: '', vendor: { id: '', name: '' }, sku: '', productUrl: '', price: { amount: '', currency: 'TWD' }, gtin: '' };
+const blank: Fields = { name: '', vendor: { id: '', name: '' }, sku: '', productUrl: '', price: { amount: '', currency: 'TWD' }, gtin: '', unitsPerPack: '' };
 const catalog = { name: 'M3 screw', vendor: { id: 'v1', name: 'Acme' }, sku: 'A-100', productUrl: 'https://acme.example/a100' };
 const store = {
   name: 'Store M3', vendor: { id: 'other', name: 'Other Shop' }, sku: 'B-200', productUrl: 'https://other.example/b200', price: { amount: '8', currency: 'TWD' },

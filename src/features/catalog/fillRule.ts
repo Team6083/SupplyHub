@@ -10,7 +10,7 @@ export type Source = 'catalog' | 'store';
 export interface FillVendor { id: string; name: string }
 export interface FillPrice { amount: string; currency: string }
 
-export type Fields = { name: string; vendor: FillVendor; sku: string; productUrl: string; price: FillPrice; gtin: string };
+export type Fields = { name: string; vendor: FillVendor; sku: string; productUrl: string; price: FillPrice; gtin: string; unitsPerPack: string };
 export type Field = keyof Fields;
 type Value = Fields[Field];
 
@@ -48,6 +48,7 @@ function isEmpty(value: Value | undefined): boolean {
 function meaning(field: Field, value: string | FillPrice): string {
   if (typeof value !== 'string') return `${Number(value.amount)} ${value.currency}`;
   if (field === 'sku') return value.trim().toLowerCase();
+  if (field === 'unitsPerPack') return String(Number(value));
   const url = field === 'productUrl' ? safeHttpUrl(value.trim()) : undefined;
   if (!url) return value.trim();
   const { host, pathname } = new URL(url);

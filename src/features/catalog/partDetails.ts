@@ -28,11 +28,25 @@ export function catalogProduct(name: string, offer: CatalogOffer | undefined, ve
   };
 }
 
-/** The size of the pack that one unit of the SKU is, or null when it is one. Quantities are never converted by it. */
+/** The size of the pack that one unit of the SKU is, or null when it is one. A hint in words: quantities are never converted by it. */
 export function packSize(supplierPart: Pick<SupplierPart, 'packQuantity' | 'packUnit'>, partUnit: string | null): string | null {
   if (/^1(\.0*)?$/.test(supplierPart.packQuantity)) return null;
   const unit = supplierPart.packUnit ?? partUnit;
   return unit ? `${supplierPart.packQuantity} ${unit}` : supplierPart.packQuantity;
+}
+
+/** The largest pack size an order line takes. */
+export const MAX_UNITS_PER_PACK = 1_000_000;
+
+/**
+ * The pack size as an order line's units per pack: a whole number above 1 that a line can take, counted in the part's own unit. Null
+ * otherwise. A `packUnit` of null follows the part's unit.
+ */
+export function unitsPerPack(supplierPart: Pick<SupplierPart, 'packQuantity' | 'packUnit'>, partUnit: string | null): string | null {
+  const whole = /^(\d+)(\.0*)?$/.exec(supplierPart.packQuantity)?.[1];
+  const size = Number(whole);
+  if (!(size >= 2 && size <= MAX_UNITS_PER_PACK)) return null;
+  return supplierPart.packUnit === null || supplierPart.packUnit === partUnit ? String(size) : null;
 }
 
 /** Whether `text` is this barcode, in any of its lengths. */

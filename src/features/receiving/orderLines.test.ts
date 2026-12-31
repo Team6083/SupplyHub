@@ -4,7 +4,7 @@ import { emptyLine } from './BoxLineCard';
 import { orderRows, placeScan, type ReceivedLine } from './orderLines';
 
 const entered = (over: Partial<ReceivedLine> = {}): ReceivedLine => ({
-  vendorOrderLineId: 'a', vendorOrderId: 'vo1', vendorOrderNumber: 1, vendorName: 'Acme', lineNo: 1, name: 'Servo', sku: 'SRV-1', capacity: 3, good: '', fromScan: false, ...over,
+  vendorOrderLineId: 'a', vendorOrderId: 'vo1', vendorOrderNumber: 1, vendorName: 'Acme', lineNo: 1, name: 'Servo', sku: 'SRV-1', unitsPerPack: 1, capacity: 3, good: '', fromScan: false, ...over,
 });
 const row = (over: Partial<ReceivedLine> = {}) => ({ ...entered(over), gone: false });
 const item = (quantity: number, sku = 'srv-1') => ({ key: sku, sku, name: 'Servo', quantity });

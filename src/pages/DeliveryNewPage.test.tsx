@@ -18,7 +18,7 @@ afterEach(() => {
 
 const candidate = (over: Partial<Candidate> = {}): Candidate => ({
   vendorOrderLineId: 'vol1', vendorOrderId: 'vo1', vendorOrderNumber: 12, vendorName: 'Acme', placedAt: null, lineNo: 1, name: 'Servo', sku: 'SRV-1',
-  quantity: 5, receivedQuantity: 2, capacity: 3, matchedBy: 'sku', score: 1, suggestedGoodQuantity: 0, suggestedProblemQuantity: 0, ...over,
+  quantity: 5, unitsPerPack: 1, receivedQuantity: 2, capacity: 3, matchedBy: 'sku', score: 1, suggestedGoodQuantity: 0, suggestedProblemQuantity: 0, ...over,
 });
 
 function open(extra: Routes = {}, userId = 'u1') {
@@ -312,5 +312,18 @@ describe('new delivery with chosen vendor orders', () => {
     await quantity(1);
     fireEvent.click(screen.getByRole('button', { name: 'Save box' }));
     expect(await screen.findByText(/no longer placed/)).toBeTruthy();
+  });
+});
+
+describe('new delivery pack sizes', () => {
+  it('shows the pack size of an order line, restoring a draft stored without one', async () => {
+    localStorage.setItem(draftKey('u1'), storedDraft({
+      orders: [{ id: 'vo1', number: 12, vendorName: 'Acme' }],
+      lines: [{ sku: '', name: '', good: '1', problem: '0', problemType: '', problemNote: '', chosen: [] }],
+      received: [{ vendorOrderLineId: 'vol1', vendorOrderId: 'vo1', vendorOrderNumber: 12, vendorName: 'Acme', lineNo: 1, name: 'Servo', sku: 'SRV-1', capacity: 3, good: '2', fromScan: false }],
+    }));
+    open({ 'GET /purchasing/match-candidates': { items: [candidate({ unitsPerPack: 30 })] } });
+    expect(await screen.findByText(/· pack of 30 ·/)).toBeTruthy();
+    expect((screen.getByRole('textbox', { name: 'Received from VO-12 #1' }) as HTMLInputElement).value).toBe('2');
   });
 });

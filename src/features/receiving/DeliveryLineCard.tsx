@@ -47,6 +47,7 @@ export function DeliveryLineCard({ line, canWrite, onMatch, onNoMatch, onUndoNoM
                     <RouteAnchor to={paths.vendorOrder(m.vendorOrderId)}>{`${orderLabel(m.vendorOrderNumber)} #${m.lineNo} ${m.lineName}`}</RouteAnchor>
                     {': '}
                     {t('line.matchQty', { good: m.goodQuantity, problem: m.problemQuantity })}
+                    {m.unitsPerPack > 1 && <Text as="span" color="fg.muted">{` · ${t('common:partSearch.pack', { size: m.unitsPerPack })}`}</Text>}
                   </List.Item>
                 ))}
               </List.Root>

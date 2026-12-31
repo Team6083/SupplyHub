@@ -24,14 +24,14 @@ const delivery = (over: Partial<Delivery> = {}): Delivery => ({
 });
 const candidate: Candidate = {
   vendorOrderLineId: 'vol1', vendorOrderId: 'vo1', vendorOrderNumber: 12, vendorName: 'WCP', placedAt: at, lineNo: 1, name: 'Motor', sku: 'M-1',
-  quantity: 3, receivedQuantity: 0, capacity: 3, matchedBy: 'sku', score: 1, suggestedGoodQuantity: 3, suggestedProblemQuantity: 0,
+  quantity: 3, unitsPerPack: 30, receivedQuantity: 0, capacity: 3, matchedBy: 'sku', score: 1, suggestedGoodQuantity: 3, suggestedProblemQuantity: 0,
 };
 
 function show() {
   const router = createMemoryRouter([{ path: '/deliveries/:id', element: <DeliveryView id="d1" /> }], { initialEntries: ['/deliveries/d1'] });
   const matched = delivery({
     version: 6,
-    lines: [line({ matchState: 'partial', matchedGoodQuantity: 3, matches: [{ id: 'm1', vendorOrderLineId: 'vol1', vendorOrderId: 'vo1', vendorOrderNumber: 12, lineNo: 1, lineName: 'Motor', goodQuantity: 3, problemQuantity: 0, problemId: null }] })],
+    lines: [line({ matchState: 'partial', matchedGoodQuantity: 3, matches: [{ id: 'm1', vendorOrderLineId: 'vol1', vendorOrderId: 'vo1', vendorOrderNumber: 12, lineNo: 1, lineName: 'Motor', unitsPerPack: 30, goodQuantity: 3, problemQuantity: 0, problemId: null }] })],
   });
   // The page is refetched after the write (useHubMutation), so the fake keeps what was saved.
   let saved = false;
@@ -54,6 +54,8 @@ describe('DeliveryView match flow', () => {
     const good = await within(dialog).findByLabelText('Good units for VO-12 line #1');
     const problem = within(dialog).getByLabelText('Problem units for VO-12 line #1');
     expect((good as HTMLInputElement).value).toBe('3');
+    // What is counted here are packs.
+    expect(within(dialog).getByText('pack of 30')).toBeTruthy();
     expect((problem as HTMLInputElement).value).toBe('0');
 
     // The damaged unit does not fit: a hint, not an error, and the shortcut to mark the rest.
@@ -70,6 +72,7 @@ describe('DeliveryView match flow', () => {
 
     expect(await screen.findByRole('link', { name: 'VO-12 #1 Motor' })).toBeTruthy();
     expect(screen.getByText(/1 still pending/)).toBeTruthy();
+    expect(screen.getByText(/· pack of 30/)).toBeTruthy();
   });
 });
 

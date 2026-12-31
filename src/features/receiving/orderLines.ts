@@ -15,6 +15,7 @@ export interface ReceivedLine {
   lineNo: number;
   name: string;
   sku: string;
+  unitsPerPack: number;
   capacity: number;
   /** The quantity as typed; empty until something is entered. */
   good: string;
@@ -34,8 +35,8 @@ export function orderRows(orderIds: readonly string[], entered: ReceivedLine[], 
     .filter((c) => chosen.has(c.vendorOrderId))
     .map((c) => {
       const e = entered.find((x) => x.vendorOrderLineId === c.vendorOrderLineId);
-      const { vendorOrderLineId, vendorOrderId, vendorOrderNumber, vendorName, lineNo, name, sku, capacity } = c;
-      return { vendorOrderLineId, vendorOrderId, vendorOrderNumber, vendorName, lineNo, name, sku, capacity, good: e?.good ?? '', fromScan: e?.fromScan ?? false, gone: false };
+      const { vendorOrderLineId, vendorOrderId, vendorOrderNumber, vendorName, lineNo, name, sku, unitsPerPack, capacity } = c;
+      return { vendorOrderLineId, vendorOrderId, vendorOrderNumber, vendorName, lineNo, name, sku, unitsPerPack, capacity, good: e?.good ?? '', fromScan: e?.fromScan ?? false, gone: false };
     });
   const listed = new Set(offered.map((r) => r.vendorOrderLineId));
   const others = entered

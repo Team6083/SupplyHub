@@ -1,4 +1,4 @@
-import { Button, Dialog, Input, SimpleGrid, Stack } from '@chakra-ui/react';
+import { Button, Dialog, Input, SimpleGrid, Stack, Text } from '@chakra-ui/react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState, type RefObject } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
@@ -16,6 +16,7 @@ import { SelectField } from '../../components/ui/select';
 import { FillOffer } from '../catalog/FillOffer';
 import type { Field } from '../catalog/fillRule';
 import { PackNote } from '../catalog/PackNote';
+import { MAX_UNITS_PER_PACK } from '../catalog/partDetails';
 import { currencyFractionDigits } from '../money';
 import { LinePartSearch } from './LinePartSearch';
 import { useLinePartFill } from './useLinePartFill';
@@ -30,17 +31,22 @@ interface Props {
   onClose: () => void;
 }
 
+const packSizeText = positiveInt('purchasing:line.unitsPerPackInvalid')
+  .refine((v) => Number(v) <= MAX_UNITS_PER_PACK, 'purchasing:line.unitsPerPackInvalid');
+
 /** A placed order needs a price on every line; a draft may leave it empty. */
 const lineSchema = (currency: string, placed: boolean) => z.object({
   teamId: requiredText(),
   name: requiredText(),
   sku: z.string(),
   quantity: positiveInt('purchasing:line.quantityInvalid'),
+  unitsPerPack: packSizeText,
   price: amountText({ digits: currencyFractionDigits(currency) }, !placed),
 });
 
 const toForm = (line: VendorOrderLine | null) => ({
-  teamId: line?.teamId ?? '', name: line?.name ?? '', sku: line?.sku ?? '', quantity: String(line?.quantity ?? 1), price: line?.unitPrice ?? '',
+  teamId: line?.teamId ?? '', name: line?.name ?? '', sku: line?.sku ?? '', quantity: String(line?.quantity ?? 1), unitsPerPack: String(line?.unitsPerPack ?? 1),
+  price: line?.unitPrice ?? '',
 });
 
 function Form({ order: opened, teams, line: openedLine, onClose, errorRef }: Omit<Props, 'open'> & { errorRef: RefObject<unknown> }) {
@@ -62,6 +68,11 @@ function Form({ order: opened, teams, line: openedLine, onClose, errorRef }: Omi
   });
   const partFill = useLinePartFill(form, order.currency);
   const sku = useWatch({ control: form.control, name: 'sku' });
+  // The item units the line stands for: shown so that a quantity left in item units does not get multiplied unnoticed.
+  const [quantity, size] = useWatch({ control: form.control, name: ['quantity', 'unitsPerPack'] });
+  const packs = packSizeText.safeParse(size).success && positiveInt().safeParse(quantity).success && Number(size) > 1
+    ? { quantity: Number(quantity), size: Number(size), total: Number(quantity) * Number(size) }
+    : null;
   // Editing: the line's current values replace the input. A new line has none to take, so what was typed stays.
   const lock = useOrderLock(order.id, (latest) => {
     const now = line && latest.lines.find((l) => l.id === line.id);
@@ -72,7 +83,7 @@ function Form({ order: opened, teams, line: openedLine, onClose, errorRef }: Omi
   const fieldError = useFieldError();
   const err = form.formState.errors;
   const submit = form.handleSubmit((v) => {
-    const body = { teamId: v.teamId, name: v.name.trim(), sku: v.sku.trim(), quantity: Number(v.quantity), unitPrice: v.price.trim() || null };
+    const body = { teamId: v.teamId, name: v.name.trim(), sku: v.sku.trim(), quantity: Number(v.quantity), unitsPerPack: Number(v.unitsPerPack), unitPrice: v.price.trim() || null };
     if (lock.locked) return;
     if (line) put.mutate({ line, body, version: order.version }, { onSuccess: onClose });
     else add.mutate({ ...body, version: order.version }, { onSuccess: onClose });
@@ -82,7 +93,7 @@ function Form({ order: opened, teams, line: openedLine, onClose, errorRef }: Omi
     <FillOffer offer={partFill.offer(field)} onUse={(o) => {
       partFill.take(o);
       // To the field the click has changed: the button may be gone.
-      if (o.field === 'name' || o.field === 'sku' || o.field === 'price') form.setFocus(o.field);
+      if (o.field === 'name' || o.field === 'sku' || o.field === 'unitsPerPack' || o.field === 'price') form.setFocus(o.field);
     }} />
   );
 
@@ -107,20 +118,28 @@ function Form({ order: opened, teams, line: openedLine, onClose, errorRef }: Omi
               <FormField label={t('line.sku')}><Input {...form.register('sku')} /></FormField>
               {offered('sku')}
             </Stack>
-            <SimpleGrid columns={2} gap="3">
-              <Stack gap="1" minW="0">
+            {/* The two that multiply share a row, also on a phone; the price has its own below them. */}
+            <Stack gap="1">
+              <SimpleGrid columns={2} gap="3" alignItems="start">
                 <FormField label={t('line.quantity')} required errorText={fieldError(err.quantity)} disabled={placed}>
                   <Input inputMode="numeric" {...form.register('quantity')} />
                 </FormField>
-                <PackNote picked={partFill.picked} sku={sku} />
-              </Stack>
-              <Stack gap="1" minW="0">
-                <FormField label={t('line.unitPrice', { currency: order.currency })} required={placed} errorText={fieldError(err.price)}>
-                  <Input inputMode="decimal" {...form.register('price')} />
-                </FormField>
-                {offered('price')}
-              </Stack>
-            </SimpleGrid>
+                <Stack gap="1" minW="0">
+                  <FormField label={t('line.unitsPerPack')} helperText={t('line.unitsPerPackHelp')} required errorText={fieldError(err.unitsPerPack)} disabled={placed}>
+                    <Input inputMode="numeric" {...form.register('unitsPerPack')} />
+                  </FormField>
+                  {offered('unitsPerPack')}
+                </Stack>
+              </SimpleGrid>
+              {packs && <Text textStyle="sm" color="fg.muted">{t('line.packTotal', packs)}</Text>}
+              <PackNote picked={partFill.picked} sku={sku} />
+            </Stack>
+            <Stack gap="1">
+              <FormField label={t('line.unitPrice', { currency: order.currency })} required={placed} errorText={fieldError(err.price)}>
+                <Input inputMode="decimal" {...form.register('price')} />
+              </FormField>
+              {offered('price')}
+            </Stack>
             <ErrorAlert error={mutation.error} {...lock} />
           </Stack>
         </form>

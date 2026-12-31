@@ -8,13 +8,14 @@ interface Props {
   lineNo: number;
   name: string;
   sku?: string;
+  unitsPerPack: number;
   /** Units the line can still take; omitted for a line that only holds an existing match. */
   capacity?: number;
   matchedBy?: 'sku' | 'name' | 'order';
 }
 
 /** A vendor order line offered for matching: its order, its name and how much it still lacks. */
-export function CandidateLabel({ vendorOrderNumber, vendorName, lineNo, name, sku, capacity, matchedBy }: Props) {
+export function CandidateLabel({ vendorOrderNumber, vendorName, lineNo, name, sku, unitsPerPack, capacity, matchedBy }: Props) {
   const { t } = useTranslation('receiving');
   return (
     <Stack gap="0.5" minW="0">
@@ -22,6 +23,7 @@ export function CandidateLabel({ vendorOrderNumber, vendorName, lineNo, name, sk
       <HStack gap="2" wrap="wrap" textStyle="xs" color="fg.muted">
         <span>{vendorName ? `${orderLabel(vendorOrderNumber)} · ${vendorName}` : orderLabel(vendorOrderNumber)}</span>
         {sku && <span>{sku}</span>}
+        {unitsPerPack > 1 && <span>{t('common:partSearch.pack', { size: unitsPerPack })}</span>}
         {matchedBy === 'sku' && <Badge size="xs" variant="outline">{t('candidates.skuMatch')}</Badge>}
         {capacity !== undefined && <Badge size="xs" variant="subtle" colorPalette="brand">{t('candidates.capacity', { count: capacity })}</Badge>}
       </HStack>

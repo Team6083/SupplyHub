@@ -38,7 +38,7 @@ export function OrderLines({ rows, allocations, lines, loading, error, onQuantit
             <Stack gap="0.5" flex="1" minW="0">
               <Text textStyle="sm" fontWeight="medium" wordBreak="break-word">{r.name}</Text>
               <Text textStyle="xs" color="fg.muted" wordBreak="break-all">
-                {[where, r.vendorName, r.sku, !r.gone && t('candidates.capacity', { count: r.capacity })].filter(Boolean).join(' · ')}
+                {[where, r.vendorName, r.sku, r.unitsPerPack > 1 && t('common:partSearch.pack', { size: r.unitsPerPack }), !r.gone && t('candidates.capacity', { count: r.capacity })].filter(Boolean).join(' · ')}
               </Text>
               {r.gone && <Text textStyle="xs" color="fg.warning">{t('orders.gone')}</Text>}
               {!r.gone && left > 0 && <Text textStyle="xs" color="fg.warning">{t('candidates.leftPending', { count: left })}</Text>}

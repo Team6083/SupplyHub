@@ -129,7 +129,7 @@ function Inner({ onClose, batch, team, defaultSubgroupId, item: opened, prefill,
       // To the field the click has changed: the button may be gone.
       if (o.field === 'vendor') {
         if (o.value.id === 'other') form.setFocus('vendorName');
-      } else if (o.field !== 'gtin') form.setFocus(FOCUS[o.field]);
+      } else if (o.field !== 'gtin' && o.field !== 'unitsPerPack') form.setFocus(FOCUS[o.field]);
     }} />
   );
   const submitWith = (andResubmit: boolean) => form.handleSubmit((v) => {

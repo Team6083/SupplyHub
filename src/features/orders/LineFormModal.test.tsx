@@ -1,12 +1,16 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import i18n from '../../i18n';
-import type { VendorOrder } from '../../api/procurementHub/types';
+import type { VendorOrder, VendorOrderLine } from '../../api/procurementHub/types';
+import { resetWrittenVersions } from '../../api/versioned';
 import { meAnswer, renderWithHub, type Routes } from '../../test/fakeApi';
 import { LineFormModal } from './LineFormModal';
 
 beforeAll(() => void i18n.changeLanguage('en'));
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  resetWrittenVersions();
+});
 
 const order = { id: 'vo1', vendorId: 'v1', currency: 'TWD', status: 'draft', version: 3, lines: [] } as unknown as VendorOrder;
 const supplierPart = (id: string, sku: string, name: string, status = 'active') => ({
@@ -237,5 +241,81 @@ describe('LineFormModal parts catalog', () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
     expect(screen.queryByLabelText(/^Find a part/)).toBeNull();
     expect(calls.some((c) => c.path === '/supplier-parts')).toBe(false);
+  });
+});
+
+describe('LineFormModal units per pack', () => {
+  const stored = { id: 'l1', teamId: 't1', itemId: null, name: 'M3 screw', sku: 'A-100', quantity: 1, unitsPerPack: 30, unitPrice: '10' } as unknown as VendorOrderLine;
+  const teams = [{ id: 't1', name: 'Robotics' }] as never;
+  const edit = async (status: 'draft' | 'placed') => {
+    const r = renderWithHub(<LineFormModal order={{ ...order, status }} teams={teams} line={stored} open onClose={() => undefined} />, {
+      'GET /meta': { baseCurrency: 'TWD', supportedCurrencies: ['TWD'], lookupEnabled: false },
+      'GET /vendors': { items: [] },
+      'partbook GET /me': meAnswer(),
+      'PUT /vendor-order-lines/l1': order,
+    });
+    await screen.findByLabelText(/^Units per pack/);
+    return r;
+  };
+  const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  const sent = (calls: Awaited<ReturnType<typeof edit>>['calls']) => calls.find((c) => c.method === 'PUT')?.body;
+
+  it('sends an edited pack size on a draft', async () => {
+    const { calls } = await edit('draft');
+    fireEvent.change(field(/^Units per pack/), { target: { value: '50' } });
+    save();
+    await waitFor(() => expect(sent(calls)).toMatchObject({ quantity: 1, unitsPerPack: 50 }));
+  });
+
+  it('sends the stored pack size on a placed order, where it is locked', async () => {
+    const { calls } = await edit('placed');
+    expect(field(/^Units per pack/).disabled).toBe(true);
+    fireEvent.change(field(/^Name/), { target: { value: 'M3 screws' } });
+    save();
+    await waitFor(() => expect(sent(calls)).toMatchObject({ name: 'M3 screws', unitsPerPack: 30 }));
+  });
+
+  it('shows the total in item units while the pack size is above 1', async () => {
+    await edit('draft');
+    expect(screen.getByText('1 × 30 = 30 units')).toBeTruthy();
+    fireEvent.change(field(/^Quantity/), { target: { value: '3' } });
+    expect(screen.getByText('3 × 30 = 90 units')).toBeTruthy();
+    fireEvent.change(field(/^Units per pack/), { target: { value: '1' } });
+    expect(screen.queryByText(/ units$/)).toBeNull();
+  });
+
+  const packed = (id: string, sku: string, name: string, packQuantity: string, packUnit: string | null = null) => ({ ...supplierPart(id, sku, name), packQuantity, packUnit });
+  const catalogParts = {
+    'partbook GET /supplier-parts': { items: [packed('s1', 'A-100', 'M3 screw', '30'), supplierPart('s2', 'A-200', 'M4 screw'), packed('s3', 'A-300', 'Wire', '5', 'm')], nextCursor: null },
+  };
+
+  it('fills the pack size from the catalog, and goes back to 1 for a product without one', async () => {
+    show(catalogParts);
+    await search('M3');
+    await choose(/M3 screw/);
+    expect(field(/^Units per pack/).value).toBe('30');
+    await search('M4');
+    await choose(/M4 screw/);
+    expect(field(/^Units per pack/).value).toBe('1');
+  });
+
+  it("keeps a typed pack size, offering the catalog's", async () => {
+    show(catalogParts);
+    await screen.findByLabelText(/^Find a part/);
+    fireEvent.change(field(/^Units per pack/), { target: { value: '10' } });
+    await search('M3');
+    await choose(/M3 screw/);
+    expect(field(/^Units per pack/).value).toBe('10');
+    fireEvent.click(screen.getByRole('button', { name: 'Use 30 for Units per pack' }));
+    expect(field(/^Units per pack/).value).toBe('30');
+  });
+
+  it.each([['m', '5'], ['cm', '1']])("fills a measured pack only when the part's unit is its unit (part in %s)", async (unit, filled) => {
+    const { calls } = show({ ...catalogParts, 'partbook GET /parts/p-s3': { id: 'p-s3', unit } });
+    await search('Wire');
+    await choose(/Wire/);
+    await waitFor(() => expect(calls.some((c) => c.path === '/parts/p-s3')).toBe(true));
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(field(/^Units per pack/).value).toBe(filled);
   });
 });

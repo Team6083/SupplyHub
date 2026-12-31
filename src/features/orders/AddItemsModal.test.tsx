@@ -17,7 +17,7 @@ afterEach(() => {
 const at = '2026-01-01T00:00:00Z';
 const line = (n: number, itemId: string): VendorOrderLine => ({
   id: `l${n}`, vendorOrderId: 'vo1', lineNo: n, teamId: 't1', itemId, requester: null, batchId: 'b1', name: `Line ${n}`, sku: '', productUrl: '', neededBy: null,
-  quantity: 1, unitPrice: '10', returnedQuantity: 0, expectedQuantity: 1, receivedQuantity: 0, openProblemQuantity: 0, closure: null, status: 'draft', lineC: '10',
+  quantity: 1, unitsPerPack: 1, unitPrice: '10', returnedQuantity: 0, expectedQuantity: 1, receivedQuantity: 0, openProblemQuantity: 0, closure: null, status: 'draft', lineC: '10',
   costProvisional: false, separateProvisional: false, costBase: '10', sharedBase: '10', separateBase: '0', totalBase: '10', createdAt: at, updatedAt: at,
   vendorOrderVersion: 1, vendorOrderNumber: 1, problems: [],
 });

@@ -50,7 +50,7 @@ export function PurchasingTab({ batch, items }: { batch: Batch; items: ItemWithL
       cell: (i) => (i.lines.length === 0 ? null : (
         <Stack gap="0">
           {i.lines.map((l) => (
-            <RouteAnchor key={l.id} to={paths.vendorOrder(l.vendorOrderId)}>{`${orderLabel(l.vendorOrderNumber)} (${l.quantity})`}</RouteAnchor>
+            <RouteAnchor key={l.id} to={paths.vendorOrder(l.vendorOrderId)}>{`${orderLabel(l.vendorOrderNumber)} (${l.itemQuantity})`}</RouteAnchor>
           ))}
         </Stack>
       )),

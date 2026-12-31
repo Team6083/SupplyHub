@@ -20,7 +20,7 @@ afterEach(() => {
 const at = '2026-01-01T00:00:00Z';
 const line = (n: number, over: Partial<VendorOrderLine> = {}): VendorOrderLine => ({
   id: `l${n}`, vendorOrderId: 'vo1', lineNo: n, teamId: 't1', itemId: null, requester: null, batchId: null, name: `Part ${n}`, sku: '', productUrl: '', neededBy: null,
-  quantity: 2, unitPrice: '10', returnedQuantity: 0, expectedQuantity: 2, receivedQuantity: 0, openProblemQuantity: 0, closure: null, status: 'draft', lineC: '20',
+  quantity: 2, unitsPerPack: 1, unitPrice: '10', returnedQuantity: 0, expectedQuantity: 2, receivedQuantity: 0, openProblemQuantity: 0, closure: null, status: 'draft', lineC: '20',
   costProvisional: false, separateProvisional: false, costBase: '20', sharedBase: '20', separateBase: '0', totalBase: '20', createdAt: at, updatedAt: at,
   vendorOrderVersion: 1, vendorOrderNumber: 1, problems: [], ...over,
 });

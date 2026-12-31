@@ -1,4 +1,5 @@
 import { cleanup, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import i18n from '../../i18n';
 import { batch, item, renderWithHub } from '../../test/fakeApi';
@@ -30,6 +31,12 @@ describe('a batch seen from outside the team', () => {
     await screen.findByRole('table');
     expect(screen.getByRole('table').textContent).not.toContain('undefined');
     expect(screen.getByText('— / 1')).toBeTruthy();
+  });
+
+  it('lists a linked order in item units, not in packs', async () => {
+    const lines = [{ id: 'l1', vendorOrderId: 'vo1', vendorOrderNumber: 12, quantity: 1, unitsPerPack: 30, itemQuantity: 30 }];
+    renderWithHub(<MemoryRouter><PurchasingTab batch={confirmed} items={[{ ...restricted(), lines, approver: null } as never]} /></MemoryRouter>, { 'GET /meta': meta });
+    expect(await screen.findByRole('link', { name: 'VO-12 (30)' })).toBeTruthy();
   });
 
   it('shows who approved an item and when it is needed, without claiming it is overdue', async () => {

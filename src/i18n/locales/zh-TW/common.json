@@ -132,6 +132,7 @@
       "sku": "SKU",
       "productUrl": "產品網址",
       "price": "單價",
+      "unitsPerPack": "每包數量",
       "gtin": "商品條碼"
     }
   },
