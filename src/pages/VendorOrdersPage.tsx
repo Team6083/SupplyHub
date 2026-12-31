@@ -22,7 +22,7 @@ import { formatMoney } from '../features/money';
 import { personName } from '../features/people';
 import { CreateOrderModal } from '../features/orders/CreateOrderModal';
 import { isEndedOrder } from '../features/orders/ended';
-import { OrderProgressBadges, OrderStatusBadge, ProvisionalTip } from '../features/orders/StatusBadges';
+import { OrderStateSummary } from '../features/orders/StatusBadges';
 import { paths } from '../paths';
 import { readCursors, withCursors } from '../api/cursorPager';
 import { CursorPager } from '../components/CursorPager';
@@ -79,8 +79,7 @@ export function VendorOrdersPage() {
   const columns: DataColumn<VendorOrderSummary>[] = [
     { key: 'no', header: t('list.number'), priority: 'primary', cell: (o) => <RouteAnchor to={paths.vendorOrder(o.id)}>{orderLabel(o.number)}</RouteAnchor> },
     { key: 'vendor', header: t('list.vendor'), cell: (o) => o.vendorName },
-    { key: 'status', header: t('line.status'), cell: (o) => <HStack gap="2"><OrderStatusBadge status={o.status} />{o.provisional && <ProvisionalTip />}</HStack> },
-    { key: 'progress', header: t('progress.title'), cell: (o) => <HStack gap="2" wrap={{ base: 'wrap', md: 'nowrap' }}><OrderProgressBadges order={o} /></HStack> },
+    { key: 'status', header: t('line.status'), cell: (o) => <OrderStateSummary order={o} /> },
     { key: 'owners', header: t('list.owners'), priority: 'secondary', cell: (o) => (o.owners.length === 0 ? '—' : (
       <HStack gap="1">{o.owners.map((x) => <PersonAvatar key={x.id} name={personName(x)} />)}</HStack>
     )) },
@@ -89,8 +88,7 @@ export function VendorOrdersPage() {
     )) },
     { key: 'ext', header: t('details.externalNo'), priority: 'secondary', cell: (o) => o.externalOrderNo || '—' },
     { key: 'teams', header: t('list.teams'), priority: 'secondary', cell: (o) => o.teamIds.map((id) => teams.find((x) => x.id === id)?.name ?? t('common:unknownTeam')).join(', ') },
-    { key: 'lines', header: t('list.lines'), numeric: true, cell: (o) => (o.restricted ? <Badge variant="outline">{t('list.visibleLines', { count: o.lineCount })}</Badge> : o.lineCount) },
-    { key: 'net', header: t('breakdown.net'), numeric: true, cell: (o) => (o.restricted ? '—' : formatMoney(o.netBase, baseCurrency, i18n.language)) },
+    { key: 'net', header: t('breakdown.net'), numeric: true, cell: (o) => (o.restricted ? <Badge variant="outline">{t('list.visibleLines', { count: o.lineCount })}</Badge> : formatMoney(o.netBase, baseCurrency, i18n.language)) },
     { key: 'placed', header: t('details.placedAt'), priority: 'secondary', cell: (o) => shortDate(o.placedAt) },
   ];
 

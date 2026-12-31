@@ -1,4 +1,4 @@
-import { Badge, Button, HStack, Stack, Text } from '@chakra-ui/react';
+import { Badge, Button, Stack, Text } from '@chakra-ui/react';
 import { DataTable, EmptyState, TitleBar, type DataColumn } from '@team6083/ui';
 import { useTranslation } from 'react-i18next';
 import { LuShoppingCart } from 'react-icons/lu';
@@ -17,7 +17,7 @@ import { paths } from '../../paths';
 import { shortDate } from '../dates';
 import { orderLabel } from '../labels';
 import { formatMoney } from '../money';
-import { OrderProgressBadges, OrderStatusBadge, ProvisionalTip } from '../orders/StatusBadges';
+import { OrderStateSummary } from '../orders/StatusBadges';
 
 function LoadFailed({ error, retry }: { error: unknown; retry: () => void }) {
   const { t } = useTranslation();
@@ -44,10 +44,8 @@ function CompanyVendorOrders({ vendorId }: { vendorId: string }) {
   const nextCursor = list.data?.nextCursor ?? null;
   const columns: DataColumn<VendorOrderSummary>[] = [
     { key: 'no', header: t('purchasing:list.number'), priority: 'primary', cell: (o) => <RouteAnchor to={paths.vendorOrder(o.id)}>{orderLabel(o.number)}</RouteAnchor> },
-    { key: 'status', header: t('purchasing:line.status'), cell: (o) => <HStack gap="2"><OrderStatusBadge status={o.status} />{o.provisional && <ProvisionalTip />}</HStack> },
-    { key: 'progress', header: t('purchasing:progress.title'), cell: (o) => <HStack gap="2" wrap={{ base: 'wrap', md: 'nowrap' }}><OrderProgressBadges order={o} /></HStack> },
-    { key: 'lines', header: t('purchasing:list.lines'), numeric: true, cell: (o) => (o.restricted ? <Badge variant="outline">{t('purchasing:list.visibleLines', { count: o.lineCount })}</Badge> : o.lineCount) },
-    { key: 'net', header: t('purchasing:breakdown.net'), numeric: true, cell: (o) => (o.restricted ? '—' : formatMoney(o.netBase, baseCurrency, i18n.language)) },
+    { key: 'status', header: t('purchasing:line.status'), cell: (o) => <OrderStateSummary order={o} /> },
+    { key: 'net', header: t('purchasing:breakdown.net'), numeric: true, cell: (o) => (o.restricted ? <Badge variant="outline">{t('purchasing:list.visibleLines', { count: o.lineCount })}</Badge> : formatMoney(o.netBase, baseCurrency, i18n.language)) },
     { key: 'placed', header: t('purchasing:details.placedAt'), priority: 'secondary', cell: (o) => shortDate(o.placedAt) },
   ];
   return (

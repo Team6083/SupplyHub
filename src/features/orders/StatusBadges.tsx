@@ -1,4 +1,4 @@
-import { IconButton } from '@chakra-ui/react';
+import { HStack, IconButton } from '@chakra-ui/react';
 import { ToggleTip } from '@team6083/ui';
 import { useTranslation } from 'react-i18next';
 import { LuClock } from 'react-icons/lu';
@@ -44,5 +44,32 @@ export function OrderProgressBadges({ order }: { order: { receivingState: Receiv
       <StatusBadge tone={RECEIVING_TONE[order.receivingState]}>{t(`progress.receivingState.${order.receivingState}`)}</StatusBadge>
       <StatusBadge tone={ACCOUNTING_TONE[order.accountingState]}>{t(`progress.accountingState.${order.accountingState}`)}</StatusBadge>
     </>
+  );
+}
+
+interface OrderState {
+  status: OrderStatus;
+  receivingState: ReceivingState | null;
+  accountingState: AccountingState | null;
+  completed: boolean | null;
+  provisional: boolean;
+}
+
+/**
+ * Where an order stands, for tables: only what tells the most. Placed is implied once goods arrive, final amounts need
+ * no mention, and a completed order says just that. The order's own page shows every state.
+ */
+export function OrderStateSummary({ order }: { order: OrderState }) {
+  const { t } = useTranslation('purchasing');
+  const { status, receivingState: receiving, accountingState: accounting } = order;
+  if (status === 'placed' && order.completed) return <StatusBadge tone="done">{t('progress.completed')}</StatusBadge>;
+  const arrived = status === 'placed' && receiving !== null && receiving !== 'none';
+  const openAmounts = status === 'placed' && accounting !== null && accounting !== 'final' ? accounting : null;
+  return (
+    <HStack gap="2" wrap={{ base: 'wrap', md: 'nowrap' }}>
+      {arrived ? <StatusBadge tone={RECEIVING_TONE[receiving]}>{t(`progress.receivingState.${receiving}`)}</StatusBadge> : <OrderStatusBadge status={status} />}
+      {openAmounts && <StatusBadge tone={ACCOUNTING_TONE[openAmounts]}>{t(`progress.accountingState.${openAmounts}`)}</StatusBadge>}
+      {order.provisional && openAmounts !== 'provisional' && <ProvisionalTip />}
+    </HStack>
   );
 }

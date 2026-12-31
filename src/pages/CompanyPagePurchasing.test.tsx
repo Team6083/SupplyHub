@@ -62,7 +62,7 @@ describe('CompanyPage purchasing sections', () => {
     page({ 'GET /vendor-orders': { items: [order(1, { restricted: true, lineCount: 1 })], nextCursor: null } });
     expect(await screen.findByRole('link', { name: 'VO-1' })).toBeTruthy();
     expect(screen.getByText(/Only orders with lines of your teams/)).toBeTruthy();
-    expect(screen.getByText('1 visible')).toBeTruthy();
+    expect(screen.getByText('Lines visible: 1')).toBeTruthy();
     expect(screen.queryByText(/1,234/)).toBeNull();
     // The company's own Edit needs the catalog's write role, which this user lacks.
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
